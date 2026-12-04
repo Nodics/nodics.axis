@@ -5,6 +5,10 @@ import { MediaPublicationReviewPanel } from '../mediaManagement/components/Media
 import { CmsPublicationReviewPanel } from '../contentExperience/components/CmsPublicationReviewPanel';
 import type { ReactNode } from 'react';
 import {
+  loadCmsPublicationReview,
+  type CmsReviewIdentity,
+} from './api/cmsPublicationReviewClient';
+import {
   useMutation,
   useQueries,
   useQuery,
@@ -844,6 +848,23 @@ function RecoveryIncidentQueue({
   );
 }
 
+function cmsReviewSite(task: ProcessHumanTask) {
+  const context = task.reviewContext;
+  if (context?.owner === 'cms')
+    return context.contractVersion === 2
+      ? context.siteCode
+      : context.rootType === 'site'
+        ? context.rootCode
+        : undefined;
+}
+
+function needsCmsEvidence(task: ProcessHumanTask) {
+  return (
+    task.reviewContext?.owner === 'cms' ||
+    (!task.decisionContract && isCmsPublicationApprovalTask(task))
+  );
+}
+
 function TaskInbox({
   assignee,
   disabled,
@@ -861,6 +882,9 @@ function TaskInbox({
   onPageChange,
   title = 'Task inbox',
   reviewEvidence,
+  reviewingPublicationTaskCode,
+  togglePublicationReview,
+  canReview,
 }: {
   readonly assignee: string;
   readonly disabled: boolean;
@@ -877,6 +901,9 @@ function TaskInbox({
   readonly pagination: ProcessTaskPagination | undefined;
   readonly onPageChange: (page: number) => void;
   readonly title?: string;
+  readonly reviewingPublicationTaskCode: string | undefined;
+  readonly togglePublicationReview: (code: string) => void;
+  readonly canReview: (task: ProcessHumanTask) => boolean;
   readonly reviewEvidence?: (task: ProcessHumanTask) => ReactNode;
 }) {
   const { format: workflowText } = useAxisLocalization();
@@ -892,8 +919,6 @@ function TaskInbox({
     .filter(isActionableTask);
   const approvalTasks = workflowTasks.filter(isDeclaredApprovalTask);
   const ordinaryTasks = workflowTasks.filter((task) => !isDeclaredApprovalTask(task));
-  const [reviewingPublicationTaskCode, setReviewingPublicationTaskCode] =
-    useState<string>();
   const [decisionReasons, setDecisionReasons] = useState<Record<string, string>>({});
 
   return (
@@ -1028,10 +1053,18 @@ function TaskInbox({
                   const actionable = isActionableTask(task);
                   const context = publicationContexts.get(task.instanceCode ?? '');
                   const canDecide =
-                    actionable && task.reviewerEligibility?.eligible !== false;
+                    actionable &&
+                    task.reviewerEligibility?.eligible !== false &&
+                    canReview(task);
                   const reason = (decisionReasons[task.code] ?? '').trim();
                   return (
                     <Paper
+                      aria-label={[
+                        context?.sourceLabel,
+                        context?.publicationCode ?? task.code,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                       component="article"
                       elevation={0}
                       key={task.code}
@@ -1101,11 +1134,7 @@ function TaskInbox({
                             }}
                           >
                             <Button
-                              onClick={() =>
-                                setReviewingPublicationTaskCode((current) =>
-                                  current === task.code ? undefined : task.code,
-                                )
-                              }
+                              onClick={() => togglePublicationReview(task.code)}
                               size="small"
                               variant={
                                 reviewingPublicationTaskCode === task.code
@@ -1208,8 +1237,8 @@ function TaskInbox({
                                           'Decision available',
                                         )
                                       : workflowText(
-                                          'process.ui.task-is-not-actionable',
-                                          'Task is not actionable',
+                                          'process.ui.decision-unavailable',
+                                          'Decision unavailable',
                                         )
                                   }
                                   size="small"
@@ -1290,8 +1319,8 @@ function TaskInbox({
                                       'Approve submits the publication decision to its owner. Reject records the decision in Process without publishing this change.',
                                     )
                                   : workflowText(
-                                      'process.ui.this-task-is-no-longer-waiting-for-a-decision-refresh-the-queue-to-load-',
-                                      'This task is no longer waiting for a decision. Refresh the queue to load the latest Process state.',
+                                      'process.ui.cms-task-requires-current-review',
+                                      'A decision requires current CMS evidence and reviewer access. Refresh task evidence to check again.',
                                     )}
                               </Alert>
                             </Stack>
@@ -1357,6 +1386,12 @@ function TaskInbox({
                     const reason = decisionReasons[task.code] ?? '';
                     return (
                       <Paper
+                        aria-label={[
+                          task.name,
+                          task.reviewContext?.publicationCode ?? task.code,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                         component="article"
                         elevation={0}
                         key={task.code}
@@ -1395,8 +1430,13 @@ function TaskInbox({
                                     sx={{ overflowWrap: 'anywhere' }}
                                   >
                                     {task.reviewContext.owner} ·{' '}
-                                    {task.reviewContext.rootType}:{' '}
-                                    {task.reviewContext.rootCode}
+                                    {task.reviewContext.contractVersion === 2
+                                      ? workflowText('cms.ui.website', 'Website') +
+                                        ' · ' +
+                                        task.reviewContext.siteCode
+                                      : task.reviewContext.rootType +
+                                        ': ' +
+                                        task.reviewContext.rootCode}
                                   </Typography>
                                   <Typography
                                     variant="caption"
@@ -1479,6 +1519,7 @@ function TaskInbox({
                                   disabled={
                                     disabled ||
                                     !actionable ||
+                                    !canReview(task) ||
                                     task.reviewerEligibility?.eligible === false ||
                                     reason.length > contract.maximumReasonLength
                                   }
@@ -1499,6 +1540,7 @@ function TaskInbox({
                                   disabled={
                                     disabled ||
                                     !actionable ||
+                                    !canReview(task) ||
                                     task.reviewerEligibility?.eligible === false ||
                                     !reason.trim() ||
                                     reason.length > contract.maximumReasonLength
@@ -1519,6 +1561,7 @@ function TaskInbox({
                                 disabled={
                                   disabled ||
                                   !actionable ||
+                                  !canReview(task) ||
                                   task.reviewerEligibility?.eligible === false
                                 }
                                 onClick={() => onComplete(task.code)}
@@ -2441,6 +2484,14 @@ function ProcessWorkflowWorkspace({
   const focusedTriggers = currentPath === '/process/triggers';
   const focusedTasks = currentPath.startsWith('/process/tasks');
   const triggerCommandsVisible = !focusedAuthoring && !focusedTasks;
+  const [reviewingPublicationTaskCode, setReviewingPublicationTaskCode] =
+    useState<string>();
+  const reviewSession = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    reviewSession.current = controller;
+    return () => controller.abort();
+  }, []);
   const triggerScope = privateScope;
   const [draftName, setDraftName] = useState('Sample approval process');
   const [selectedCode, setSelectedCode] = useState<string | undefined>();
@@ -2613,14 +2664,59 @@ function ProcessWorkflowWorkspace({
             processConnection?.state ?? 'API unconfirmed',
           )
         : workflowText('process.state.api-unconfirmed', 'API unconfirmed');
-  const cmsTasks = operations.isSuccess
-    ? operations.data.tasks.filter(
-        (task) =>
-          task.reviewContext?.owner === 'cms' && task.reviewContext.rootType === 'site',
-      )
-    : [];
+  const cmsTasks = operations.data?.tasks.filter((task) => cmsReviewSite(task)) ?? [];
+  const reviewIdentities = cmsTasks.flatMap((task) => {
+    const context = task.reviewContext;
+    if (
+      !processConnection ||
+      !isActionableTask(task) ||
+      context?.contractVersion !== 2 ||
+      !task.instanceCode ||
+      (!task.decisionContract && reviewingPublicationTaskCode !== task.code)
+    )
+      return [];
+    return [
+      {
+        taskCode: task.code,
+        instanceCode: task.instanceCode,
+        siteCode: context.siteCode,
+        publicationCode: context.publicationCode,
+        sourceVersion: context.sourceVersion,
+      } satisfies CmsReviewIdentity,
+    ];
+  });
+  const reviews = useQueries({
+    queries: reviewIdentities.map((identity) => ({
+      queryKey: [
+        'process-cms-review',
+        privateScope,
+        processConnection!.endpoint,
+        identity,
+      ],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        loadCmsPublicationReview(processConnection!, configuration, identity, signal),
+      retry: false,
+      gcTime: 0,
+      refetchOnWindowFocus: false,
+    })),
+  });
+  const reviewByTask = new Map(
+    reviewIdentities.map((identity, index) => [
+      identity.taskCode,
+      { identity, query: reviews[index]! },
+    ]),
+  );
+  const canReview = (task: ProcessHumanTask) => {
+    if (!needsCmsEvidence(task)) return true;
+    const query = reviewByTask.get(task.code)?.query;
+    return (
+      !!query?.isSuccess && !query.isFetching && query.data.prerequisites.validated
+    );
+  };
+  const togglePublicationReview = (code: string) =>
+    setReviewingPublicationTaskCode((current) => (current === code ? undefined : code));
   const reviewDocumentationSources = documentationSources.filter((source) =>
-    cmsTasks.some((task) => task.reviewContext?.rootCode === source.site),
+    cmsTasks.some((task) => cmsReviewSite(task) === source.site),
   );
   const documentationPublicationQueries = useQueries({
     queries: reviewDocumentationSources.map((source) => ({
@@ -2656,7 +2752,7 @@ function ProcessWorkflowWorkspace({
   ).filter(
     (profile, index, all) =>
       all.findIndex((candidate) => candidate.code === profile.code) === index &&
-      cmsTasks.some((task) => task.reviewContext?.rootCode === profile.siteCode) &&
+      cmsTasks.some((task) => cmsReviewSite(task) === profile.siteCode) &&
       new Set(
         all
           .filter((candidate) => candidate.siteCode === profile.siteCode)
@@ -2827,25 +2923,23 @@ function ProcessWorkflowWorkspace({
   });
 
   const updateDraft = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (draft: ProcessDefinition) => {
       if (!processConnection) throw new Error('Process API is unavailable');
-      if (!selectedDefinition) throw new Error('Select a process draft first');
-      if (!selectedIsDraft)
+      if (draft.status !== 'DRAFT')
         throw new Error('Only draft process definitions can be edited');
-      return updateProcessDraft(
-        processConnection,
-        configuration,
-        selectedDefinition.code,
-        {
-          name: editName.trim() || selectedDefinition.name,
-          description: editDescription.trim(),
-          category: editCategory.trim() || 'operations',
-          graph: designerGraph,
-        },
-      );
+      return updateProcessDraft(processConnection, configuration, draft.code, {
+        name: editName.trim() || draft.name,
+        description: editDescription.trim(),
+        category: editCategory.trim() || 'operations',
+        graph: designerGraph,
+      });
     },
     onSuccess: invalidate,
   });
+
+  const saveSelectedDraft = () => {
+    if (selectedDefinition) updateDraft.mutate(selectedDefinition);
+  };
 
   const prepareNextDraft = useMutation({
     mutationFn: async (definitionCode: string) => {
@@ -2961,6 +3055,28 @@ function ProcessWorkflowWorkspace({
         )
           throw new Error('Process approval decision is invalid');
       }
+      if (needsCmsEvidence(task)) {
+        const current = reviewByTask.get(task.code);
+        const signal = reviewSession.current?.signal;
+        if (!canReview(task) || !signal || !current?.query.data)
+          throw new Error('Review the exact CMS publication before deciding');
+        const displayed = current.query.data;
+        const fresh = await loadCmsPublicationReview(
+          processConnection,
+          configuration,
+          current.identity,
+          signal,
+        );
+        if (
+          signal.aborted ||
+          !fresh.prerequisites.validated ||
+          displayed.revision !== fresh.revision ||
+          displayed.rootType !== fresh.rootType ||
+          displayed.rootCode !== fresh.rootCode ||
+          displayed.catalogCode !== fresh.catalogCode
+        )
+          throw new Error('The CMS review changed. Refresh the task before deciding');
+      }
       if (task.rulesReviewContext && task.instanceCode)
         await loadRulesReview(
           {
@@ -2992,6 +3108,9 @@ function ProcessWorkflowWorkspace({
     if (!result.isError && result.data) {
       await queryClient.invalidateQueries({
         queryKey: [instanceDetailQueryKey, privateScope],
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ['process-cms-review', privateScope],
       });
       completeTask.reset();
       await queryClient.invalidateQueries({
@@ -3285,10 +3404,11 @@ function ProcessWorkflowWorkspace({
   const documentationPublicationContexts = new Map<string, CmsPublicationTaskContext>();
   cmsTasks.forEach((task) => {
     const context = task.reviewContext!;
-    if (!task.instanceCode) return;
+    const siteCode = cmsReviewSite(task);
+    if (!task.instanceCode || !siteCode) return;
     documentationPublicationContexts.set(task.instanceCode, {
       sourceLabel: 'CMS publication',
-      siteCode: context.rootCode,
+      siteCode,
       publicationCode: context.publicationCode,
       sourceVersion: context.sourceVersion,
       ...(context.requestedBy ? { requestedBy: context.requestedBy } : {}),
@@ -3382,7 +3502,11 @@ function ProcessWorkflowWorkspace({
     archiveTrigger.isPending;
   const latestError =
     createDraft.error ??
-    updateDraft.error ??
+    (selectedDefinition?.status === 'DRAFT' &&
+    updateDraft.variables?.code === selectedDefinition.code &&
+    updateDraft.variables.draftRevision === selectedDefinition.draftRevision
+      ? updateDraft.error
+      : undefined) ??
     validateDraft.error ??
     publishDraft.error ??
     prepareNextDraft.error ??
@@ -3420,13 +3544,19 @@ function ProcessWorkflowWorkspace({
         />
       );
     const context = task.reviewContext;
-    const cmsReview =
-      context?.owner === 'cms' &&
-      context.rootType === 'site' &&
-      ['OPEN', 'CLAIMED', 'ESCALATED'].includes(task.status);
+    if (needsCmsEvidence(task)) {
+      if (placement === 'timeline' || !isActionableTask(task)) return null;
+      const current = reviewByTask.get(task.code);
+      return (
+        <CmsPublicationReviewPanel
+          sourceVersion={context?.sourceVersion ?? ''}
+          evidence={current?.query.data}
+          unavailable={!current || current.query.isError}
+        />
+      );
+    }
     const mediaReview = context?.owner === 'media' && context.rootType === 'media';
-    if (!context || (!cmsReview && !mediaReview)) return null;
-    if (cmsReview && placement === 'timeline') return null;
+    if (!mediaReview) return null;
     if (
       mediaReview &&
       placement === 'queue' &&
@@ -3442,22 +3572,6 @@ function ProcessWorkflowWorkspace({
       )
     )
       return null;
-    if (cmsReview && (!task.instanceCode || !processConnection)) return null;
-    if (cmsReview && task.instanceCode && processConnection)
-      return (
-        <CmsPublicationReviewPanel
-          connection={processConnection}
-          configuration={configuration}
-          privateScope={privateScope}
-          identity={{
-            instanceCode: task.instanceCode,
-            taskCode: task.code,
-            publicationCode: context.publicationCode,
-            sourceVersion: context.sourceVersion,
-            siteCode: context.rootCode,
-          }}
-        />
-      );
     return (
       <MediaPublicationReviewPanel
         accessToken={accessToken}
@@ -3745,6 +3859,9 @@ function ProcessWorkflowWorkspace({
           <TaskInbox
             hasEvidence={operations.data !== undefined}
             reviewEvidence={(task) => renderReviewEvidence(task, 'queue')}
+            reviewingPublicationTaskCode={reviewingPublicationTaskCode}
+            togglePublicationReview={togglePublicationReview}
+            canReview={canReview}
             assignee={taskAssignee}
             disabled={
               busy ||
@@ -4185,6 +4302,9 @@ function ProcessWorkflowWorkspace({
               <TaskInbox
                 hasEvidence={operations.data !== undefined}
                 reviewEvidence={(task) => renderReviewEvidence(task, 'queue')}
+                reviewingPublicationTaskCode={reviewingPublicationTaskCode}
+                togglePublicationReview={togglePublicationReview}
+                canReview={canReview}
                 assignee={taskAssignee}
                 disabled={
                   busy ||
@@ -4456,7 +4576,7 @@ function ProcessWorkflowWorkspace({
                 <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
                   <Button
                     disabled={!processConnection || !selectedIsDraft || busy}
-                    onClick={() => updateDraft.mutate()}
+                    onClick={saveSelectedDraft}
                     variant="contained"
                   >
                     {workflowText(
@@ -4568,7 +4688,7 @@ function ProcessWorkflowWorkspace({
                         graph,
                       })
                     }
-                    onSave={() => updateDraft.mutate()}
+                    onSave={saveSelectedDraft}
                   />
                 )}
               </Stack>

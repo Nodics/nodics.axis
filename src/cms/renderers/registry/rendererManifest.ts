@@ -22,6 +22,20 @@ export const CMS_RENDERER_MANIFEST = Object.freeze({
     kind: 'page',
     contractVersions: Object.freeze([0, 1]),
   },
+  'axis.page.platform': { kind: 'page', contractVersions: Object.freeze([0]) },
+  'axis.template.platform': { kind: 'template', contractVersions: Object.freeze([0]) },
+  'axis.component.platform-summary': {
+    kind: 'component',
+    contractVersions: Object.freeze([0]),
+  },
+  'axis.component.platform-initialize': {
+    kind: 'component',
+    contractVersions: Object.freeze([0]),
+  },
+  'axis.component.runtime-modules-registry': {
+    kind: 'component',
+    contractVersions: Object.freeze([0]),
+  },
   'axis.page.dashboard': {
     kind: 'page',
     contractVersions: Object.freeze([0, 1]),

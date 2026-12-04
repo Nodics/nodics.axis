@@ -18,6 +18,8 @@ import {
 import { invokeOperationalOwner } from '../shared/operationalOwnerClient';
 import {
   couponContent,
+  couponRequirements,
+  requiresCertificates,
   createCoupon,
   inspectCoupon,
   transitionCoupon,
@@ -47,6 +49,7 @@ type Draft = {
   ownerLimit: string;
   noExpiry: boolean;
   expiry: string;
+  expiryReminderEnabled?: boolean;
   requirements: string;
   price: string;
   certificates: string;
@@ -108,7 +111,7 @@ function couponInput(
     !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(d.code) ||
     !d.name.trim() ||
     !d.product.trim() ||
-    !['REWARDS', 'CERTIFICATES', 'BOTH'].includes(d.requirements) ||
+    !couponRequirements.some((type) => type === d.requirements) ||
     !['PERCENT', 'FIXED', 'ITEM'].includes(d.benefit)
   )
     throw new Error('Complete the required offer fields.');
@@ -143,7 +146,7 @@ function couponInput(
     if (!d.price.trim()) throw new Error('Select a Pricing reference.');
     requirements.priceRef = d.price.trim();
   }
-  if (type !== 'REWARDS') {
+  if (requiresCertificates(type)) {
     if (!d.category.trim() || !d.milestone.trim())
       throw new Error('Complete the certificate requirements.');
     requirements.certificates = {
@@ -178,6 +181,9 @@ function couponInput(
       expiry: d.noExpiry
         ? { mode: 'NONE' }
         : { mode: 'FIXED', at: new Date(d.expiry + 'Z').toISOString() },
+      ...(!d.noExpiry && d.expiryReminderEnabled !== undefined
+        ? { expiryReminderEnabled: d.expiryReminderEnabled }
+        : {}),
       requirements,
       terms,
     },
@@ -219,6 +225,9 @@ function fromContent(c: CouponContent, code = ''): Draft {
     ownerLimit: String(o.ownerLimit || ''),
     noExpiry: o.expiry.mode === 'NONE',
     expiry: o.expiry.mode === 'FIXED' ? o.expiry.at.slice(0, 19) : '',
+    ...(o.expiryReminderEnabled !== undefined
+      ? { expiryReminderEnabled: o.expiryReminderEnabled }
+      : {}),
     requirements: requirements.type,
     price: requirements.priceRef || '',
     certificates: String(requirements.certificates?.quantity || ''),
@@ -323,11 +332,13 @@ function CouponForm({
       ))}
     </TextField>
   );
-  const toggle = (name: 'unlimited' | 'capped' | 'noExpiry' | 'allStores') => (
+  const toggle = (
+    name: 'unlimited' | 'capped' | 'noExpiry' | 'allStores' | 'expiryReminderEnabled',
+  ) => (
     <FormControlLabel
       control={
         <Checkbox
-          checked={draft[name]}
+          checked={draft[name] === true}
           disabled={locked}
           onChange={(event) =>
             setDraft((current) => ({ ...current, [name]: event.target.checked }))
@@ -358,7 +369,9 @@ function CouponForm({
       data-functional-module="promotion"
       sx={{ minWidth: 0, maxWidth: 1100, overflowWrap: 'anywhere' }}
     >
-      <Typography variant="h6">{l.title}</Typography>
+      <Typography component="h1" variant="h6">
+        {l.title}
+      </Typography>
       {error && <Alert severity="error">{error}</Alert>}
       {uncertain && <Alert severity="warning">{l.uncertain}</Alert>}
       {saved && (
@@ -471,7 +484,12 @@ function CouponForm({
         </Stack>
         <Stack>
           {toggle('noExpiry')}
-          {!draft.noExpiry && field('expiry', 'datetime-local')}
+          {!draft.noExpiry && (
+            <>
+              {field('expiry', 'datetime-local')}
+              {toggle('expiryReminderEnabled')}
+            </>
+          )}
         </Stack>
         <Stack>
           {toggle('allStores')}
@@ -479,7 +497,7 @@ function CouponForm({
         </Stack>
         {field('requirements', 'text', workspace.requirementOptions)}
         {draft.requirements && draft.requirements !== 'CERTIFICATES' && field('price')}
-        {draft.requirements && draft.requirements !== 'REWARDS' && (
+        {requiresCertificates(draft.requirements) && (
           <>
             {field('certificates', 'number')}
             {field('category')}
@@ -690,6 +708,9 @@ function CouponForm({
                     ? l.noExpiry
                     : `${l.expiry}: ${review.couponOffer.expiry.at}`}
                 </Typography>
+                {review.couponOffer.expiryReminderEnabled && (
+                  <Typography>{l.expiryReminderEnabled}</Typography>
+                )}
                 <Typography>{l.immutable}</Typography>
               </>
             )}

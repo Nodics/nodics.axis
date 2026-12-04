@@ -7,3 +7,5 @@ Initial and refreshing reads withhold counters and rows. Failed evidence remains
 Projects may customize layout and semantic state colours through Axis theme/render components while reusing the typed client and owner DTO. Keep protected configuration out of health responses; never infer expected membership or change runtime authority from presentation.
 
 Run `test/operations/moduleHealth/ModuleHealthRoutePage.test.tsx` and `ModuleHealthTree.test.tsx` for pending/error/recovery, current zero, source/actor replacement, hierarchy and detail behavior. Native acceptance additionally observes an actual owner outage and recovery, then inspects sourced runtime detail. Backend contracts remain with Platform BackOffice.
+
+Axis reads all pages from the signed registry before showing module totals or allowing selection. A failed page, changed total or duplicate registration makes the inventory unavailable until the operator refreshes it. The totals exclude group registrations.

@@ -79,6 +79,47 @@ it.each([true, false])(
     expect(fetcher).toHaveBeenCalledTimes(1);
   },
 );
+it.each([
+  [409, 'ERR_JOB_00011', true],
+  [409, 'ERR_JOB_00010', false],
+  [403, 'ERR_JOB_00011', false],
+  [503, 'ERR_JOB_00011', false],
+] as const)(
+  'interprets initial inspection only for the exact owner conflict (%i %s)',
+  async (status, ownerCode, expectedReviewMessage) => {
+    const fetcher = vi.fn((url: RequestInfo | URL, options?: RequestInit) => {
+      expect(url instanceof Request ? url.url : url.toString()).toMatch(
+        /\/schedules\/lifecycle\/inspect$/,
+      );
+      expect(
+        JSON.parse(typeof options?.body === 'string' ? options.body : '{}'),
+      ).toEqual({ code: 'dailyReminder' });
+      return Promise.resolve(
+        new Response(JSON.stringify({ code: ownerCode }), { status }),
+      );
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    render(
+      <CronScheduleLifecyclePanel
+        connection={connection}
+        configuration={configuration}
+        capability={capability}
+        initialCode="dailyReminder"
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'inspect' }));
+    const message = expectedReviewMessage
+      ? /could not verify a reviewed schedule/
+      : 'failed';
+    await screen.findByText(message);
+    expect(screen.queryByRole('button', { name: 'activate' })).not.toBeInTheDocument();
+    await user.clear(screen.getByRole('textbox'));
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  },
+);
+
 it('rejects foreign identities, revisions and contradictory runtime evidence', () => {
   const row = {
     code: 'docsJob',
@@ -129,6 +170,14 @@ it('dispatches confirmed activation once and reconciles lost response without re
       revision = 1;
       return Promise.reject(new Error('lost response'));
     }
+    if (
+      path === 'inspect' &&
+      revision === 1 &&
+      calls.filter((operation) => operation === 'inspect').length === 2
+    )
+      return Promise.resolve(
+        new Response(JSON.stringify({ code: 'ERR_JOB_00011' }), { status: 409 }),
+      );
     const data =
       path === 'preview'
         ? {
@@ -170,9 +219,23 @@ it('dispatches confirmed activation once and reconciles lost response without re
   expect(screen.getByRole('textbox')).toBeDisabled();
   expect(screen.getByRole('button', { name: 'execute' })).toBeDisabled();
   await user.click(screen.getByRole('button', { name: 'inspect' }));
+  await screen.findByText('failed');
+  expect(
+    screen.queryByText(/could not verify a reviewed schedule/),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox')).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'execute' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'inspect' }));
   await user.click(await screen.findByRole('button', { name: 'reconcile' }));
   await screen.findByText('ACTIVE');
-  expect(calls).toEqual(['inspect', 'preview', 'execute', 'inspect', 'reconcile']);
+  expect(calls).toEqual([
+    'inspect',
+    'preview',
+    'execute',
+    'inspect',
+    'inspect',
+    'reconcile',
+  ]);
 });
 it('keeps inspection available with activation disabled and never queues offline commands', async () => {
   const fetcher = vi.fn();

@@ -2612,8 +2612,11 @@ export function parsePublicBootstrap(
     uiComposition: Object.freeze({
       site: text(composition.site, 'composition site'),
       catalog: text(composition.catalog, 'composition catalog'),
-      defaultPublicPage: text(composition.defaultPublicPage, 'default public page'),
-      defaultAuthenticatedPage: text(
+      defaultPublicPage: relativeRoute(
+        composition.defaultPublicPage,
+        'default public page',
+      ),
+      defaultAuthenticatedPage: relativeRoute(
         composition.defaultAuthenticatedPage,
         'default authenticated page',
       ),

@@ -3,6 +3,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -11,6 +12,11 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { PlatformWorkspaceRenderer } from '../../../src/cms/renderers/components/platform/PlatformWorkspaceRenderer';
+import { parseCmsResolvedPage } from '../../../src/cms/cmsContract';
+import { validResolvedPage } from '../../cms/fixtures/resolvedPage';
+import { SetupAcceleratorsRoutePage } from '../../../src/operations/setupAccelerators/SetupAcceleratorsRoutePage';
+import * as localization from '../../../src/localization/AxisLocalizationContext';
 import { AxisThemeProvider } from '../../../src/app/AxisThemeProvider';
 import type {
   AxisAuthenticatedBootstrap,
@@ -167,7 +173,11 @@ function moduleItem(
   };
 }
 
-function renderPage() {
+function renderPage(summary?: {
+  registered: string;
+  available: string;
+  empty: string;
+}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -181,6 +191,7 @@ function renderPage() {
         <MemoryRouter>
           <FunctionalModuleRegistryRoutePage
             key={generation}
+            summary={summary}
             sessionGeneration={generation}
             accessToken="employee-token"
             bootstrap={currentBootstrap}
@@ -210,6 +221,111 @@ afterEach(() => {
 });
 
 describe('FunctionalModuleRegistryRoutePage', () => {
+  it('binds each original Platform contract to its authorized owner and rejects a substituted CMS component or withdrawn navigation', () => {
+    const original = parseCmsResolvedPage(validResolvedPage).page.components[0]!;
+    const navigation: AxisNavigationItem = {
+      ...bootstrap.navigation[0]!,
+      id: 'registry',
+      moduleName: 'backoffice',
+      route: '/registry',
+    };
+    const signed = { ...bootstrap, navigation: [navigation] };
+    const controller = {
+      renderer: 'axis.component.runtime-modules-registry' as const,
+      accessToken: 'synthetic',
+      bootstrap: signed,
+      navigation,
+      sessionGeneration: 1,
+      runtime,
+      onBootstrapRefresh: async () => {},
+    };
+    const component = {
+      ...original,
+      renderer: controller.renderer,
+      properties: { title: 'Module registry', introduction: 'Registered owners' },
+    };
+    const choice = PlatformWorkspaceRenderer({
+      component,
+      actions: { platform: controller },
+    });
+    expect(choice.type).toBe(FunctionalModuleRegistryRoutePage);
+    const props = choice.props as { bootstrap: unknown; routeNavigation: unknown };
+    expect(props.bootstrap).toBe(signed);
+    expect(props.routeNavigation).toBe(navigation);
+    expect(() =>
+      PlatformWorkspaceRenderer({
+        component,
+        actions: {
+          platform: { ...controller, bootstrap: { ...signed, navigation: [] } },
+        },
+      }),
+    ).toThrow();
+    expect(() =>
+      PlatformWorkspaceRenderer({
+        component: { ...component, renderer: 'axis.component.platform-initialize' },
+        actions: { platform: controller },
+      }),
+    ).toThrow();
+    const setup = {
+      ...navigation,
+      id: 'setup-accelerators',
+      route: '/setup-accelerators',
+    };
+    const init = {
+      ...controller,
+      renderer: 'axis.component.platform-initialize' as const,
+      navigation: setup,
+      bootstrap: { ...signed, navigation: [setup] },
+    };
+    expect(
+      PlatformWorkspaceRenderer({
+        component: { ...component, renderer: init.renderer },
+        actions: { platform: init },
+      }).type,
+    ).toBe(SetupAcceleratorsRoutePage);
+    const hidden = { ...setup, featureState: 'HIDDEN' as const };
+    expect(() =>
+      PlatformWorkspaceRenderer({
+        component: { ...component, renderer: init.renderer },
+        actions: {
+          platform: {
+            ...init,
+            navigation: hidden,
+            bootstrap: { ...signed, navigation: [hidden] },
+          },
+        },
+      }),
+    ).toThrow();
+  });
+  it('shows the confirmed owner counts on the Platform summary without offering module mutations', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>((input) =>
+      Promise.resolve(
+        response({
+          items: urlOf(input).includes('/runtime/modules/registrations')
+            ? [moduleItem('nodics.commerce', 'Commerce', { enabled: true })]
+            : [],
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetch);
+    renderPage({
+      registered: 'Registered by owner',
+      available: 'Available by owner',
+      empty: 'No optional modules',
+    });
+    expect(await screen.findByText('Registered by owner: 1')).toBeVisible();
+    expect(screen.getByText('Available by owner: 0')).toBeVisible();
+    expect(screen.queryByText('No optional modules')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Select ready' }),
+    ).not.toBeInTheDocument();
+    expect(
+      fetch.mock.calls.every(
+        ([, options]) => !options?.method || options.method === 'GET',
+      ),
+    ).toBe(true);
+  });
+
   it.each(['navigator', 'manager'])(
     'keeps %s-offline rows diagnostic and restores commands only after the existing reads recover',
     async (source) => {
@@ -607,6 +723,43 @@ describe('FunctionalModuleRegistryRoutePage', () => {
       0,
     );
     expect(screen.getByText('Data packages')).toBeInTheDocument();
+  });
+
+  it('uses the selected Axis language for the module and receiver observation times', async () => {
+    const { result, unmount } = renderHook(() => localization.useAxisLocalization());
+    const defaults = result.current;
+    unmount();
+    vi.spyOn(localization, 'useAxisLocalization').mockReturnValue({
+      ...defaults,
+      locale: 'ar',
+      direction: 'rtl',
+    });
+    const commerce = moduleItem('nodics.commerce', 'Commerce');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof globalThis.fetch>((input) =>
+        Promise.resolve(
+          response({
+            items: urlOf(input).includes('/runtime/modules/registrations')
+              ? [commerce]
+              : [],
+          }),
+        ),
+      ),
+    );
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Details for Commerce' }),
+    );
+    const timestamp = new Intl.DateTimeFormat('ar', {
+      dateStyle: 'medium',
+      timeStyle: 'medium',
+    }).format(new Date(commerce.lastObservedAt));
+    const details = within(screen.getByRole('dialog'));
+    expect(details.getByText(timestamp)).toBeInTheDocument();
+    expect(
+      details.getByText((text) => text.includes(`seen ${timestamp}`)),
+    ).toBeInTheDocument();
   });
 
   it('explains no-runtime module state with shared capability readiness guidance', async () => {

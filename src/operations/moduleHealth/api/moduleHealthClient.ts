@@ -1,7 +1,7 @@
 import type { AxisModuleConnection } from '../../../bootstrap/publicBootstrap';
 import {
   parseModuleHealthDetail,
-  parseModuleHealthList,
+  parseModuleHealthPage,
   type ModuleHealthDetail,
   type ModuleHealthSummary,
 } from './moduleHealthContracts';
@@ -91,15 +91,38 @@ export async function loadModuleHealth(
   configuration: ModuleHealthClientConfiguration,
   fetchImplementation: typeof fetch = fetch,
 ): Promise<readonly ModuleHealthSummary[]> {
-  return parseModuleHealthList(
-    await request(
-      connection,
-      '/registry/admin/modules?offset=0&limit=100',
-      configuration,
-      {},
-      fetchImplementation,
-    ),
-  );
+  const items: ModuleHealthSummary[] = [];
+  const seen = new Set<string>();
+  const limit = 100;
+  let total: number | undefined;
+  do {
+    const page = parseModuleHealthPage(
+      await request(
+        connection,
+        `/registry/admin/modules?offset=${String(items.length)}&limit=${String(limit)}`,
+        configuration,
+        {},
+        fetchImplementation,
+      ),
+    );
+    if (
+      page.offset !== items.length ||
+      page.limit !== limit ||
+      (total !== undefined && total !== page.total) ||
+      page.items.length !== Math.min(limit, page.total - page.offset)
+    ) {
+      throw new Error('Module inventory changed during the read. Refresh the list.');
+    }
+    total = page.total;
+    for (const item of page.items) {
+      if (seen.has(item.moduleName)) {
+        throw new Error('Module inventory repeated a registration. Refresh the list.');
+      }
+      seen.add(item.moduleName);
+      items.push(item);
+    }
+  } while (items.length < total);
+  return Object.freeze(items);
 }
 
 export async function loadModuleHealthDetail(

@@ -98,4 +98,38 @@ describe('Copilot workspace view', () => {
     );
     expect(screen.queryByRole('button', { name: 'New conversation' })).toBeNull();
   });
+
+  it('reports business preparation counts without showing provider names or source identifiers', () => {
+    const input = workspaceFixture();
+    render(
+      <CopilotWorkspaceView
+        snapshot={parseCopilotWorkspace({
+          ...input,
+          provider: {
+            ...input.provider,
+            state: 'CONFIGURED',
+            model: 'internal-engine-id',
+          },
+          knowledge: {
+            ...input.knowledge,
+            bases: { total: 4, available: 3, hasMore: false },
+            sources: [
+              {
+                code: 'internal-source-id',
+                state: 'PROJECTED',
+                version: 'v1',
+                refreshedAt: null,
+              },
+            ],
+          },
+        })}
+        refreshing={false}
+        onRefresh={vi.fn()}
+        onDetails={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('3 / 4')).toBeVisible();
+    expect(screen.queryByText('internal-engine-id')).toBeNull();
+    expect(screen.queryByText('internal-source-id')).toBeNull();
+  });
 });

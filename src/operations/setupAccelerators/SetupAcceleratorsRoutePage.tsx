@@ -60,6 +60,7 @@ import {
 } from './api/applicationInitializationClient';
 
 interface SetupAcceleratorsRoutePageProps {
+  readonly presentation?: { readonly title: string; readonly introduction: string };
   readonly accessToken: string;
   readonly bootstrap: AxisAuthenticatedBootstrap;
   readonly onBootstrapRefresh?: (() => void | Promise<void>) | undefined;
@@ -170,9 +171,22 @@ function firstExecutableRepair(
     status?.capability?.businessStatus === 'PREPARING'
   )
     return undefined;
-  return status?.capability?.blockers.find((blocker) =>
-    Boolean(supportedRepairOperation(blocker)),
-  );
+  return status?.capability?.blockers.find((blocker) => {
+    const operation = supportedRepairOperation(blocker);
+    // Older BackOffice receivers offered the before-publication repair for later stages.
+    if (
+      operation === 'prepare' &&
+      status.publication?.state === 'ONLINE' &&
+      status.preparation?.steps.some(
+        (step) =>
+          step.phase === 'AFTER_PUBLICATION' &&
+          step.code === blocker.owner &&
+          step.targetServer === blocker.targetServer,
+      )
+    )
+      return false;
+    return Boolean(operation);
+  });
 }
 
 /** Clears an operation error only after a newer owner read confirms its requested transition. */
@@ -271,6 +285,8 @@ function setupActionLabel(
   if (!status) return format('backoffice.ui.initialize', 'Initialize');
   if (status.preparation?.selectionRequired)
     return format('backoffice.ui.initialize', 'Initialize');
+  if (status.publication?.state === 'ONLINE' && preparationNeedsAction(status))
+    return format('backoffice.ui.prepare-setup', 'Prepare setup');
   if (status.readiness === 'IMPORTED')
     return format('backoffice.ui.submit-for-review', 'Submit for review');
   if (status.readiness === 'READY' && preparationNeedsAction(status)) {
@@ -543,8 +559,6 @@ function acceleratorFamily(profile: ApplicationInitializationProfile): string {
     `${profile.code} ${profile.applicationCode} ${profile.siteCode} ${profile.title}`.toLowerCase();
   if (code.includes('nexus')) return 'Nexus corporate site';
   if (code.includes('apparel')) return 'Agora Apparel';
-  if (code.includes('electronics')) return 'Agora Electronics';
-  if (code.includes('telco')) return 'Agora Telco';
   if (profile.kind === 'PROJECT') return 'Project accelerator';
   return 'Documentation pack';
 }
@@ -785,17 +799,26 @@ function publicationRecoveryGuidance(
     !preparationBlocked(status) &&
     status.releaseStatus !== 'INVALID_RELEASE'
   ) {
+    const afterPublication = status.publication?.state === 'ONLINE';
+    const awaitingPublication = status.readiness === 'IMPORTED' && !afterPublication;
     return {
       key: `${profile.code}:initialize-available`,
       title: format('backoffice.ui.value0-value1', '{value0}: {value1}', {
         value0: title,
-        value1:
-          status.readiness === 'IMPORTED'
-            ? format('backoffice.ui.ready-to-submit', 'ready to submit')
-            : format('backoffice.ui.ready-to-prepare', 'ready to prepare'),
+        value1: awaitingPublication
+          ? format('backoffice.ui.ready-to-submit', 'ready to submit')
+          : format('backoffice.ui.ready-to-prepare', 'ready to prepare'),
       }),
-      body:
-        status.readiness === 'IMPORTED'
+      body: afterPublication
+        ? (status.preparation?.steps.find(
+            (step) =>
+              step.phase === 'AFTER_PUBLICATION' && step.status === 'NOT_INSTALLED',
+          )?.label ??
+          format(
+            'backoffice.ui.required-setup-stages-remain-pending',
+            'Required setup stages remain pending.',
+          ))
+        : awaitingPublication
           ? format(
               'backoffice.ui.staged-setup-is-current-submit-its-publication-for-normal-review-before-',
               'Staged setup is current. Submit its publication for normal review before Online delivery.',
@@ -1521,12 +1544,18 @@ export function SetupAcceleratorsRoutePage(props: SetupAcceleratorsRoutePageProp
   return (
     <WorkspaceContainer>
       <WorkspaceHeading
-        description={workflowText(
-          'backoffice.ui.initialize-governed-documentation-and-project-accelerators-then-publish-',
-          'Initialize governed documentation and project accelerators, then publish Staged packages to Online with approval.',
-        )}
+        description={
+          props.presentation?.introduction ??
+          workflowText(
+            'backoffice.ui.initialize-governed-documentation-and-project-accelerators-then-publish-',
+            'Initialize governed documentation and project accelerators, then publish Staged packages to Online with approval.',
+          )
+        }
         help={props.routeNavigation?.help}
-        title={workflowText('backoffice.ui.setup-accelerators', 'Setup & Accelerators')}
+        title={
+          props.presentation?.title ??
+          workflowText('backoffice.ui.setup-accelerators', 'Setup & Accelerators')
+        }
       />
       {focusedProfile ? (
         <Button

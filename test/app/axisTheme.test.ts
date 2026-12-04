@@ -411,3 +411,41 @@ it('gives the keyboard focus outline sufficient contrast on the workspace surfac
     }
   }
 });
+
+describe('Axis input and outlined status contrast', () => {
+  it('separates editable fields from each theme surface', () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const surface = axisTokens.color.surface[mode];
+      expect(
+        getContrastRatio(surface.borderStrong, surface.raised),
+      ).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('uses the keyboard focus color for primary fields without replacing error or disabled states', () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const theme = createAxisTheme(mode);
+      const styles = theme.components?.MuiOutlinedInput?.styleOverrides
+        ?.root as CSSObject;
+      const focused = styles[
+        '&.Mui-focused.MuiInputBase-colorPrimary:not(.Mui-error):not(.Mui-disabled) .MuiOutlinedInput-notchedOutline'
+      ] as CSSObject;
+      expect(
+        getContrastRatio(String(focused.borderColor), theme.palette.background.paper),
+      ).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('keeps semantic registry text readable on tinted rows in both modes', () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const theme = createAxisTheme(mode);
+      for (const tone of [theme.palette.success, theme.palette.info]) {
+        const background = composite(
+          alpha(tone.main, 0.1),
+          theme.palette.background.paper,
+        );
+        expect(getContrastRatio(tone.main, background)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});

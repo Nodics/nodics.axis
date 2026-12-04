@@ -4,6 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { useNavigate } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../../src/app/App';
+import {
+  bindEmployeeSessionView,
+  confirmEmployeeViewLogout,
+  currentEmployeeSessionMarker,
+  employeeSessionViewKey,
+} from '../../src/auth/employeeSessionViews';
 import { AppProviders } from '../../src/app/AppProviders';
 import { validResolvedPage } from '../cms/fixtures/resolvedPage';
 
@@ -425,14 +431,14 @@ function fixture(phase: 'authentication' | 'bootstrap', bundled = false) {
       );
       await screen.findByRole('button', { name: 'Sign in' });
     },
-    async settle(success: boolean) {
+    async settle(success: boolean, failureStatus = 401) {
       await act(async () => {
         complete(
           success
             ? phase === 'authentication'
               ? authResponse()
               : response(authenticatedBootstrap)
-            : response({}, 401),
+            : response({}, failureStatus),
         );
         await deferred;
       });
@@ -459,7 +465,7 @@ it.each(
     await f.interrupt();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       phase === 'bootstrap'
-        ? 'BackOffice availability is temporarily unavailable.'
+        ? 'Your sign-in was accepted, but your workspace could not open.'
         : 'Sign-in took too long or was interrupted. Please try again.',
     );
     expect(screen.getByRole('alert')).not.toHaveTextContent('signal is aborted');
@@ -725,3 +731,106 @@ it.each(cases)(
     expect(f.bootstrapCalls()).toBe(phase === 'bootstrap' ? 1 : 0);
   },
 );
+
+it('distinguishes a signed employee from a rejected workspace bootstrap without admitting or retrying it', async () => {
+  const f = fixture('bootstrap');
+  await f.submit();
+  await f.settle(false, 400);
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Your sign-in was accepted, but your workspace could not open.',
+  );
+  expect(window.location.pathname).toBe('/login');
+  expect(f.authenticationCalls()).toBe(1);
+  expect(f.bootstrapCalls()).toBe(1);
+});
+
+it('retires the private workspace on matching peer logout and ignores its late notification after fresh sign-in', async () => {
+  const f = fixture('authentication');
+  await f.submit();
+  await f.settle(true);
+  await screen.findByRole('button', { name: /Open employee menu/ });
+  const key = employeeSessionViewKey(
+    runtime.backofficeBaseUrl,
+    publicBootstrap.data.endpoints.profile,
+    runtime.browserSessionCsrfCookieName,
+  );
+  const peer = bindEmployeeSessionView(key, {
+    prior: currentEmployeeSessionMarker(key),
+  })!;
+  act(() => {
+    confirmEmployeeViewLogout(peer);
+    window.dispatchEvent(new Event('pageshow'));
+  });
+  await screen.findByRole('button', { name: 'Sign in' });
+  expect(window.location.pathname).toBe('/login');
+  expect(
+    screen.queryByRole('button', { name: /Open employee menu/ }),
+  ).not.toBeInTheDocument();
+  expect(
+    f.request.mock.calls.filter(([input]) =>
+      requestUrl(input).includes('/employee/browser/logout'),
+    ),
+  ).toHaveLength(0);
+  await f.submit();
+  await screen.findByRole('button', { name: /Open employee menu/ });
+  act(() => {
+    confirmEmployeeViewLogout(peer);
+    window.dispatchEvent(new Event('pageshow'));
+  });
+  expect(screen.getByRole('button', { name: /Open employee menu/ })).toBeVisible();
+});
+
+it('discards a late authenticated workspace result when its original Profile view was retired during restoration', async () => {
+  const key = employeeSessionViewKey(
+    runtime.backofficeBaseUrl,
+    publicBootstrap.data.endpoints.profile,
+    runtime.browserSessionCsrfCookieName,
+  );
+  const original = bindEmployeeSessionView(key)!;
+  const f = restoreFixture();
+  await waitFor(() =>
+    expect(
+      f.request.mock.calls.some(([input]) =>
+        requestUrl(input).endsWith('/browser/restore'),
+      ),
+    ).toBe(true),
+  );
+  await act(async () => {
+    await f.completeRestore(authResponse());
+  });
+  await waitFor(() =>
+    expect(
+      f.request.mock.calls.some(([input]) =>
+        new URL(requestUrl(input)).pathname.endsWith('/bootstrap'),
+      ),
+    ).toBe(true),
+  );
+  confirmEmployeeViewLogout(original);
+  document.cookie = 'nodics_axis_csrf=; Max-Age=0; Path=/';
+  await act(async () => {
+    await f.completeBootstrap(response(authenticatedBootstrap));
+  });
+  expect(await screen.findByRole('button', { name: 'Retry session' })).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: /Open employee menu/ }),
+  ).not.toBeInTheDocument();
+});
+
+it('still requires explicit Profile logout when an unrelated local storage entry is damaged', async () => {
+  const f = fixture('authentication');
+  await f.submit();
+  await f.settle(true);
+  await screen.findByRole('button', { name: /Open employee menu/ });
+  const key = employeeSessionViewKey(
+    runtime.backofficeBaseUrl,
+    publicBootstrap.data.endpoints.profile,
+    runtime.browserSessionCsrfCookieName,
+  );
+  window.localStorage.setItem(key, 'malformed');
+  await f.logout();
+  expect(
+    f.request.mock.calls.filter(([input]) =>
+      requestUrl(input).includes('/employee/browser/logout'),
+    ),
+  ).toHaveLength(1);
+});

@@ -1,18 +1,25 @@
 /** @file Authorized native source inventory route; identity changes unmount all old source and preview state. */
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Skeleton } from '@mui/material';
+import { Alert, Button, Skeleton, Stack, Typography } from '@mui/material';
 import { WorkspaceContainer } from '../app/shell/ShellPrimitives';
 import {
   selectModuleConnection,
   type AxisAuthenticatedBootstrap,
+  type AxisNavigationItem,
 } from '../bootstrap/publicBootstrap';
 import type { AxisRuntimeConfig } from '../runtime/runtimeConfig';
-import { copilotWorkspaceNavigation } from './copilotWorkspaceNavigation';
+import {
+  copilotConversationNavigation,
+  copilotWorkspaceNavigation,
+} from './copilotWorkspaceNavigation';
 import {
   createKnowledgeStudioClient,
   type KnowledgeInventory,
 } from './api/knowledgeStudioClient';
 import { KnowledgeStudioView } from './KnowledgeStudioView';
+import { KnowledgeBasesPanel } from './KnowledgeBasesPanel';
+import { KnowledgeSourceAdoptionPanel } from './KnowledgeSourceAdoptionPanel';
+import { createKnowledgeBaseClient } from './api/knowledgeBaseClient';
 import { createCopilotCollectionsClient } from './api/copilotCollectionsClient';
 import { createKnowledgeHistoryClient } from './api/knowledgeHistoryClient';
 import { createKnowledgeCleanupClient } from './api/knowledgeCleanupClient';
@@ -28,6 +35,7 @@ interface Props {
   readonly accessToken: string;
   readonly bootstrap: AxisAuthenticatedBootstrap;
   readonly runtime: AxisRuntimeConfig;
+  readonly view?: 'sources' | 'support';
 }
 
 /** Admits only the backend-declared native Knowledge Studio and its available owner connection. */
@@ -35,8 +43,9 @@ export function KnowledgeStudioRoutePage(props: Props) {
   const navigation = copilotWorkspaceNavigation(
     props.bootstrap,
     'copilot.knowledge',
-    'sources',
+    props.view ?? 'sources',
   );
+  const conversation = copilotConversationNavigation(props.bootstrap);
   const connection = navigation
     ? selectModuleConnection(props.bootstrap, navigation.moduleName)
     : undefined;
@@ -53,8 +62,9 @@ export function KnowledgeStudioRoutePage(props: Props) {
   return (
     <WorkspaceContainer>
       {navigation && connection ? (
-        <KnowledgeSession
+        <KnowledgeWorkspace
           key={JSON.stringify([
+            props.view,
             props.accessToken,
             props.runtime.enterpriseCode,
             connection.endpoint,
@@ -63,11 +73,61 @@ export function KnowledgeStudioRoutePage(props: Props) {
           runtime={props.runtime}
           endpoint={connection.endpoint}
           cronConnection={cronConnection}
+          navigation={navigation}
+          conversationRoute={conversation ? conversation.route + '?new=1' : undefined}
+          view={props.view ?? 'sources'}
         />
       ) : (
         <Alert severity="warning">Workspace unavailable.</Alert>
       )}
     </WorkspaceContainer>
+  );
+}
+
+/** Keeps definition administration available independently of the source inventory. */
+function KnowledgeWorkspace(
+  props: Omit<Props, 'bootstrap'> & {
+    readonly endpoint: string;
+    readonly cronConnection: AxisModuleConnection | undefined;
+    readonly navigation: AxisNavigationItem;
+    readonly conversationRoute?: string | undefined;
+  },
+) {
+  const { accessToken, endpoint, runtime } = props;
+  const [supportRevision, setSupportRevision] = useState(0);
+  const client = useMemo(
+    () =>
+      createKnowledgeBaseClient({
+        accessToken,
+        moduleBaseUrl: endpoint,
+        enterpriseCode: runtime.enterpriseCode,
+        timeoutMs: runtime.requestTimeoutMs,
+      }),
+    [accessToken, endpoint, runtime.enterpriseCode, runtime.requestTimeoutMs],
+  );
+
+  if (props.view !== 'support')
+    return (
+      <KnowledgeBasesPanel
+        client={client}
+        conversationRoute={props.conversationRoute}
+      />
+    );
+
+  return (
+    <Stack spacing={2}>
+      <Typography component="h1" variant="h4">
+        {props.navigation.label}
+      </Typography>
+      {props.navigation.help?.summary && (
+        <Typography color="text.secondary">{props.navigation.help.summary}</Typography>
+      )}
+      <KnowledgeSourceAdoptionPanel
+        client={client}
+        onAdopted={() => setSupportRevision((value) => value + 1)}
+      />
+      <KnowledgeSession key={supportRevision} {...props} />
+    </Stack>
   );
 }
 

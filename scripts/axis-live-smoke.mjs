@@ -10,8 +10,15 @@
  * root LICENSE file or a separate written agreement with Nodics.
  */
 
-const axisUrl = process.env.AXIS_URL || 'http://localhost:3100';
-const platformUrl = process.env.AXIS_PLATFORM_URL || 'http://127.0.0.1:4300';
+const localTls = Boolean(
+  process.env.NODICS_HTTPS_KEY_FILE && process.env.NODICS_HTTPS_CERT_FILE,
+);
+const axisUrl =
+  process.env.AXIS_URL ||
+  (localTls ? 'https://localhost:3100' : 'http://localhost:3100');
+const platformUrl =
+  process.env.AXIS_PLATFORM_URL ||
+  (localTls ? 'https://localhost:4301' : 'http://127.0.0.1:4300');
 const processUrl = process.env.AXIS_PROCESS_URL || 'http://127.0.0.1:4330';
 const wasteUrl = process.env.AXIS_WASTE_URL || 'http://127.0.0.1:4370';
 const locationUrl = process.env.AXIS_LOCATION_URL || 'http://127.0.0.1:4370';

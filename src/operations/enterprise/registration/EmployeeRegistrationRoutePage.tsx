@@ -1,4 +1,6 @@
 /** Profile-owned registration/application/password-recovery renderer. All authority remains on the backend. */
+import { employeeAccessEntryTitle } from '../../../auth/useInvitedEmployeeRegistrationEntry';
+import { useAxisLocalization } from '../../../localization/AxisLocalizationContext';
 import { useNavigate } from 'react-router';
 import {
   Alert,
@@ -49,6 +51,7 @@ export function EmployeeRegistrationRoutePage({
   readonly journey?: AccountAccessJourney;
   readonly onSignIn?: ((enterpriseCode?: string) => void) | undefined;
 }) {
+  const { format } = useAxisLocalization();
   const navigate = useNavigate();
   const [workspace, setWorkspace] = useState<RegistrationWorkspace>();
   const [progress, setProgress] = useState<RegistrationProgress>();
@@ -367,7 +370,7 @@ export function EmployeeRegistrationRoutePage({
           <Stack spacing={3}>
             <Stack spacing={1}>
               <Typography ref={heading} tabIndex={-1} component="h1" variant="h4">
-                {copy.title}
+                {employeeAccessEntryTitle(journey, copy.title, format)}
               </Typography>
               <Typography color="text.secondary">{copy.subtitle}</Typography>
             </Stack>

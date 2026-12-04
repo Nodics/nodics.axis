@@ -119,10 +119,10 @@ function parseAvailability(
   });
 }
 
-export function parseModuleHealthList(value: unknown): readonly ModuleHealthSummary[] {
+export function parseModuleHealthPage(value: unknown) {
   const data = record(value, 'Module health list');
   if (!Array.isArray(data.items)) throw new Error('Module health items must be a list');
-  return Object.freeze(
+  const items = Object.freeze(
     data.items.map((itemValue) => {
       const item = record(itemValue, 'Module health item');
       const moduleName = text(item.moduleName, 'Module health module name');
@@ -145,6 +145,12 @@ export function parseModuleHealthList(value: unknown): readonly ModuleHealthSumm
       });
     }),
   );
+  return {
+    items,
+    offset: integer(data.offset, 'Registry page offset'),
+    limit: integer(data.limit, 'Registry page limit'),
+    total: integer(data.total, 'Registry total'),
+  };
 }
 
 export function parseModuleHealthDetail(value: unknown): ModuleHealthDetail {

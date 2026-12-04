@@ -100,6 +100,20 @@ export function parseCopilotWorkspace(value: unknown) {
     )
   )
     throw new Error('Invalid Copilot knowledge state');
+  const bases =
+    knowledge.bases === undefined
+      ? undefined
+      : assistantRecord(knowledge.bases, 'Knowledge bases');
+  if (
+    bases &&
+    (!Number.isSafeInteger(bases.total) ||
+      Number(bases.total) < 0 ||
+      Number(bases.total) > 25 ||
+      !Number.isSafeInteger(bases.available) ||
+      Number(bases.available) < 0 ||
+      Number(bases.available) > Number(bases.total))
+  )
+    throw new Error('Invalid knowledge base counts');
   const provider = assistantRecord(root.provider, 'Copilot provider');
   if (
     !['CONFIGURED', 'NOT_CONFIGURED'].includes(String(provider.state)) ||
@@ -288,6 +302,13 @@ export function parseCopilotWorkspace(value: unknown) {
     knowledge: {
       state: String(knowledge.state),
       hasMore: flag(knowledge.hasMore),
+      bases: bases
+        ? {
+            total: Number(bases.total),
+            available: Number(bases.available),
+            hasMore: flag(bases.hasMore),
+          }
+        : undefined,
       sources: rows(knowledge.sources).map((row) => ({
         code: text(row.code),
         state: text(row.state),

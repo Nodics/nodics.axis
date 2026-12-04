@@ -64,7 +64,13 @@ export function RecoveryScreen({
               </Typography>
               <Typography
                 color="text.secondary"
-                role={state.reconnecting ? 'status' : undefined}
+                role={
+                  state.reconnecting
+                    ? 'status'
+                    : state.kind === 'configuration'
+                      ? 'alert'
+                      : undefined
+                }
               >
                 {state.reconnecting
                   ? 'The server may still be starting. Axis will continue automatically when it is available.'
@@ -109,7 +115,7 @@ export function RecoveryScreen({
               </Button>
               {onSignOut ? (
                 <Button variant="outlined" onClick={onSignOut}>
-                  Retry secure sign-out
+                  {authenticationError ? 'Retry secure sign-out' : 'Sign out'}
                 </Button>
               ) : null}
             </Stack>

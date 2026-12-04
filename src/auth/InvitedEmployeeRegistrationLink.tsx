@@ -4,6 +4,7 @@ import { Link as RouterLink } from 'react-router';
 
 import {
   INVITED_EMPLOYEE_REGISTRATION_ROUTE,
+  employeeAccessEntryTitle,
   type InvitedEmployeeRegistrationEntry,
 } from './useInvitedEmployeeRegistrationEntry';
 
@@ -24,9 +25,7 @@ export function InvitedEmployeeRegistrationLink({
       variant="text"
       sx={{ alignSelf: 'flex-start', whiteSpace: 'normal', textAlign: 'left' }}
     >
-      {format('common.authentication.join-enterprise.source', '') === entry.label
-        ? format('common.authentication.join-enterprise', entry.label)
-        : entry.label}
+      {employeeAccessEntryTitle('registration', entry.label, format)}
     </Button>
   );
 }

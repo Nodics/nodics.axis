@@ -173,7 +173,7 @@ describe('Axis initialization client', () => {
     ).resolves.toMatchObject({ readiness: 'IMPORTING', releaseStatus: 'RUNNING' });
   });
 
-  it('surfaces backend error messages for failed initialization calls', async () => {
+  it('retains owner diagnostics while giving the operator a safe next action', async () => {
     const fetchImplementation = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -190,9 +190,14 @@ describe('Axis initialization client', () => {
         1_000,
         fetchImplementation,
       ),
-    ).rejects.toThrow(
-      'Axis initialization returned HTTP 409: Axis initialization target failed for baseline axis',
-    );
+    ).rejects.toMatchObject({
+      message:
+        'The setup result could not be confirmed. Refresh the status and follow any approval requirements shown before trying again.',
+      cause: {
+        message:
+          'Axis initialization returned HTTP 409: Axis initialization target failed for baseline axis',
+      },
+    });
   });
 
   it('fails closed on an unknown readiness state', async () => {

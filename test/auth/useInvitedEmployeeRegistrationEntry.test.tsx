@@ -3,8 +3,36 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { useInvitedEmployeeRegistrationEntry } from '../../src/auth/useInvitedEmployeeRegistrationEntry';
+import {
+  employeeAccessEntryTitle,
+  usePublicEmployeeAccessEntry,
+} from '../../src/auth/useInvitedEmployeeRegistrationEntry';
 import { runtime, profileBaseUrl, workspace } from '../enterprise/registrationFixtures';
+
+it('keeps the public entry and registration heading tied to the same approved source', () => {
+  const messages: Record<string, string> = {
+    'profile.employee-recovery.title': 'Reviewed recovery title',
+    'profile.employee-recovery.title.source': 'Recover your account',
+    'common.authentication.join-enterprise.source': 'Join your enterprise',
+    'common.authentication.join-enterprise': 'الانضمام إلى مؤسستك',
+  };
+  const format = (key: string, fallback: string) => messages[key] ?? fallback;
+  expect(employeeAccessEntryTitle('recovery', 'Recover your account', format)).toBe(
+    'Reviewed recovery title',
+  );
+  expect(employeeAccessEntryTitle('recovery', 'A custom recovery title', format)).toBe(
+    'A custom recovery title',
+  );
+  expect(employeeAccessEntryTitle('registration', 'Recover your account', format)).toBe(
+    'Recover your account',
+  );
+  expect(employeeAccessEntryTitle('registration', 'Join your enterprise', format)).toBe(
+    'الانضمام إلى مؤسستك',
+  );
+  expect(employeeAccessEntryTitle('registration', 'Join the local team', format)).toBe(
+    'Join the local team',
+  );
+});
 
 const options = {
   runtime,
@@ -13,16 +41,14 @@ const options = {
   enabled: true,
   scope: 'login-a',
 };
-function setup(
-  initial: Parameters<typeof useInvitedEmployeeRegistrationEntry>[0] = options,
-) {
+function setup(initial: Parameters<typeof usePublicEmployeeAccessEntry>[0] = options) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   return {
     client,
-    ...renderHook((props) => useInvitedEmployeeRegistrationEntry(props), {
+    ...renderHook((props) => usePublicEmployeeAccessEntry(props), {
       initialProps: initial,
       wrapper,
     }),

@@ -552,6 +552,13 @@ function buildBusinessReleasePacks(
 export function DataReleaseWorkbench(props: DataReleaseWorkbenchProps) {
   const selectionDisabled =
     props.operationIsPending || !props.catalogueIsSuccess || !props.connectionAvailable;
+  const selectionLabels = new Set<string>();
+  const duplicateLabels = new Set<string>();
+  for (const release of props.visibleReleases) {
+    const label = releaseSelectionLabel(release);
+    if (selectionLabels.has(label)) duplicateLabels.add(label);
+    selectionLabels.add(label);
+  }
   const ownerReadinessReleases = props.visibleReleases.filter(hasReadiness);
   const selectableReleaseCount = props.visibleReleases.filter(
     (release) =>
@@ -1412,6 +1419,7 @@ export function DataReleaseWorkbench(props: DataReleaseWorkbenchProps) {
                       const checked =
                         selectable &&
                         props.selectedReleaseKeys.has(releaseKey(release));
+                      const selectionLabel = releaseSelectionLabel(release);
                       return (
                         <Box
                           key={releaseKey(release)}
@@ -1454,7 +1462,15 @@ export function DataReleaseWorkbench(props: DataReleaseWorkbenchProps) {
                                 disabled={selectionDisabled || !selectable}
                                 slotProps={{
                                   input: {
-                                    'aria-label': releaseSelectionLabel(release),
+                                    'aria-label': duplicateLabels.has(selectionLabel)
+                                      ? [
+                                          selectionLabel,
+                                          release.description || release.releaseCode,
+                                          dataCatalogueRuntimeLabel(release),
+                                        ]
+                                          .filter(Boolean)
+                                          .join(' · ')
+                                      : selectionLabel,
                                     title: dataCatalogueRuntimeLabel(release),
                                   },
                                 }}

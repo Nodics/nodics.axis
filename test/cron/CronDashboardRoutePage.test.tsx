@@ -1,5 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AxisThemeProvider } from '../../src/app/AxisThemeProvider';
@@ -170,7 +177,7 @@ it.each([true, false])(
     if (active) expect(runButton).toBeEnabled();
     else expect(runButton).toBeDisabled();
     await userEvent.click(
-      await screen.findByRole('link', { name: 'Open schedule controls' }),
+      await screen.findByRole('button', { name: 'Open schedule controls' }),
     );
     expect(screen.getByRole('textbox', { name: 'code' })).toHaveValue(row.code);
     expect(fetcher.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
@@ -181,6 +188,71 @@ it.each([true, false])(
     expect(url(posts[0]![0])).toContain('/schedules/lifecycle/inspect');
   },
 );
+
+it('selects the exact listed owner job in place and preserves explicit manual inspection', async () => {
+  const user = userEvent.setup();
+  const ownerJob = {
+    ...job,
+    code: 'second-job',
+    name: 'Second owner job',
+    active: false,
+  };
+  const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+    if (url(input).endsWith('/capabilities'))
+      return Promise.resolve(
+        response(
+          envelope({ targets: [], presentation, lifecycle: lifecycleCapability }),
+        ),
+      );
+    if (init?.method === 'POST')
+      return Promise.resolve(
+        response(
+          envelope({
+            code: ownerJob.code,
+            revision: 2,
+            state: 'INACTIVE',
+            intent: 'DEACTIVATE',
+            reviewDigest: 'a'.repeat(64),
+          }),
+        ),
+      );
+    return Promise.resolve(
+      response({ code: 'SUC_FIND_00000', result: [job, ownerJob] }),
+    );
+  });
+  render(view());
+  const card = (await screen.findByRole('heading', { name: ownerJob.name })).closest(
+    'article',
+  )!;
+  const open = within(card).getByRole('button', { name: 'Open schedule controls' });
+  const originalUrl = window.location.href;
+  await user.click(open);
+  const panel = document.getElementById(open.getAttribute('aria-controls')!)!;
+  const code = within(panel).getByRole('textbox', { name: 'code' });
+  expect(panel).toHaveFocus();
+  expect(window.location.href).toBe(originalUrl);
+  expect(code).toHaveValue(ownerJob.code);
+  expect(within(panel).getByText(ownerJob.name)).toBeVisible();
+  expect(within(panel).getByRole('button', { name: 'inspect' })).toBeEnabled();
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(
+    0,
+  );
+  await user.clear(code);
+  await user.type(code, job.code);
+  expect(within(panel).queryByText(ownerJob.name)).not.toBeInTheDocument();
+  expect(code).toHaveValue(job.code);
+  await user.click(open);
+  const reselection = document.getElementById(open.getAttribute('aria-controls')!)!;
+  expect(within(reselection).getByRole('textbox', { name: 'code' })).toHaveValue(
+    ownerJob.code,
+  );
+  await user.click(within(reselection).getByRole('button', { name: 'inspect' }));
+  const posts = fetcher.mock.calls.filter(([, init]) => init?.method === 'POST');
+  expect(posts).toHaveLength(1);
+  expect(url(posts[0]![0])).toContain('/schedules/lifecycle/inspect');
+  expect(posts[0]![1]?.body).toBe(JSON.stringify({ code: ownerJob.code }));
+  expect(await within(reselection).findByText('INACTIVE')).toBeVisible();
+});
 
 it('holds competing row commands and selection through an uncertain reviewed lifecycle command', async () => {
   const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
@@ -227,7 +299,7 @@ it('holds competing row commands and selection through an uncertain reviewed lif
   });
   render(view());
   await userEvent.click(
-    await screen.findByRole('link', { name: 'Open schedule controls' }),
+    await screen.findByRole('button', { name: 'Open schedule controls' }),
   );
   await userEvent.click(screen.getByRole('button', { name: 'inspect' }));
   await userEvent.click(await screen.findByRole('button', { name: 'deactivate' }));
@@ -236,10 +308,7 @@ it('holds competing row commands and selection through an uncertain reviewed lif
   await userEvent.click(screen.getByRole('button', { name: 'execute' }));
   await screen.findByText('failed');
   expect(screen.getByRole('button', { name: 'Run now' })).toBeDisabled();
-  expect(screen.getByRole('link', { name: 'Open schedule controls' })).toHaveAttribute(
-    'aria-disabled',
-    'true',
-  );
+  expect(screen.getByRole('button', { name: 'Open schedule controls' })).toBeDisabled();
   await userEvent.click(screen.getByRole('button', { name: 'Refresh job evidence' }));
   expect(screen.getByRole('button', { name: 'Run now' })).toBeDisabled();
   expect(

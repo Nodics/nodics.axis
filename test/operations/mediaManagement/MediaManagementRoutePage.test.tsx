@@ -524,6 +524,55 @@ function renderPage(path = '/media/items', context = bootstrap) {
 }
 
 describe('MediaManagementRoutePage', () => {
+  it('identifies a transfer with its own code when there is no publication code', async () => {
+    const manifestSchema = { ...mediaSchema, schemaName: 'mediaTransferManifest' };
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const path = fetchInputUrl(input).pathname;
+      if (path.endsWith('/schemas')) {
+        return Promise.resolve(
+          json({ moduleName: 'media', schemas: [manifestSchema] }),
+        );
+      }
+      if (path.toLowerCase().endsWith('/mediatransfermanifest/safe-search')) {
+        return Promise.resolve(
+          json({
+            records: [
+              {
+                code: 'original-transfer',
+                status: 'READY',
+                targetRuntimeRole: 'ONLINE',
+              },
+            ],
+            totalCount: 1,
+            pageNumber: 1,
+            pageSize: 10,
+            sort: manifestSchema.queryCapabilities.defaultSort,
+          }),
+        );
+      }
+      return Promise.resolve(json({ contexts: [] }));
+    });
+    renderPage('/media/transfer-manifests', {
+      ...bootstrap,
+      navigation: [
+        ...bootstrap.navigation,
+        navigationItem(
+          'media-transfer-manifests',
+          'Transfer manifests',
+          '/media/transfer-manifests',
+          257,
+          'media-management',
+        ),
+      ],
+    });
+    expect(
+      await screen.findByRole('cell', { name: 'original-transfer' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('heading', { name: 'original-transfer READY' }),
+    ).toBeVisible();
+  });
+
   it('previews a public-designated Staged record through authenticated delivery', async () => {
     const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response('title\nSynthetic source', {
@@ -1266,6 +1315,7 @@ describe('MediaManagementRoutePage', () => {
   });
 
   it('shows safe storage provider operations without exposing raw paths or secrets', async () => {
+    let providerUnavailable = true;
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = fetchInputUrl(input);
       if (url.pathname === '/nodics/media/v0/contexts') {
@@ -1302,6 +1352,8 @@ describe('MediaManagementRoutePage', () => {
         );
       }
       if (url.pathname === '/nodics/media/v0/storage/providers/summary') {
+        if (providerUnavailable)
+          return Promise.resolve(new Response(null, { status: 503 }));
         return Promise.resolve(
           json({
             activeProviderCode: 'local',
@@ -1339,6 +1391,13 @@ describe('MediaManagementRoutePage', () => {
     });
 
     renderPage('/media/storage-delivery');
+    const retry = await screen.findByRole('button', { name: 'Retry provider summary' });
+    expect(screen.queryByText('Media service connected')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Providers' }),
+    ).not.toBeInTheDocument();
+    providerUnavailable = false;
+    await userEvent.click(retry);
 
     expect(await screen.findByText('Providers')).toBeVisible();
     expect(screen.getByText('Active: local')).toBeVisible();

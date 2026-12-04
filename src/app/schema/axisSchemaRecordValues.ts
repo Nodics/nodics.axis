@@ -14,13 +14,18 @@ export function isLongSchemaDetailField(field: WorkbenchField, value: string): b
   );
 }
 
-export function formatAxisRecordDate(date: Date, locale: string): string {
+export function formatAxisRecordDate(
+  date: Date,
+  locale: string,
+  precision: 'minute' | 'second' = 'minute',
+): string {
   return new Intl.DateTimeFormat(locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: 'numeric',
+    ...(precision === 'second' && { second: '2-digit' }),
     timeZoneName: 'short',
   }).format(date);
 }

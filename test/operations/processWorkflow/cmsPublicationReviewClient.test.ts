@@ -23,7 +23,9 @@ const identity = {
   siteCode: 'site',
 };
 const result = {
-  contractVersion: 1,
+  contractVersion: 2,
+  rootType: 'site',
+  rootCode: identity.siteCode,
   ...identity,
   revision: 3,
   catalogCode: 'catalog',
@@ -79,6 +81,51 @@ describe('CMS publication evidence in Process', () => {
       },
     });
     expect(options?.body).toBeUndefined();
+  });
+
+  it.each([
+    'valid',
+    'wrong-site',
+    'wrong-version',
+    'wrong-path',
+    'duplicate-locale',
+    'missing-root',
+    'legacy',
+  ])('binds multi-language page-route evidence: %s', async (scenario) => {
+    const route = result.routes[0]!;
+    const row = {
+      ...result,
+      contractVersion: scenario === 'legacy' ? 1 : 2,
+      rootType: 'pageRoute',
+      rootCode: 'serviceRoute',
+      siteCode: scenario === 'wrong-site' ? 'other' : identity.siteCode,
+      prerequisites: {
+        ...result.prerequisites,
+        dependencyCount: 1,
+        dependencies: [
+          {
+            schema: 'cmsPageRoute',
+            code: scenario === 'missing-root' ? 'another' : 'serviceRoute',
+            version: scenario === 'wrong-version' ? '1' : identity.sourceVersion,
+          },
+        ],
+      },
+      routes: [
+        route,
+        {
+          ...route,
+          target: {
+            ...route.target,
+            path: scenario === 'wrong-path' ? '/another' : route.target.path,
+            locale: scenario === 'duplicate-locale' ? 'en' : 'ar',
+          },
+        },
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(row)));
+    const read = loadCmsPublicationReview(connection, config, identity, signal());
+    if (scenario === 'valid') await expect(read).resolves.toEqual(row);
+    else await expect(read).rejects.toThrow();
   });
 
   it('rejects the wrong task, malformed evidence and a foreign connection', async () => {

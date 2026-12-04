@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildDesignerComponentContent,
+  localizedPreviewTitle,
   designerContentKey,
   designerLanguageReviewSignature,
 } from '../../../src/operations/contentExperience/contentDesignerContentModel';
@@ -148,4 +149,35 @@ describe('Business content draft projection', () => {
       }).complete,
     ).toBe(false);
   });
+});
+
+it('reads the owner-declared heading from the selected locale and retains the original title fallback', () => {
+  const component = {
+    code: 'introduction',
+    typeCode: 'contentSection',
+    renderer: 'section',
+    accessMode: 'PUBLIC',
+    properties: { heading: 'Shared heading', title: 'Legacy title' },
+    localizations: [
+      { locale: 'ar', properties: { heading: 'مقدمة' }, status: 'READY' },
+    ],
+    media: [],
+  };
+  const kind = {
+    typeCode: 'contentSection',
+    renderer: 'section',
+    label: 'Section',
+    fields: [
+      {
+        property: 'heading',
+        label: 'Heading',
+        labelKey: 'cms.field.heading',
+        control: 'text' as const,
+      },
+    ],
+  };
+  expect(localizedPreviewTitle(component, 'ar', kind)).toBe('مقدمة');
+  expect(localizedPreviewTitle(component, 'en', kind)).toBe('Shared heading');
+  expect(localizedPreviewTitle(component, 'en', undefined)).toBe('Legacy title');
+  expect(localizedPreviewTitle(undefined, 'en', kind)).toBeUndefined();
 });

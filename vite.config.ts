@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 
+import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 
@@ -12,7 +13,7 @@ const RUNTIME_CONFIG_PATH = '/axis-config.json';
 const LOCAL_SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
   'Content-Security-Policy':
-    "default-src 'self'; connect-src 'self' http://localhost:* http://127.0.0.1:* https://api.mapbox.com https://events.mapbox.com; img-src 'self' data: blob: http://localhost:* http://127.0.0.1:* https://api.mapbox.com https://*.tiles.mapbox.com https://a.tile.openstreetmap.fr; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+    "default-src 'self'; connect-src 'self' http://localhost:* http://127.0.0.1:* https://localhost:* https://127.0.0.1:* https://api.mapbox.com https://events.mapbox.com; img-src 'self' data: blob: http://localhost:* http://127.0.0.1:* https://api.mapbox.com https://*.tiles.mapbox.com https://a.tile.openstreetmap.fr; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
@@ -27,7 +28,7 @@ const LOCAL_DEVELOPMENT_SECURITY_HEADERS = {
   ),
 } as const;
 
-function required(env: Record<string, string>, name: string): string {
+function required(env: Record<string, string | undefined>, name: string): string {
   const value = env[name]?.trim();
   if (!value) {
     throw new Error(`${name} must be configured in the root .env file`);
@@ -35,7 +36,10 @@ function required(env: Record<string, string>, name: string): string {
   return value;
 }
 
-function positiveInteger(env: Record<string, string>, name: string): number {
+function positiveInteger(
+  env: Record<string, string | undefined>,
+  name: string,
+): number {
   const value = Number(required(env, name));
   if (!Number.isInteger(value) || value < 1) {
     throw new Error(`${name} must be a positive integer`);
@@ -100,11 +104,28 @@ function runtimeConfigPlugin(runtimeConfig: AxisRuntimeConfig): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+export function loadBrowserTls(env: Record<string, string>) {
+  const keyPath = env.NODICS_HTTPS_KEY_FILE?.trim();
+  const certificatePath = env.NODICS_HTTPS_CERT_FILE?.trim();
+  if (Boolean(keyPath) !== Boolean(certificatePath)) {
+    throw new Error('Supply both Nodics HTTPS launch paths');
+  }
+  return keyPath && certificatePath
+    ? { key: readFileSync(keyPath), cert: readFileSync(certificatePath) }
+    : undefined;
+}
+
+export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const runtimeConfig = buildRuntimeConfig(env);
-  const host = required(env, 'AXIS_DEV_HOST');
-  const port = positiveInteger(env, 'AXIS_DEV_PORT');
+  const https = command === 'serve' ? loadBrowserTls(env) : undefined;
+  const launchEnv = {
+    ...env,
+    AXIS_VITE_HOST: env.AXIS_VITE_HOST ?? env.AXIS_DEV_HOST,
+    AXIS_VITE_PORT: env.AXIS_VITE_PORT ?? env.AXIS_DEV_PORT,
+  };
+  const host = required(launchEnv, 'AXIS_VITE_HOST');
+  const port = positiveInteger(launchEnv, 'AXIS_VITE_PORT');
   const strictPort = booleanValue(env, 'AXIS_STRICT_PORT');
 
   return {
@@ -113,6 +134,7 @@ export default defineConfig(({ mode }) => {
       host,
       port,
       strictPort,
+      ...(https && { https }),
       // Vite injects the React-refresh preamble as an inline development script.
       // Preview and built deployments retain the strict script policy below.
       headers: LOCAL_DEVELOPMENT_SECURITY_HEADERS,
@@ -121,6 +143,7 @@ export default defineConfig(({ mode }) => {
       host,
       port,
       strictPort,
+      ...(https && { https }),
       headers: LOCAL_SECURITY_HEADERS,
     },
     build: {

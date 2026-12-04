@@ -81,6 +81,14 @@ test. The Axis component and favicon tests are the current executable reference.
   JSON authoring, server validation and simulation, and Process submission through
   the discovered Rules API connection.
 
+## Employee sign-out in multiple tabs
+
+Profile owns browser authentication, refresh rotation and revocation. Axis drops the signed workspace after Profile acknowledges an explicit sign-out. Other tabs that restored the same browser session also discard their private routes, pending results and cached records. A suspended tab checks again when it returns to the foreground.
+
+Axis coordinates these views with a random marker in same-origin browser storage. The marker is scoped to the configured BackOffice and Profile endpoints and the employee cookie name. A fresh Profile login, unlock or Enterprise switch gets a new marker. A successful restore joins the existing admission. Only the marker and its sign-out acknowledgement are shared. Each tab keeps its access token in memory and reads the presence of Profile’s existing CSRF cookie locally. Credentials, employee identifiers, drawer contents and command payloads stay out of the coordination mechanism.
+
+A late acknowledgement carries the original admission’s marker. A tab already admitted to a later session keeps that session. When a different sign-in replaces the shared cookie, the old view retires and the new session keeps its authority. A regular 403 remains an operation denial. An authenticated 401 retires only the matching token and request generation. If browser storage is disabled, each tab still uses Profile logout, its own 401 handling, and Profile restore on reload. Cross-tab notification requires working same-origin storage.
+
 ## Local setup
 
 The application query client rejects new offline commands before feature callbacks.
@@ -151,10 +159,14 @@ npm ci
 npm run dev
 ```
 
-Axis is available at <http://localhost:3100>. Copy `.env.example` to `.env`
-when local configuration is required. Only public `AXIS_*` runtime values
-belong there; never place passwords, tokens, API keys, or other secrets in
-browser configuration.
+Native Local Axis is available at <https://localhost:3100>. Copy
+`.env.example` to `.env` when local configuration is required. Its Native
+Platform and Waste URLs use their existing secure ports 4301 and 4371.
+Launch Vite with the same `NODICS_HTTPS_KEY_FILE` and
+`NODICS_HTTPS_CERT_FILE` paths as the backend and trust the issuing
+certificate in the browser. These paths are private launch inputs and do
+not belong in public `AXIS_*` runtime configuration. For Node smoke runs,
+use the same trust through `NODE_EXTRA_CA_CERTS`.
 
 When the local backend and Axis are running, use the authenticated live smoke
 check to verify the browser routes, BackOffice bootstrap, Profile login, and
@@ -298,7 +310,7 @@ Unavailable workspace recovery binds to the authenticated module and route so tw
 
 Publication Requests lists bounded owner-search results from the explicitly selected source. Content and Publishing dashboard links carry public source coordinates, so selecting a request opens its exact version, workflow and audit without copying an identifier. Search and paging remain in that source; direct request handoffs skip collection reads. Session/context changes retire private browser state and cached responses. The list performs no lifecycle commands.
 
-Media administration and its dashboard bind discovery and operations to the same single available non-Online Media source. Online delivery is never an authoring fallback; ambiguous sources remain unavailable. Session, tenant, enterprise, project or source changes retire private form state and query evidence. Failed reads show an unavailable count. Existing owner routes, permissions and publication gates remain unchanged.
+Media administration and its dashboard bind discovery and operations to the same single available non-Online Media source. Online delivery is never an authoring fallback; ambiguous sources remain unavailable. Session, tenant, enterprise, project or source changes retire private form state and query evidence. Failed reads show an unavailable count. Existing owner routes, permissions and publication gates remain unchanged. The transfer table and selected heading identify each record by its stable manifest code. Publication is an optional association.
 
 Media folder records and runtime intake policies are separate resources. The folder workspace reads configured source contexts before offering policy changes, uses actual policy values and holds updates for missing, denied or conflicting evidence. A saved folder record does not automatically enable uploads or change source-context configuration.
 

@@ -2,7 +2,10 @@
 import { onlineManager } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createAxisQueryClient } from '../../src/app/axisQueryClient';
+import {
+  AxisOfflineCommandError,
+  createAxisQueryClient,
+} from '../../src/app/axisQueryClient';
 
 afterEach(() => {
   onlineManager.setOnline(true);
@@ -46,8 +49,8 @@ describe('Axis command connectivity policy', () => {
       const mutation = client
         .getMutationCache()
         .build(client, { mutationFn, onMutate });
-      await expect(mutation.execute(undefined)).rejects.toThrow(
-        'This action was not sent',
+      await expect(mutation.execute(undefined)).rejects.toBeInstanceOf(
+        AxisOfflineCommandError,
       );
       onlineManager.setOnline(true);
       vi.restoreAllMocks();

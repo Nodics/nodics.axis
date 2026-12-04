@@ -66,7 +66,7 @@ function CompatiblePage({ contract, actions }: CmsPageRendererProps) {
   if (!PageRenderer) {
     throw new Error(`Unsupported CMS page renderer: ${page.renderer}`);
   }
-  return createElement(PageRenderer, { actions, page });
+  return createElement(PageRenderer, { actions, page, contentLocale: contract.locale });
 }
 
 export function CmsPageRenderer(props: CmsPageRendererProps) {

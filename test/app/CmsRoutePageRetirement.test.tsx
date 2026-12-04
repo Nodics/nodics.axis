@@ -101,3 +101,42 @@ it('keeps secure sign-out retry and its failure guidance available when CMS deli
   act(() => retry.click());
   expect(signOut).toHaveBeenCalledTimes(1);
 });
+
+it('opens the exact signed dashboard after a recoverable delivery failure without repeating setup', async () => {
+  const signOut = vi.fn();
+  const requested = { ...base, path: '/dashboard', site: validResolvedPage.site };
+  const delivered = {
+    ...validResolvedPage,
+    site: requested.site,
+    path: requested.path,
+    locale: requested.locale,
+    channel: requested.channel,
+  };
+  vi.mocked(resolveCmsPage)
+    .mockResolvedValueOnce({
+      status: 'resolved',
+      page: { ...delivered, site: 'different-site' },
+    })
+    .mockResolvedValueOnce({ status: 'resolved', page: delivered });
+  render(
+    <CmsRoutePage
+      {...requested}
+      requireExactDelivery
+      actions={{ onEmployeeSignOut: signOut }}
+    />,
+  );
+  await screen.findByText(/published page does not match/i);
+  expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+  expect(screen.queryByText('/dashboard')).toBeNull();
+  act(() => screen.getByRole('button', { name: 'Try again' }).click());
+  await screen.findByText('/dashboard');
+  expect(vi.mocked(resolveCmsPage)).toHaveBeenCalledTimes(2);
+  for (const [input] of vi.mocked(resolveCmsPage).mock.calls) {
+    expect(input).toMatchObject({
+      accessToken: base.accessToken,
+      enterpriseCode: base.enterpriseCode,
+      path: '/dashboard',
+    });
+  }
+  expect(signOut).not.toHaveBeenCalled();
+});

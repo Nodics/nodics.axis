@@ -47,6 +47,9 @@ export interface CmsReviewIdentity {
 }
 
 export interface CmsPublicationReview {
+  readonly rootType: 'site' | 'pageRoute';
+  readonly rootCode: string;
+  readonly siteCode: string;
   readonly revision: number;
   readonly catalogCode: string;
   readonly truncated: boolean;
@@ -147,7 +150,12 @@ export async function loadCmsPublicationReview(
     envelope.success === false ||
     (envelope.errors !== undefined &&
       (!Array.isArray(envelope.errors) || envelope.errors.length > 0)) ||
-    result.contractVersion !== 1 ||
+    result.contractVersion !== 2 ||
+    result.siteCode !== identity.siteCode ||
+    !text(result.rootCode) ||
+    !identityCode(result.rootCode) ||
+    (result.rootType !== 'site' && result.rootType !== 'pageRoute') ||
+    (result.rootType === 'site' && result.rootCode !== identity.siteCode) ||
     result.taskCode !== identity.taskCode ||
     result.instanceCode !== identity.instanceCode ||
     result.publicationCode !== identity.publicationCode ||
@@ -170,5 +178,30 @@ export async function loadCmsPublicationReview(
     !result.routes.every((route: unknown) => matchesRoute(route, identity.siteCode))
   )
     throw new Error('CMS review evidence does not match the selected task');
-  return result as unknown as CmsPublicationReview;
+  const review = result as unknown as CmsPublicationReview;
+  if (review.rootType === 'pageRoute') {
+    const roots = review.prerequisites.dependencies.filter(
+      (dependency) =>
+        dependency.schema === 'cmsPageRoute' && dependency.code === review.rootCode,
+    );
+    const targets = review.routes.map((route) => route.target);
+    const first = targets[0]!;
+    if (
+      roots.length !== 1 ||
+      roots[0]?.version !== identity.sourceVersion ||
+      targets.some(
+        (target) =>
+          !target.path ||
+          !target.locale ||
+          !target.channel ||
+          !target.accessMode ||
+          target.path !== first.path ||
+          target.channel !== first.channel ||
+          target.accessMode !== first.accessMode,
+      ) ||
+      new Set(targets.map((target) => target.locale)).size !== targets.length
+    )
+      throw new Error('CMS page route does not match its frozen review subject');
+  }
+  return review;
 }

@@ -95,7 +95,11 @@ it('pins generation and reversal to the reviewed receipt and recovers a lost res
         ),
       );
     },
-    { ...info, localBuildPresets: ['apparel'] },
+    {
+      ...info,
+      planningOptions: { ...info.planningOptions, defaultEnvironment: 'teamWorkbench' },
+      localBuildPresets: ['apparel'],
+    },
   );
   await fill();
   fireEvent.click(screen.getByRole('button', { name: 'Review plan' }));
@@ -124,6 +128,7 @@ it('pins generation and reversal to the reviewed receipt and recovers a lost res
     'read',
     'rollback',
   ]);
+  expect(commands[0]?.body.environment).toBe('teamWorkbench');
   expect(commands[1]?.body).toEqual({
     runId: commands[0]?.body.runId,
     reviewDigest: digest,

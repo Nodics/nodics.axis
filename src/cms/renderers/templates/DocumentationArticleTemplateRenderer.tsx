@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 
+import { localeDirection } from '../../../localization/localeDirection';
 import { axisTokens } from '../../../app/axisTheme';
 import { ShellIcon } from '../../../app/shell/ShellIcon';
 import { WorkspaceContainer } from '../../../app/shell/ShellPrimitives';
@@ -24,6 +25,7 @@ export interface DocumentationArticleTemplateSlots {
 }
 
 interface DocumentationArticleTemplateRendererProps {
+  readonly contentLocale?: string | undefined;
   readonly embedded?: boolean | undefined;
   readonly readerLayout?: boolean | undefined;
   readonly page: CmsPageContract;
@@ -52,7 +54,17 @@ function initialDocumentationNavigationWidth(): number {
     : defaultDocumentationNavigationWidth;
 }
 
+function articleLanguage(locale: string | undefined) {
+  if (!locale) return {};
+  try {
+    return { lang: locale, dir: localeDirection(locale) };
+  } catch {
+    return { lang: '', dir: 'auto' as const };
+  }
+}
+
 export function DocumentationArticleTemplateRenderer({
+  contentLocale,
   embedded = false,
   readerLayout = false,
   page,
@@ -256,6 +268,7 @@ export function DocumentationArticleTemplateRenderer({
       <Paper
         ref={articleScrollRef}
         component="article"
+        {...articleLanguage(contentLocale)}
         aria-label={page.name ?? 'Documentation article'}
         elevation={0}
         sx={{

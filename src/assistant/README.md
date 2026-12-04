@@ -618,3 +618,27 @@ receipt semantics live in `copilotKnowledge/llm/examples/reviewed-cleanup.md`.
 Run `KnowledgeCleanupPanel` and Studio tests and inspect
 `knowledge-cleanup.visual.html` on desktop/mobile. This fixture has no API or
 index side effect.
+
+## Knowledge bases in Axis
+
+Open **AI & Copilot → Knowledge bases**. Create a base, choose the business
+records and details to include, then review and approve the selection. Use
+**Save for later** to keep a draft and **Check latest status** to inspect an
+unconfirmed preparation. A ready base offers **Try asking Copilot** when the
+conversation is available to the employee. Pause and restore an approved base
+from its details. **Knowledge sources** in the same group holds the authorised
+tools for existing sources.
+
+### Choosing Knowledge Base sources
+
+Opening a definition list performs no source discovery. The editor checks up to
+four business areas when the source step first opens, with at most two signed
+owner requests running at once. Earlier selections are checked first as hints.
+Search by the business area's displayed name or use the button to check the next
+areas. A business area becomes selectable only when its own schema reader
+confirms at least one eligible field for this employee and publication.
+Unavailable areas can be retried independently; they never count as empty or
+prevent selection of another verified area. Reopening an existing definition
+checks the exact saved areas again. Changing the authenticated workspace retires
+the previous editor and its transient results. Saving and approval revalidate
+the exact chosen fields at their owner.

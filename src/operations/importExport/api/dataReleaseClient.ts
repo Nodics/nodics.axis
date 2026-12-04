@@ -7,6 +7,7 @@ import type {
   DataReleaseReadiness,
   DataReleaseOperationResult,
   DataReleaseExecution,
+  DataReleaseRecoveryOffer,
   DataReleaseOperationSelection,
   DataReleasePlan,
   DataReleaseStatus,
@@ -1431,6 +1432,89 @@ async function executeMediaImport(
   );
 }
 
+/** A missing or inconsistent offer leaves the original receipt available for inspection. */
+function parseRecoveryOffer(
+  value: unknown,
+  execution: DataReleaseExecution,
+  steps: unknown,
+): DataReleaseRecoveryOffer | undefined {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    !execution.canContinue ||
+    execution.status !== 'UNCERTAIN' ||
+    execution.dataType !== 'sample' ||
+    execution.completed !== execution.total - 1
+  )
+    return undefined;
+  const { label, retainedCount, missingCount, command } = value as Record<
+    string,
+    unknown
+  >;
+  if (
+    typeof label !== 'string' ||
+    !label.trim() ||
+    label.length > 128 ||
+    typeof retainedCount !== 'number' ||
+    !Number.isSafeInteger(retainedCount) ||
+    retainedCount < 0 ||
+    typeof missingCount !== 'number' ||
+    !Number.isSafeInteger(missingCount) ||
+    missingCount < 0 ||
+    !command ||
+    typeof command !== 'object' ||
+    Array.isArray(command)
+  )
+    return undefined;
+  const {
+    releaseCode,
+    checksum,
+    planHash,
+    proofDigest,
+    expectedExecutionRevision,
+    expectedInstallationRevision,
+  } = command as Record<string, unknown>;
+  const step =
+    Array.isArray(steps) && steps.length === execution.total
+      ? (steps[execution.completed] as Record<string, unknown> | undefined)
+      : undefined;
+  const digest = /^[a-f0-9]{64}$/;
+  if (
+    !step ||
+    step.status !== 'RUNNING' ||
+    step.releaseCode !== releaseCode ||
+    step.checksum !== checksum ||
+    Object.keys(command).length !== 6 ||
+    typeof releaseCode !== 'string' ||
+    releaseCode !== execution.releaseCodes[execution.completed] ||
+    step.version !== execution.expectedReleases[releaseCode] ||
+    planHash !== execution.planHash ||
+    expectedExecutionRevision !== execution.revision ||
+    typeof checksum !== 'string' ||
+    !digest.test(checksum) ||
+    typeof proofDigest !== 'string' ||
+    !digest.test(proofDigest) ||
+    typeof expectedInstallationRevision !== 'number' ||
+    !Number.isSafeInteger(expectedInstallationRevision) ||
+    expectedInstallationRevision < 1
+  )
+    return undefined;
+  return Object.freeze({
+    label,
+    retainedCount,
+    missingCount,
+    command: Object.freeze({
+      releaseCode,
+      checksum,
+      planHash,
+      proofDigest,
+      expectedExecutionRevision,
+      expectedInstallationRevision,
+    }),
+  });
+}
+
 /** Parses durable, original-actor execution evidence without deriving owner authority. */
 export function parseDataReleaseExecution(value: unknown): DataReleaseExecution {
   const source = record(value, 'Recorded preparation');
@@ -1473,7 +1557,7 @@ export function parseDataReleaseExecution(value: unknown): DataReleaseExecution 
     source.nextAction.length > 512
   )
     throw new Error('Recorded preparation evidence is incompatible');
-  return Object.freeze({
+  const execution: DataReleaseExecution = {
     code,
     planHash,
     status: state as DataReleaseExecution['status'],
@@ -1485,7 +1569,13 @@ export function parseDataReleaseExecution(value: unknown): DataReleaseExecution 
     canContinue: source.canContinue === true,
     releaseCodes: Object.freeze(keys as string[]),
     expectedReleases: Object.freeze(versions as Record<string, string>),
-  });
+  };
+  const ownerRecovery = parseRecoveryOffer(
+    source.ownerRecovery,
+    execution,
+    source.steps,
+  );
+  return Object.freeze(ownerRecovery ? { ...execution, ownerRecovery } : execution);
 }
 
 /** Reloads original-actor plans from the selected Import owner, with no automatic continuation. */

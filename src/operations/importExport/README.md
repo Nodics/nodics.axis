@@ -134,8 +134,9 @@ release live acceptance.
 
 ## Scoped Failure Inspection
 
-File intake reads the exact Media owner's format and size policy. The model
-descriptor supplies field guidance. A completed or uncertain install retires
+File intake omits models whose canonical owner declares them read-only. The Media
+owner supplies permitted formats and file sizes. The model descriptor supplies
+field guidance. A completed or uncertain install retires
 that upload's validation intent. Successful installs open the exact owner run
 detail. An uncertain install opens only the attempts for the original Media
 identity and labels validation separately from installation.
@@ -291,4 +292,4 @@ Catalogue and guided setup controls consume nImport `allowedActions` per origina
 
 Workbench model hints (`sourceModule`, `sourceSchema`, `sourceInstance`) select only one freshly authorized export target, once per mounted owner scope. They never supply a destination endpoint, enterprise override, record data, query or grant. Preview/generation remain explicit and independently owner-authorized. Missing/foreign/ambiguous hints leave normal selection available. Customize through the existing data-operation target resolver, preserving strict source/runtime correlation and no local-table export.
 
-Recorded preparations use the Import owner advertised checkpointed execution mode. Each action advances at most one exact release; owner-scoped receipts survive navigation, reload and runtime restart. The same workbench displays progress and explicit Continue/Reconcile actions. Receipt refresh never posts, failed reads hide stale actions, and permission changes are rechecked by the owner.
+Recorded preparations use the Import owner advertised checkpointed execution mode. Each action advances at most one exact release; owner-scoped receipts survive navigation, reload and runtime restart. The same workbench displays progress and explicit Continue/Reconcile actions. Receipt refresh never posts, failed reads hide stale actions, and permission changes are rechecked by the owner. An original signed Sample receipt can offer a separate action to complete verified missing members. Axis displays the saved and remaining counts and sends the exact proof and receipt revisions only when the operator selects that action. Reconcile continues to inspect the receipt without requesting those writes.

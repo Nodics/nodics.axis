@@ -11,6 +11,7 @@ import {
   Typography,
 } from '@mui/material';
 import type { AxisModuleConnection } from '../../bootstrap/publicBootstrap';
+import { BackendWorkspaceHttpError } from '../../app/backendWorkspaceClient';
 import { ShellIcon } from '../../app/shell/ShellIcon';
 import type { CronJobClientConfiguration } from './api/cronJobClient';
 import {
@@ -51,7 +52,7 @@ export function CronScheduleLifecyclePanel({
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [unknown, setUnknown] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<'unverifiedReview' | 'unavailable'>();
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
@@ -78,7 +79,7 @@ export function CronScheduleLifecyclePanel({
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
-    setFailed(false);
+    setFailure(undefined);
     setConfirmed(false);
     if (operation === 'execute') setUnknown(true);
     if (operation === 'preview') setReview(undefined);
@@ -133,8 +134,17 @@ export function CronScheduleLifecyclePanel({
         setReview(undefined);
         if (operation !== 'inspect') onChanged?.();
       }
-    } catch {
-      if (!controller.signal.aborted) setFailed(true);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        const unverifiedFirstInspection =
+          operation === 'inspect' &&
+          !unknown &&
+          !receipt &&
+          error instanceof BackendWorkspaceHttpError &&
+          error.status === 409 &&
+          error.code === 'ERR_JOB_00011';
+        setFailure(unverifiedFirstInspection ? 'unverifiedReview' : 'unavailable');
+      }
     } finally {
       if (!controller.signal.aborted) {
         pending.current = null;
@@ -146,13 +156,14 @@ export function CronScheduleLifecyclePanel({
     <Stack
       component="section"
       id={controlId}
+      tabIndex={controlId ? -1 : undefined}
       spacing={2}
       sx={{ py: 2, minWidth: 0, scrollMarginTop: 96 }}
     >
       <Typography component="h3" variant="h5">
         {copy.title}
       </Typography>
-      {selectionLabel ? (
+      {selectionLabel && code === initialCode ? (
         <Typography component="p" variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
           {selectionLabel}
         </Typography>
@@ -164,6 +175,7 @@ export function CronScheduleLifecyclePanel({
           disabled={busy || unknown || commandsBlocked}
           onChange={(event) => {
             setCode(event.target.value);
+            setFailure(undefined);
             setReceipt(undefined);
             setReview(undefined);
             setConfirmed(false);
@@ -213,7 +225,14 @@ export function CronScheduleLifecyclePanel({
           </Typography>
         </Stack>
       ) : null}
-      {failed ? <Alert severity="error">{copy.failed}</Alert> : null}
+      {failure === 'unverifiedReview' ? (
+        <Alert severity="info">
+          Cron could not verify a reviewed schedule for this job under your account. You
+          can check the job definition in the schedule list.
+        </Alert>
+      ) : failure === 'unavailable' ? (
+        <Alert severity="error">{copy.failed}</Alert>
+      ) : null}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
         {receipt &&
         !unknown &&

@@ -46,6 +46,7 @@ import {
   type CapabilityReadinessBlocker,
   type CapabilityReadinessSummary,
 } from '../readiness/CapabilityReadinessPanel';
+import { useAxisLocalization } from '../../localization/AxisLocalizationContext';
 import type { AxisRuntimeConfig } from '../../runtime/runtimeConfig';
 import {
   applyFunctionalModuleSelection,
@@ -62,6 +63,14 @@ import type {
 } from './api/functionalModuleRegistryContracts';
 
 interface FunctionalModuleRegistryRoutePageProps {
+  readonly presentation?: { readonly title: string; readonly introduction: string };
+  readonly summary?:
+    | {
+        readonly registered: string;
+        readonly available: string;
+        readonly empty: string;
+      }
+    | undefined;
   readonly sessionGeneration: number;
   readonly accessToken: string;
   readonly bootstrap: AxisAuthenticatedBootstrap;
@@ -106,12 +115,12 @@ function stateColor(
   return 'default';
 }
 
-function formatTime(value: string | undefined): string {
+function formatTime(value: string | undefined, locale: string): string {
   if (!value) return 'Not observed';
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? 'Unknown'
-    : new Intl.DateTimeFormat(undefined, {
+    : new Intl.DateTimeFormat(locale, {
         dateStyle: 'medium',
         timeStyle: 'medium',
       }).format(date);
@@ -1073,6 +1082,7 @@ function ModuleCard({
   sampleDataDisabled,
   visibility,
 }: ModuleCardProps) {
+  const { locale } = useAxisLocalization();
   const [expanded, setExpanded] = useState(true);
   const [technicalExpanded, setTechnicalExpanded] = useState(false);
   const isRegistered = module.registrationState === 'REGISTERED';
@@ -1419,7 +1429,7 @@ function ModuleCard({
                   <Typography color="text.secondary" variant="caption">
                     Last observed
                   </Typography>
-                  <Typography>{formatTime(module.lastObservedAt)}</Typography>
+                  <Typography>{formatTime(module.lastObservedAt, locale)}</Typography>
                 </Grid>
                 <Grid size={{ xs: 12, md: 4 }}>
                   <Typography color="text.secondary" variant="caption">
@@ -1520,7 +1530,7 @@ function ModuleCard({
                             {[
                               observation.environment,
                               observation.lastObservedAt
-                                ? `seen ${formatTime(observation.lastObservedAt)}`
+                                ? `seen ${formatTime(observation.lastObservedAt, locale)}`
                                 : undefined,
                               observation.reasonCode,
                             ]
@@ -2134,12 +2144,45 @@ export function FunctionalModuleRegistryRoutePage(
   const sampleDataError =
     sampleData.error instanceof Error ? sampleData.error : undefined;
 
+  if (props.summary) {
+    return (
+      <WorkspaceContainer>
+        <WorkspaceHeading
+          title={props.presentation?.title ?? 'Module Registry'}
+          description={props.presentation?.introduction ?? configuration.projectCode}
+          help={props.routeNavigation?.help}
+        />
+        {currentRegistry ? (
+          <Stack spacing={1}>
+            <Typography>
+              {props.summary.registered}: {registered.length}
+            </Typography>
+            <Typography>
+              {props.summary.available}: {available.length}
+            </Typography>
+            {registered.length > 0 &&
+            registered.every(
+              (module) => module.activationData?.preflight?.protectedModule === true,
+            ) &&
+            available.length === 0 ? (
+              <Typography>{props.summary.empty}</Typography>
+            ) : null}
+          </Stack>
+        ) : (
+          <Alert severity="info">
+            {loading ? 'Checking registry status.' : 'Registry status is unavailable.'}
+          </Alert>
+        )}
+      </WorkspaceContainer>
+    );
+  }
+
   return (
     <WorkspaceContainer>
       <WorkspaceHeading
-        description={configuration.projectCode}
+        description={props.presentation?.introduction ?? configuration.projectCode}
         help={props.routeNavigation?.help}
-        title="Module Registry"
+        title={props.presentation?.title ?? 'Module Registry'}
       />
 
       <Stack spacing={3}>
@@ -2632,9 +2675,9 @@ export function FunctionalModuleRegistryRoutePage(
                                   0.1,
                                 ),
                                 color: enabled
-                                  ? 'success.dark'
+                                  ? 'success.main'
                                   : selectable
-                                    ? 'info.dark'
+                                    ? 'info.main'
                                     : 'text.secondary',
                               })}
                               label={

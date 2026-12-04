@@ -1,7 +1,7 @@
 /** @file Connects authorized native Workspace navigation to a scope-isolated, read-only backend snapshot. */
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, Skeleton, Stack } from '@mui/material';
-import { useNavigate } from 'react-router';
+import { Alert, Box, Button, Paper, Skeleton, Stack, Typography } from '@mui/material';
+import { Link, useNavigate } from 'react-router';
 import { WorkspaceContainer } from '../app/shell/ShellPrimitives';
 import {
   selectModuleConnection,
@@ -14,7 +14,11 @@ import {
   type CopilotWorkspace,
 } from './api/copilotWorkspaceClient';
 import { CopilotWorkspaceView } from './CopilotWorkspaceView';
-import { copilotWorkspaceNavigation } from './copilotWorkspaceNavigation';
+import {
+  copilotConversationNavigation,
+  copilotJourneyNavigation,
+  copilotWorkspaceNavigation,
+} from './copilotWorkspaceNavigation';
 import { CopilotProviderCheck } from './CopilotProviderCheck';
 
 interface Props {
@@ -85,13 +89,10 @@ function WorkspaceSnapshot(
   }, [client, revision]);
   const current = result?.client === client ? result : undefined;
   const pending = !current || current.revision !== revision;
-  const conversation = props.bootstrap.navigation.find(
-    (item) =>
-      item.moduleName === 'copilotApi' &&
-      item.id === 'assistant' &&
-      !['DISABLED', 'HIDDEN'].includes(item.featureState ?? 'ACTIVE') &&
-      ['UP', 'DEGRADED'].includes(item.availability),
-  );
+  const conversation = copilotConversationNavigation(props.bootstrap);
+  const journeys = props.compact
+    ? []
+    : copilotJourneyNavigation(props.bootstrap, props.navigation);
   const usageNavigation = copilotWorkspaceNavigation(
     props.bootstrap,
     'copilot.usage',
@@ -99,6 +100,33 @@ function WorkspaceSnapshot(
   );
   return (
     <Box sx={{ minWidth: 0 }}>
+      {journeys.length > 0 && (
+        <Box
+          component="nav"
+          aria-label={props.navigation.label}
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: '1fr',
+              sm: 'repeat(2, minmax(0, 1fr))',
+              lg: 'repeat(3, minmax(0, 1fr))',
+            },
+            gap: 1.5,
+            mb: 2,
+          }}
+        >
+          {journeys.map((item) => (
+            <Paper key={item.id} variant="outlined" sx={{ p: 1.5 }}>
+              <Button component={Link} to={item.route} sx={{ px: 0 }}>
+                {item.label}
+              </Button>
+              <Typography variant="body2" color="text.secondary">
+                {item.help?.summary}
+              </Typography>
+            </Paper>
+          ))}
+        </Box>
+      )}
       {current?.error ? (
         <Alert
           severity="warning"
@@ -116,6 +144,7 @@ function WorkspaceSnapshot(
       ) : current?.snapshot ? (
         <CopilotWorkspaceView
           snapshot={current.snapshot}
+          routeHelp={props.navigation.help}
           providerCheck={
             !props.compact && current.snapshot.provider.checkLabel ? (
               <CopilotProviderCheck

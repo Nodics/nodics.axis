@@ -257,7 +257,11 @@ function CronDashboardSession({
   const [scheduleFlowHeld, setScheduleFlowHeld] = useState(false);
   const [scheduleControlsAvailable, setScheduleControlsAvailable] = useState(false);
   const [selectedSchedule, setSelectedSchedule] =
-    useState<Readonly<{ code: string; intentId: string }>>();
+    useState<Readonly<{ code: string; intentId: string; focusControls?: boolean }>>();
+  useEffect(() => {
+    if (selectedSchedule?.focusControls)
+      document.getElementById('cron-schedule-controls')?.focus();
+  }, [selectedSchedule]);
   const [acknowledgedKey, setAcknowledgedKey] = useState<string>();
   const [failedKey, setFailedKey] = useState<string>();
   useEffect(() => {
@@ -594,8 +598,8 @@ function CronDashboardSession({
                       <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
                         {scheduleControlsAvailable ? (
                           <Button
-                            component="a"
-                            href="#cron-schedule-controls"
+                            type="button"
+                            aria-controls="cron-schedule-controls"
                             disabled={
                               scheduleFlowHeld ||
                               commandAdmitted ||
@@ -604,20 +608,19 @@ function CronDashboardSession({
                               jobs.isFetching ||
                               jobs.isError
                             }
-                            onClick={(event) => {
+                            onClick={() => {
                               if (
                                 admittedIntent.current ||
                                 scheduleFlowHeld ||
                                 uncertainJob ||
                                 jobs.isFetching ||
                                 jobs.isError
-                              ) {
-                                event.preventDefault();
+                              )
                                 return;
-                              }
                               setSelectedSchedule({
                                 code: job.code,
                                 intentId: crypto.randomUUID(),
+                                focusControls: true,
                               });
                             }}
                           >

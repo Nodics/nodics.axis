@@ -5,6 +5,7 @@ import { subscribeEmployeeSessionExpired } from '../../../../src/auth/employeeSe
 import {
   DataAdministrationRequestError,
   installDataReleases,
+  parseDataReleaseExecution,
   installMediaImport,
   loadDataReleases,
   loadInitializationProfiles,
@@ -913,5 +914,88 @@ describe('data release client', () => {
     ).rejects.toThrow(
       'Import processing completed with errors: ERR_TEST_IMPORT: Tenant row failed validation',
     );
+  });
+});
+
+describe('owner-verified Sample repair', () => {
+  const receipt = {
+    code: 'releaseExecution_' + 'a'.repeat(64),
+    planHash: 'b'.repeat(64),
+    revision: 3,
+    dataType: 'sample',
+    status: 'UNCERTAIN',
+    steps: [
+      {
+        releaseCode: 'owner:prerequisite',
+        version: '0.0.8',
+        checksum: 'e'.repeat(64),
+        status: 'SKIPPED',
+      },
+      {
+        releaseCode: 'owner:sample',
+        version: '0.0.0',
+        checksum: 'c'.repeat(64),
+        status: 'RUNNING',
+      },
+    ],
+    completed: 1,
+    total: 2,
+    canContinue: true,
+    releaseCodes: ['owner:prerequisite', 'owner:sample'],
+    expectedReleases: { 'owner:prerequisite': '0.0.8', 'owner:sample': '0.0.0' },
+    automaticRetry: false,
+    nextAction: 'Inspect the original preparation.',
+  };
+  const command = {
+    releaseCode: 'owner:sample',
+    planHash: receipt.planHash,
+    checksum: 'c'.repeat(64),
+    proofDigest: 'd'.repeat(64),
+    expectedExecutionRevision: 3,
+    expectedInstallationRevision: 2,
+  };
+  const ownerRecovery = {
+    label: 'Complete the verified members',
+    retainedCount: 1,
+    missingCount: 2,
+    command,
+  };
+
+  it('retains the exact signed action for the original uncertain receipt', () => {
+    const result = parseDataReleaseExecution({ ...receipt, ownerRecovery });
+    expect(result.ownerRecovery).toEqual(ownerRecovery);
+    expect(Object.isFrozen(result.ownerRecovery?.command)).toBe(true);
+  });
+
+  it('keeps mismatched and unqualified receipts readable without a recovery action', () => {
+    const cases = [
+      { ...receipt, ownerRecovery, canContinue: false },
+      { ...receipt, ownerRecovery, status: 'READY' },
+      { ...receipt, ownerRecovery, dataType: 'core' },
+      { ...receipt, ownerRecovery, revision: 4 },
+      { ...receipt, ownerRecovery, steps: [] },
+      {
+        ...receipt,
+        ownerRecovery,
+        steps: [receipt.steps[0], { ...receipt.steps[1], checksum: 'e'.repeat(64) }],
+      },
+      ...[
+        { releaseCode: 'owner:other' },
+        { releaseCode: 'owner:prerequisite' },
+        { proofDigest: 'short' },
+        { planHash: 'f'.repeat(64) },
+        { expectedInstallationRevision: 0 },
+        { extra: 'unrecognized' },
+      ].map((change) => ({
+        ...receipt,
+        ownerRecovery: { ...ownerRecovery, command: { ...command, ...change } },
+      })),
+      { ...receipt, ownerRecovery: { ...ownerRecovery, missingCount: -1 } },
+    ];
+    for (const entry of cases) {
+      const parsed = parseDataReleaseExecution(entry);
+      expect(parsed.code).toBe(receipt.code);
+      expect(parsed.ownerRecovery).toBeUndefined();
+    }
   });
 });

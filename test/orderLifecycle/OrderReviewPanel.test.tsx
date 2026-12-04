@@ -35,6 +35,7 @@ it('offers refund review for pending cancellations, returns and refunds, not oth
   vi.stubGlobal('fetch', fetcher);
   render(
     <OrderReviewPanel
+      title="Owner review queue"
       bootstrap={
         {
           moduleConnections: {
@@ -46,6 +47,9 @@ it('offers refund review for pending cancellations, returns and refunds, not oth
       runtime={{ enterpriseCode: 'default', requestTimeoutMs: 1000 } as never}
     />,
   );
+  expect(
+    screen.getByRole('heading', { name: 'Owner review queue', level: 1 }),
+  ).toBeVisible();
   await userEvent
     .setup()
     .click(screen.getByRole('button', { name: 'Load order reviews' }));

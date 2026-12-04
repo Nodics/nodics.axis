@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { Suspense } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { AxisLocalizationBoundary } from '../../../../src/localization/AxisLocalizationContext';
 import type { CmsPageContract } from '../../../../src/cms/cmsContract';
 import { AuthenticationPageRenderer } from '../../../../src/cms/renderers/pages/AuthenticationPageRenderer';
 
@@ -73,6 +74,80 @@ describe('AuthenticationPageRenderer', () => {
       .find((element) => element.getAttribute('src') === '/brand/custom-logo.svg');
     expect(customBrandLogo).toBeDefined();
   });
+
+  it.each([
+    { label: undefined, source: undefined, expected: 'رمز المؤسسة' },
+    { label: undefined, source: 'Enterprise code', expected: 'Component translation' },
+    { label: undefined, source: 'Custom identifier', expected: 'رمز المؤسسة' },
+    { label: 'Enterprise code', source: undefined, expected: 'Enterprise code' },
+    {
+      label: 'Custom identifier',
+      source: 'Enterprise code',
+      expected: 'Custom identifier',
+    },
+    {
+      label: 'Custom identifier',
+      source: 'Custom identifier',
+      expected: 'Component translation',
+    },
+  ])(
+    'resolves Enterprise field "$label" against component source "$source"',
+    async ({ label, source, expected }) => {
+      const key =
+        'common.authentication.axisemployeeloginformcomponent.enterpriselabel';
+      const entries: Record<string, string> = {
+        'axis.context.enterprise-code': 'رمز المؤسسة',
+        [key]: 'Component translation',
+      };
+      if (source) entries[`${key}.source`] = source;
+      render(
+        <AxisLocalizationBoundary
+          value={{
+            locale: 'ar',
+            direction: 'rtl',
+            supportedLocales: ['en', 'ar'],
+            stale: false,
+            setLocale: vi.fn(),
+            format: (name, fallback) => entries[name] ?? fallback,
+            formatError: (_error, fallback) => fallback,
+          }}
+        >
+          <Suspense fallback={<div>Loading login</div>}>
+            <AuthenticationPageRenderer
+              page={{
+                ...page,
+                components: [
+                  {
+                    code: 'axisEmployeeLoginFormComponent',
+                    typeCode: 'axisEmployeeLoginFormComponentType',
+                    renderer: 'axis.component.employee-login-form',
+                    rendererContractVersion: 1,
+                    rendererChannels: ['web'],
+                    rendererDeprecated: false,
+                    slot: 'authentication',
+                    index: 0,
+                    components: [],
+                    properties: {
+                      ...(label === undefined ? {} : { enterpriseLabel: label }),
+                      usernameLabel: 'Login ID',
+                      usernamePlaceholder: 'Your login ID',
+                      passwordLabel: 'Password',
+                      passwordPlaceholder: 'Your password',
+                      submitLabel: 'Sign in',
+                    },
+                  },
+                ],
+              }}
+            />
+          </Suspense>
+        </AxisLocalizationBoundary>,
+      );
+      expect(await screen.findByRole('textbox', { name: expected })).toHaveAttribute(
+        'name',
+        'enterpriseCode',
+      );
+    },
+  );
 
   it('rejects executable or remote authentication background assets from CMS data', () => {
     expect(() =>

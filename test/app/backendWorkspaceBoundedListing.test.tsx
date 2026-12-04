@@ -211,6 +211,39 @@ it('settles an unavailable owner read at the existing timeout without retrying o
   expect(screen.queryByText('No records returned.')).toBeNull();
 });
 
+it('clears stale records on a network failure and retries the current filters', async () => {
+  const row = {
+    ownerType: 'CUSTOMER',
+    ownerCode: 'customer-one',
+    displayName: 'Sam Example',
+  };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(response([row]))
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValueOnce(response([row]));
+  vi.stubGlobal('fetch', fetcher);
+  render(show());
+  const user = userEvent.setup();
+  await user.type(
+    screen.getByRole('textbox', { name: 'Customer name or reference' }),
+    'Sam',
+  );
+  await user.click(screen.getByRole('button', { name: 'Search customers' }));
+  expect(await screen.findByText('Sam Example')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(
+    await screen.findByText(
+      'The records could not be loaded. Check your connection and select Refresh.',
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText('Sam Example')).toBeNull();
+  expect(screen.queryByText('No records returned.')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(await screen.findByText('Sam Example')).toBeVisible();
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
 it('waits for valid filters, then sends only the declared bounded owner search', async () => {
   const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
     response([

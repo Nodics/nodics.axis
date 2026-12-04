@@ -175,7 +175,7 @@ describe('employee authentication client', () => {
         10_000,
         request,
       ),
-    ).rejects.toThrow('secure browser session');
+    ).rejects.toThrow('We could not sign you in. Try again');
   });
 
   it('preserves allow-listed structured localization metadata for the UI', async () => {

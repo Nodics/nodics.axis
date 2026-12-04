@@ -8,6 +8,7 @@ import { CouponAcquisitionReportPanel } from '../../src/operations/promotions/Co
 import {
   acquisitionReport,
   couponLabels,
+  couponContent,
   couponRecord,
   couponWorkspace,
   createCoupon,
@@ -238,6 +239,7 @@ it('requires a reviewed reason before lifecycle execution and reads back the new
   );
   const user = userEvent.setup();
   render(<CouponOfferWorkspace {...props} />);
+  expect(await screen.findByRole('heading', { name: 'title', level: 1 })).toBeVisible();
   await user.type(await screen.findByRole('textbox', { name: 'code' }), 'offer');
   await user.click(screen.getByRole('button', { name: 'inspect' }));
   await user.click(await screen.findByRole('button', { name: 'submit' }));
@@ -293,9 +295,14 @@ it.each(['Access denied', 'Network failure'])(
   },
 );
 
-it('prefills owner budget and vendor as unsaved selections without lifecycle authority', async () => {
+it('prefills owner budget, vendor and reminder as unsaved choices without lifecycle authority', async () => {
   const source = {
     ...record,
+    couponOffer: {
+      ...record.couponOffer,
+      expiry: { mode: 'FIXED', at: '2027-12-01T09:00:00.000Z' },
+      expiryReminderEnabled: true,
+    },
     budget: { limit: '3000' },
     vendorEnterpriseRef: {
       moduleName: 'profile',
@@ -315,6 +322,10 @@ it('prefills owner budget and vendor as unsaved selections without lifecycle aut
     expect(screen.getByRole('textbox', { name: 'budgetLimit' })).toHaveValue('3000'),
   );
   expect(screen.getByRole('textbox', { name: 'budgetLimit' })).toBeDisabled();
+  expect(screen.getByRole('checkbox', { name: 'expiryReminderEnabled' })).toBeChecked();
+  expect(
+    screen.getByRole('checkbox', { name: 'expiryReminderEnabled' }),
+  ).toBeDisabled();
   await user.click(screen.getByRole('button', { name: 'prefill' }));
   await waitFor(() =>
     expect(screen.getByRole('textbox', { name: 'budgetLimit' })).toBeEnabled(),
@@ -323,6 +334,12 @@ it('prefills owner budget and vendor as unsaved selections without lifecycle aut
     screen.getByRole('combobox', { name: 'Vendor enterprise (optional)' }),
   ).toHaveValue('market');
   expect(screen.getByRole('textbox', { name: 'code' })).toHaveValue('');
+  expect(screen.getByRole('checkbox', { name: 'expiryReminderEnabled' })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'expiryReminderEnabled' })).toBeEnabled();
+  await user.click(screen.getByRole('checkbox', { name: 'noExpiry' }));
+  expect(
+    screen.queryByRole('checkbox', { name: 'expiryReminderEnabled' }),
+  ).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'submit' })).not.toBeInTheDocument();
 });
 
@@ -413,6 +430,62 @@ it('only inspects saved promises and prefill creates an unsaved identity without
       .mock.calls.filter((call) => !call[2].endsWith('/capabilities'))
       .every((call) => call[4] === undefined),
   ).toBe(true);
+});
+
+it('uses the retained retail price row for ordinary payment and offers only owner-advertised modes', async () => {
+  const paid = { value: 'PAYMENT', label: 'Pay the published price' } as const;
+  const current = {
+    ...presentation,
+    requirementOptions: [...presentation.requirementOptions, paid],
+  };
+  expect(couponWorkspace(presentation).requirementOptions).not.toContainEqual(paid);
+  expect(() => couponWorkspace({ ...current, requirementOptions: [paid] })).toThrow();
+  const pricedRecord = {
+    ...record,
+    couponOffer: {
+      ...record.couponOffer,
+      requirements: { type: 'PAYMENT', priceRef: 'retail-row' },
+    },
+  };
+  expect(couponRecord(pricedRecord, 'offer').couponOffer.requirements).toEqual(
+    pricedRecord.couponOffer.requirements,
+  );
+  expect(() =>
+    couponRecord(
+      {
+        ...pricedRecord,
+        couponOffer: { ...pricedRecord.couponOffer, requirements: { type: 'PAYMENT' } },
+      },
+      'offer',
+    ),
+  ).toThrow();
+  vi.mocked(invokeOperationalOwner).mockResolvedValue(current);
+  const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new Error('network failure'));
+  vi.stubGlobal('fetch', fetcher);
+  const user = userEvent.setup();
+  render(<CouponOfferWorkspace {...props} />);
+  await user.type(await screen.findByRole('textbox', { name: 'code' }), 'priced-offer');
+  await user.type(screen.getByRole('textbox', { name: 'name' }), 'Priced offer');
+  await user.type(screen.getByRole('textbox', { name: 'product' }), 'product');
+  await user.click(screen.getByRole('combobox', { name: 'benefit' }));
+  await user.click(screen.getByRole('option', { name: 'Fixed' }));
+  await user.type(screen.getByRole('textbox', { name: 'value' }), '5');
+  for (const name of ['unlimited', 'noExpiry', 'allStores'])
+    await user.click(screen.getByRole('checkbox', { name }));
+  await user.click(screen.getByRole('combobox', { name: 'requirements' }));
+  await user.click(screen.getByRole('option', { name: paid.label }));
+  expect(
+    screen.queryByRole('spinbutton', { name: 'certificates' }),
+  ).not.toBeInTheDocument();
+  await user.type(screen.getByRole('textbox', { name: 'price' }), 'retail-row');
+  await user.click(screen.getByRole('button', { name: 'review' }));
+  expect(fetcher).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'confirm' }));
+  await screen.findByText('uncertain');
+  expect(
+    couponContent(JSON.parse(fetcher.mock.calls[0]![1]?.body as string)).couponOffer
+      .requirements,
+  ).toEqual(pricedRecord.couponOffer.requirements);
 });
 
 it('creation is explicitly reviewed and an uncertain write cannot be repeated automatically', async () => {
@@ -585,6 +658,9 @@ it('aggregate rendering preserves protected cells and refuses unprotected malfor
   );
   const user = userEvent.setup();
   render(<CouponAcquisitionReportPanel {...props} />);
+  expect(
+    await screen.findByRole('heading', { name: 'reportTitle', level: 1 }),
+  ).toBeVisible();
   vi.mocked(searchReportOffers).mockResolvedValue([
     { code: 'offer', name: 'Original partner offer' },
   ]);

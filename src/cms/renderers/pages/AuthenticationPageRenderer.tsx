@@ -23,10 +23,10 @@ export function AuthenticationPageRenderer({
     .sort((left, right) => left.index - right.index)
     .map((component) => {
       if (locale === 'en') return component;
-      const translate = (name: string, source: string) => {
+      const translate = (name: string, source: string, fallback = source) => {
         const key = `common.authentication.${component.code.toLowerCase()}.${name.toLowerCase()}`;
         const ownerSource = format(`${key}.source`, '');
-        return ownerSource === source ? format(key, source) : source;
+        return ownerSource === source ? format(key, fallback) : fallback;
       };
       const properties = { ...component.properties };
       for (const name of [
@@ -50,7 +50,11 @@ export function AuthenticationPageRenderer({
         component.renderer === 'axis.component.employee-login-form'
       ) {
         const defaultLabel = 'Enterprise code';
-        properties.enterpriseLabel = translate('enterpriseLabel', defaultLabel);
+        properties.enterpriseLabel = translate(
+          'enterpriseLabel',
+          defaultLabel,
+          format('axis.context.enterprise-code', defaultLabel),
+        );
       }
       if (Array.isArray(properties.highlights)) {
         properties.highlights = properties.highlights.map((value: unknown, index) =>

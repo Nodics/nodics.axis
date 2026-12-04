@@ -33,6 +33,7 @@ export function OrderLifecycleManagementRoutePage(
   if (props.navigation.id === 'order-disputes')
     return (
       <OrderReviewPanel
+        title={props.navigation.label}
         bootstrap={props.bootstrap}
         accessToken={props.accessToken}
         runtime={props.runtime}

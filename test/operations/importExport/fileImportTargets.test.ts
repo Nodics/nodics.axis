@@ -193,6 +193,28 @@ describe('file intake runtime authority', () => {
     ).toEqual([]);
   });
 
+  it('follows the canonical owner when an alias reports a read-only model as writable', () => {
+    const alias = { ...owner, moduleName: 'database', instanceId: 'database-wcms' };
+    const aliasSchema = {
+      ...schema,
+      connectionModuleName: alias.moduleName,
+      connectionInstanceId: alias.instanceId,
+    };
+    const readOnly = { ...schema, mutationMode: 'READ_ONLY' as const };
+    for (const models of [
+      [aliasSchema, readOnly],
+      [readOnly, aliasSchema],
+    ]) {
+      expect(fileImportTargets(models, [alias, owner], [importer], [media])).toEqual(
+        [],
+      );
+      expect(
+        dataOperationTargets(models, [alias, owner], 'export', [], [media]),
+      ).toHaveLength(1);
+    }
+    expect(fileImportTargets([schema], [owner], [importer], [media])).toHaveLength(1);
+  });
+
   it('prefers the canonical module alias within a runtime and preserves distinct destinations', () => {
     const alias = { ...owner, moduleName: 'database', instanceId: 'database-wcms' };
     const second = { ...owner, instanceId: 'editorial-second', server: 'secondServer' };

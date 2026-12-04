@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -26,14 +26,25 @@ function schema(moduleName: string, schemaName: string) {
   return {
     moduleName,
     schemaName,
-    connectionServer: 'commerceStagedServer',
+    label: schemaName,
+    operations: ['search', 'read'],
+    connectionInstanceId: moduleName + '-1',
+    connectionServer: 'customPublishReceiver',
     connectionEnvironment: 'local',
-    queryCapabilities,
+    queryCapabilities: {
+      ...queryCapabilities,
+      filterFields: [
+        {
+          field: schemaName === 'product' ? 'code' : 'productCode',
+          operators: ['EQUALS'],
+        },
+      ],
+    },
   };
 }
 
 describe('Product sellability workspace', () => {
-  it('renders guided readiness checks from backend-owned schema evidence', async () => {
+  it('reads explicitly selected Staged evidence without inferring approval, availability, mandatory languages or Online publication', async () => {
     vi.mocked(loadWorkbenchSchemas).mockResolvedValue([
       schema('product', 'product'),
       schema('product', 'productVariant'),
@@ -98,15 +109,35 @@ describe('Product sellability workspace', () => {
         <MemoryRouter>
           <ProductSellabilityWorkspace
             accessToken="token"
+            employeeId="reader"
+            sessionGeneration={2}
             bootstrap={
               {
+                tenantCode: 'default',
+                navigation: [
+                  {
+                    id: 'publishing-requests',
+                    route: '/new-publications',
+                    label: 'Owner publication reviews',
+                    availability: 'UP',
+                    featureState: 'ACTIVE',
+                  },
+                  {
+                    id: 'online-publications',
+                    route: '/disabled',
+                    label: 'Hidden link',
+                    availability: 'UP',
+                    featureState: 'DISABLED',
+                  },
+                ],
                 moduleConnections: {
                   product: [
                     {
                       moduleName: 'product',
                       instanceId: 'product-1',
                       endpoint: 'http://localhost:4352',
-                      server: 'commerceStagedServer',
+                      server: 'customPublishReceiver',
+                      runtimeRole: { code: 'COMMERCE_STAGED', publication: 'STAGED' },
                       environment: 'local',
                       state: 'UP',
                     },
@@ -116,7 +147,8 @@ describe('Product sellability workspace', () => {
                       moduleName: 'pricing',
                       instanceId: 'pricing-1',
                       endpoint: 'http://localhost:4352',
-                      server: 'commerceStagedServer',
+                      server: 'customPublishReceiver',
+                      runtimeRole: { code: 'COMMERCE_STAGED', publication: 'STAGED' },
                       environment: 'local',
                       state: 'UP',
                     },
@@ -132,13 +164,23 @@ describe('Product sellability workspace', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { name: 'Make Product Sellable' }),
+      await screen.findByRole('heading', { name: 'Make Product Sellable', level: 1 }),
     ).toBeVisible();
-    expect(await screen.findByText('11 of 11 readiness checks passing')).toBeVisible();
-    expect(screen.getByText('Product identity')).toBeVisible();
-    expect(screen.getByText('Mandatory languages')).toBeVisible();
-    expect(screen.getByText('Stock authority')).toBeVisible();
-    expect(screen.getByText('SKU: AGORA-DRESS-S')).toBeVisible();
+    expect(loadWorkbenchRecords).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Find product' })).toBeDisabled();
+    expect(
+      screen.getByRole('link', { name: 'Owner publication reviews' }),
+    ).toHaveAttribute('href', '/new-publications');
+    expect(screen.queryByRole('link', { name: 'Hidden link' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Product code' }), {
+      target: { value: 'agoraLinenWrapDress' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Find product' }));
+    expect(await screen.findByText('Linen Wrap Dress')).toBeVisible();
+    expect(screen.getByText('AGORA-DRESS-S')).toBeVisible();
+    expect(
+      screen.queryByText(/checks passing|Online verified|Mandatory languages/i),
+    ).not.toBeInTheDocument();
     expect(loadWorkbenchRecords).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ schemaName: 'product' }),

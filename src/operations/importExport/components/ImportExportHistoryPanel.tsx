@@ -18,6 +18,8 @@ import {
 import { useEffect, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 
+import { useAxisLocalization } from '../../../localization/AxisLocalizationContext';
+import { formatAxisRecordDate } from '../../../app/schema/axisSchemaRecordValues';
 import { ShellIcon } from '../../../app/shell/ShellIcon';
 import type {
   DataExportMediaSummary,
@@ -32,6 +34,22 @@ import {
   summarizeModules,
   type HistoryFilter,
 } from '../importExportPresentation';
+
+function ReceiptTimestamp({ value, locale }: { value: string; locale: string }) {
+  const date = new Date(value);
+  const valid = Number.isFinite(date.getTime());
+  return (
+    <Typography
+      color="text.secondary"
+      variant="caption"
+      component={valid ? 'time' : 'span'}
+      dateTime={valid ? value : undefined}
+      title={value}
+    >
+      {valid ? formatAxisRecordDate(date, locale, 'second') : value}
+    </Typography>
+  );
+}
 
 interface ImportExportHistoryPanelProps {
   readonly exportDenied: boolean;
@@ -82,10 +100,6 @@ function HistoryArtifact(props: {
       ) : null}
     </Stack>
   );
-}
-
-function count(value: number | undefined): string {
-  return value === undefined ? '0' : value.toLocaleString();
 }
 
 function failureTitle(failure: ImportRunFailure, index: number): string {
@@ -161,6 +175,7 @@ function ImportRunFailureList(props: {
 }
 
 export function ImportExportHistoryPanel(props: ImportExportHistoryPanelProps) {
+  const { locale, format } = useAxisLocalization();
   return (
     <Stack spacing={1.25}>
       <Alert severity="info">
@@ -276,14 +291,21 @@ export function ImportExportHistoryPanel(props: ImportExportHistoryPanelProps) {
                   >
                     <Typography component="h3" variant="h6">
                       {run.dataType === 'media' && run.validationOnly
-                        ? 'File validation'
-                        : formatRunType(run.dataType)}
+                        ? format(
+                            'axis.import-history.type.file-validation',
+                            'File validation',
+                          )
+                        : formatRunType(run.dataType, format)}
                     </Typography>
-                    <Chip label={formatStatus(run.status)} size="small" />
+                    <Chip
+                      label={format(
+                        `axis.import-history.status.${run.status.toLowerCase()}`,
+                        formatStatus(run.status),
+                      )}
+                      size="small"
+                    />
                     {run.createdAt ? (
-                      <Typography color="text.secondary" variant="caption">
-                        {run.createdAt}
-                      </Typography>
+                      <ReceiptTimestamp value={run.createdAt} locale={locale} />
                     ) : null}
                   </Stack>
                   <Typography color="text.secondary" variant="body2">
@@ -297,20 +319,37 @@ export function ImportExportHistoryPanel(props: ImportExportHistoryPanelProps) {
                   {run.summary ? (
                     <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
                       <Chip
-                        label={`${count(run.summary.recordsRead)} read`}
+                        label={format(
+                          'axis.import-history.records.read',
+                          '{count, number} read',
+                          { count: run.summary.recordsRead ?? 0 },
+                        )}
                         size="small"
                         variant="outlined"
                       />
                       {run.validationOnly ? (
                         <Chip
-                          label={`${count(run.summary.validationErrors ?? run.validationErrors?.length)} validation issues`}
+                          label={format(
+                            'axis.import-history.records.validation-issues',
+                            '{count, number} validation issues',
+                            {
+                              count:
+                                run.summary.validationErrors ??
+                                run.validationErrors?.length ??
+                                0,
+                            },
+                          )}
                           size="small"
                           variant="outlined"
                         />
                       ) : (
                         <>
                           <Chip
-                            label={`${count(run.summary.recordsSucceeded)} succeeded`}
+                            label={format(
+                              'axis.import-history.records.succeeded',
+                              '{count, number} succeeded',
+                              { count: run.summary.recordsSucceeded ?? 0 },
+                            )}
                             size="small"
                             variant="outlined"
                           />
@@ -318,7 +357,11 @@ export function ImportExportHistoryPanel(props: ImportExportHistoryPanelProps) {
                             color={
                               (run.summary.recordsFailed ?? 0) > 0 ? 'error' : 'default'
                             }
-                            label={`${count(run.summary.recordsFailed)} failed`}
+                            label={format(
+                              'axis.import-history.records.failed',
+                              '{count, number} failed',
+                              { count: run.summary.recordsFailed ?? 0 },
+                            )}
                             size="small"
                             variant="outlined"
                           />

@@ -3,7 +3,40 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 
+import { AxisLocalizationBoundary } from '../../src/localization/AxisLocalizationContext';
+import { BundledLockPage } from '../../src/initialization/BundledLockPage';
 import { BundledLoginPage } from '../../src/initialization/BundledLoginPage';
+
+it('keeps an unavailable managed lock page on the same employee and disables both recovery actions in flight', async () => {
+  const unlock = vi.fn(),
+    signOut = vi.fn(),
+    user = userEvent.setup();
+  const page = (pending: boolean) => (
+    <BundledLockPage
+      pending={pending}
+      message="Your session is locked."
+      onUnlock={unlock}
+      onSignOut={signOut}
+    />
+  );
+  const view = render(page(false));
+  expect(
+    screen.getByRole('heading', { name: 'Your workspace is locked' }),
+  ).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Unlock' })).toBeDisabled();
+  expect(screen.queryByLabelText(/Enterprise|Login ID/u)).toBeNull();
+  await user.type(screen.getByLabelText(/^Password/u), 'fixture-password');
+  await user.click(screen.getByRole('button', { name: 'Unlock' }));
+  expect(unlock).toHaveBeenCalledExactlyOnceWith('fixture-password');
+  expect(screen.getByLabelText(/^Password/u)).toHaveValue('');
+  view.rerender(page(true));
+  expect(screen.getByLabelText(/^Password/u)).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Unlock' })).toBeDisabled();
+  view.rerender(page(false));
+  await user.click(screen.getByRole('button', { name: 'Sign out' }));
+  expect(signOut).toHaveBeenCalledOnce();
+});
 
 it('provides accessible login controls when CMS presentation is unavailable', async () => {
   const login = vi.fn();
@@ -23,6 +56,53 @@ it('provides accessible login controls when CMS presentation is unavailable', as
   await user.type(password, 'test-input');
   await user.click(screen.getByRole('button', { name: 'Sign in' }));
   expect(login).toHaveBeenCalledWith('operator', 'test-input');
+});
+
+it('uses independently published sign-in labels and identifies fixed English copy in RTL', () => {
+  const prefix = 'common.authentication.axisemployeeloginformcomponent.';
+  const entries: Record<string, string> = {
+    [`${prefix}submitlabel.source`]: 'Sign in',
+    [`${prefix}submitlabel`]: 'تسجيل الدخول',
+    [`${prefix}passwordlabel.source`]: 'A different source',
+    [`${prefix}passwordlabel`]: 'unrelated password label',
+    'axis.context.enterprise-code': 'رمز المؤسسة',
+  };
+  const page = () => (
+    <AxisLocalizationBoundary
+      value={{
+        locale: 'ar',
+        direction: 'rtl',
+        supportedLocales: ['en', 'ar'],
+        stale: false,
+        setLocale: vi.fn(),
+        format: (key, fallback) => entries[key] ?? fallback,
+        formatError: (_error, fallback) => fallback,
+      }}
+    >
+      <BundledLoginPage onLogin={vi.fn()} />
+    </AxisLocalizationBoundary>
+  );
+  const view = render(page());
+  expect(screen.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'تسجيل الدخول' })).toBeDisabled();
+  expect(screen.getByLabelText(/^رمز المؤسسة/u)).toBeVisible();
+  expect(screen.getByLabelText(/^Password/u)).toBeVisible();
+  expect(screen.getByText('Login ID', { selector: 'label span' })).toHaveAttribute(
+    'lang',
+    'en',
+  );
+  expect(
+    screen.getByText('Sign in with your employee account to continue.'),
+  ).toHaveAttribute('lang', 'en');
+  expect(screen.queryByText('unrelated password label')).toBeNull();
+  fireEvent.change(screen.getByLabelText(/^Login ID/u), {
+    target: { value: 'employee' },
+  });
+  entries['common.authentication.first-run.introduction'] = 'Published introduction';
+  entries['common.authentication.first-run.login-id'] = 'Published identifier';
+  view.rerender(page());
+  expect(screen.getByText('Published introduction')).toBeVisible();
+  expect(screen.getByLabelText(/^Published identifier/u)).toHaveValue('employee');
 });
 
 it.each([

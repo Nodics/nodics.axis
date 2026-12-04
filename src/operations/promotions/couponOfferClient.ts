@@ -38,6 +38,7 @@ export const couponLabels = [
   'ownerLimit',
   'noExpiry',
   'expiry',
+  'expiryReminderEnabled',
   'requirements',
   'price',
   'certificates',
@@ -92,13 +93,21 @@ export const couponLabels = [
   'percent',
   'reportDimension',
 ] as const;
+const originalRequirements = ['REWARDS', 'CERTIFICATES', 'BOTH'] as const;
+export const couponRequirements = [...originalRequirements, 'PAYMENT'] as const;
+type RequirementType = (typeof couponRequirements)[number];
+
+export function requiresCertificates(type: string) {
+  return type === 'CERTIFICATES' || type === 'BOTH';
+}
+
 export type CouponWorkspace = {
   contractVersion: 1;
   canCreate: boolean;
   reportChannels: { code: string; name: string }[];
   labels: Record<(typeof couponLabels)[number], string>;
   benefitOptions: { value: 'PERCENT' | 'FIXED' | 'ITEM'; label: string }[];
-  requirementOptions: { value: 'REWARDS' | 'CERTIFICATES' | 'BOTH'; label: string }[];
+  requirementOptions: { value: RequirementType; label: string }[];
   limits: Record<
     | 'maximumCertificates'
     | 'maximumTerms'
@@ -116,8 +125,9 @@ export type CouponOffer = {
   supply: { mode: 'LIMITED'; quantity: number } | { mode: 'UNLIMITED' };
   ownerLimit?: number;
   expiry: { mode: 'FIXED'; at: string } | { mode: 'NONE' };
+  expiryReminderEnabled?: boolean;
   requirements: {
-    type: 'REWARDS' | 'CERTIFICATES' | 'BOTH';
+    type: RequirementType;
     priceRef?: string;
     certificates?: {
       quantity: number;
@@ -257,17 +267,22 @@ export function couponWorkspace(value: unknown): CouponWorkspace {
     throw new Error('The owner presentation is unavailable.');
   for (const [field, allowed] of [
     ['benefitOptions', ['PERCENT', 'FIXED', 'ITEM']],
-    ['requirementOptions', ['REWARDS', 'CERTIFICATES', 'BOTH']],
+    ['requirementOptions', originalRequirements],
   ] as const) {
     const options = row[field];
-    if (!Array.isArray(options) || options.length !== allowed.length)
+    if (!Array.isArray(options))
       throw new Error('The owner presentation is unavailable.');
     const checked = (options as unknown[]).map(couponData);
+    const values = new Set(checked.map((option) => option.value));
     if (
-      new Set(checked.map((option) => option.value)).size !== allowed.length ||
+      values.size !== checked.length ||
+      allowed.some((value) => !values.has(value)) ||
       checked.some(
         (option) =>
-          !allowed.some((value) => value === option.value) ||
+          !(
+            allowed.some((value) => value === option.value) ||
+            (field === 'requirementOptions' && option.value === 'PAYMENT')
+          ) ||
           typeof option.label !== 'string' ||
           !option.label ||
           option.label.length > 256,
@@ -309,14 +324,22 @@ export function couponContent(value: unknown): CouponContent {
     !['NONE', 'FIXED'].includes(String(expiry.mode)) ||
     (expiry.mode === 'FIXED' &&
       (typeof expiry.at !== 'string' || !Number.isFinite(Date.parse(expiry.at)))) ||
-    !['REWARDS', 'CERTIFICATES', 'BOTH'].includes(String(requirements.type)) ||
+    (offer.expiryReminderEnabled !== undefined &&
+      (typeof offer.expiryReminderEnabled !== 'boolean' ||
+        (offer.expiryReminderEnabled && expiry.mode !== 'FIXED'))) ||
+    !couponRequirements.some((type) => type === requirements.type) ||
     !Array.isArray(offer.terms) ||
     offer.terms.some((term) => typeof term !== 'string')
   )
     throw new Error('The offer response is invalid.');
   if (requirements.type !== 'CERTIFICATES' && typeof requirements.priceRef !== 'string')
     throw new Error('The offer response is invalid.');
-  if (requirements.type !== 'REWARDS') {
+  if (
+    requirements.type === 'PAYMENT' &&
+    (requirements.certificates !== undefined || !String(requirements.priceRef).trim())
+  )
+    throw new Error('The offer response is invalid.');
+  if (requiresCertificates(String(requirements.type))) {
     const certificates = couponData(requirements.certificates);
     if (
       !Number.isSafeInteger(certificates.quantity) ||

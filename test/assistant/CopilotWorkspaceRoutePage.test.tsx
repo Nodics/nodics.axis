@@ -62,6 +62,53 @@ describe('Workspace scope and navigation', () => {
       ).toBeUndefined();
     }
   });
+  it('opens signed workspace guidance only on the full Copilot page', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              code: 'SUC_SYS_00000',
+              data: workspaceFixture(),
+            }),
+          ),
+        ),
+      ),
+    );
+    const active = {
+      ...bootstrap,
+      navigation: [
+        {
+          ...bootstrap.navigation[0]!,
+          help: {
+            summary: 'Review assistant usage.',
+            documentationRoute: '/docs/nodics-axis/assistant',
+          },
+        },
+      ],
+    };
+    const page = (compact: boolean) => (
+      <MemoryRouter>
+        <CopilotWorkspaceRoutePage
+          accessToken="token"
+          bootstrap={active}
+          runtime={runtime}
+          compact={compact}
+        />
+      </MemoryRouter>
+    );
+    const { rerender } = render(page(false));
+    expect(await screen.findByRole('link', { name: /documentation/i })).toHaveAttribute(
+      'href',
+      '/docs/nodics-axis/assistant',
+    );
+    rerender(page(true));
+    expect(
+      screen.queryByRole('link', { name: /documentation/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it('does not fetch an unauthorized main-dashboard summary', () => {
     const fetcher = vi.fn();
     vi.stubGlobal('fetch', fetcher);
@@ -156,5 +203,54 @@ describe('Workspace scope and navigation', () => {
     expect(
       screen.getByRole('button', { name: 'Resume: Current enterprise conversation' }),
     ).toBeVisible();
+  });
+
+  it('offers authorised Copilot journeys from the same sidebar group even when the snapshot is unavailable', async () => {
+    const group = { id: 'ai-copilot', label: 'AI & Copilot', order: 550 };
+    const groups = {
+      ...bootstrap,
+      navigation: [
+        { ...bootstrap.navigation[0]!, group },
+        {
+          id: 'copilot-knowledge',
+          moduleName: 'copilotApi',
+          group,
+          label: 'Knowledge bases',
+          route: '/copilot/knowledge',
+          availability: 'UP',
+          featureState: 'ACTIVE',
+          order: 60,
+          help: { summary: 'Choose information Copilot can use.' },
+        },
+        {
+          id: 'copilot-administration',
+          moduleName: 'copilotApi',
+          group,
+          label: 'Copilot settings',
+          route: '/copilot/settings',
+          availability: 'UP',
+          featureState: 'HIDDEN',
+          order: 80,
+          help: { summary: 'Manage Copilot settings.' },
+        },
+      ],
+    } as AxisAuthenticatedBootstrap;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 503 }))),
+    );
+    render(
+      <MemoryRouter>
+        <CopilotWorkspaceRoutePage
+          accessToken="token"
+          bootstrap={groups}
+          runtime={runtime}
+        />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Knowledge bases' }),
+    ).toHaveAttribute('href', '/copilot/knowledge');
+    expect(screen.queryByRole('link', { name: 'Copilot settings' })).toBeNull();
   });
 });

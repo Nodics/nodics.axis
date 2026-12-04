@@ -96,6 +96,30 @@ describe('Rules owner client', () => {
     );
   });
 
+  it('accepts each declared owner bound including zero and refuses sparse or malformed limits', async () => {
+    const base = catalogue.authoring!.limits;
+    const load = (limits: unknown) => {
+      respond({
+        catalogue: { ...catalogue, authoring: undefined },
+        authoring: { ...catalogue.authoring, limits },
+      });
+      return loadPropertyCatalogue(configuration, 'eWaste.reward');
+    };
+    const selected = {
+      ...base,
+      maximumRuleGroupsPerSet: 0,
+      maximumConditionsPerGroup: 10001,
+    };
+    await expect(load(selected)).resolves.toMatchObject({
+      authoring: { limits: selected },
+    });
+    for (const name of Object.keys(base)) {
+      for (const value of [undefined, null, false, -1, 1.5, '7']) {
+        await expect(load({ ...base, [name]: value })).rejects.toThrow(/incompatible/);
+      }
+    }
+  });
+
   it('loads and updates score-band drafts only through the band-set owner API', async () => {
     const fetch = respond([{ code: 'EWASTE_BANDS' }]);
     await expect(loadScoreBandSets(configuration)).resolves.toEqual([

@@ -1682,6 +1682,16 @@ describe('optional operational diagnostic observation', () => {
   });
 });
 
+it.each(['defaultPublicPage', 'defaultAuthenticatedPage'])(
+  'requires an application-relative public composition route in %s',
+  (field) => {
+    const uiComposition = { ...document.data.uiComposition, [field]: 'relative' };
+    expect(() =>
+      parsePublicBootstrap({ data: { ...document.data, uiComposition } }, 1),
+    ).toThrow('application-relative route');
+  },
+);
+
 describe('Profile public invited-registration observation', () => {
   it('admits only an explicitly advertised qualified entry', () => {
     const bootstrap = parsePublicBootstrap(

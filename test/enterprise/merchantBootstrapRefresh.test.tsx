@@ -38,6 +38,7 @@ const bootstrap: AxisAuthenticatedBootstrap = {
       moduleName: 'digitalCore',
       route: '/commerce/coupons/fulfillment',
       label: 'Merchant fulfillment',
+      help: { summary: 'Check the current Enterprise and outlet before fulfillment.' },
       category: 'Commerce',
       icon: 'store',
       order: 1,
@@ -102,6 +103,14 @@ function response(value: unknown, status = 200) {
   );
 }
 type PanelProps = Parameters<typeof MerchantRedemptionPanel>[0];
+function requestHref(input: Parameters<typeof fetch>[0]) {
+  return typeof input === 'string'
+    ? input
+    : input instanceof URL
+      ? input.href
+      : input.url;
+}
+
 function fixture(phase: 'queue' | 'validate' | 'confirm' = 'queue') {
   let complete!: (value: Response) => void;
   const pending = new Promise<Response>((resolve) => {
@@ -115,9 +124,7 @@ function fixture(phase: 'queue' | 'validate' | 'confirm' = 'queue') {
     validationCalls = 0,
     confirmationCalls = 0;
   const request = vi.fn<typeof fetch>().mockImplementation((input) => {
-    const url = new URL(
-      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
-    );
+    const url = new URL(requestHref(input));
     if (url.pathname.endsWith('/merchant/redemptions/workspace')) {
       workspaceCalls++;
       const next = nextWorkspace;
@@ -227,6 +234,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 it('preserves a pending GET and draft through equal bootstrap/runtime objects without repeating the read', async () => {
   const f = fixture();
+  expect(
+    screen.getByRole('heading', { level: 1, name: 'Merchant fulfillment' }),
+  ).toBeVisible();
+  expect(
+    screen.getByText('Check the current Enterprise and outlet before fulfillment.'),
+  ).toBeVisible();
   await f.start();
   f.refresh();
   await waitFor(() => expect(f.workspaceCalls()).toBe(2));
@@ -477,4 +490,35 @@ it('retires an unmounted panel reply without issuing a dependent request', async
   await f.settle();
   expect(f.queueCalls()).toBe(1);
   expect(f.workspaceCalls()).toBe(1);
+});
+
+it('sends merchant reads only to its selected Operational receiver and retires them when it disappears', async () => {
+  const f = fixture();
+  await waitFor(() => expect(f.workspaceCalls()).toBe(1));
+  const staged = {
+    ...connection,
+    instanceId: 'commerce-staged',
+    endpoint: 'https://staged.example.test/nodics/digitalCore',
+    runtimeRole: { code: 'COMMERCE_STAGED', publication: 'STAGED' },
+  };
+  const dual = {
+    ...bootstrap,
+    navigation: bootstrap.navigation.map((item) => ({
+      ...item,
+      workbenchPresentation: { ownerSelector: { publicationRole: 'OPERATIONAL' } },
+    })),
+    moduleConnections: { digitalCore: [staged, connection] },
+  };
+  f.rerender({ bootstrap: dual });
+  await waitFor(() => expect(f.workspaceCalls()).toBe(2));
+  expect(
+    f.request.mock.calls.every(([url]) =>
+      requestHref(url).startsWith(connection.endpoint),
+    ),
+  ).toBe(true);
+  f.rerender({ bootstrap: { ...dual, moduleConnections: { digitalCore: [staged] } } });
+  await waitFor(() =>
+    expect(screen.queryByRole('textbox', { name: 'Customer coupon code' })).toBeNull(),
+  );
+  expect(f.workspaceCalls()).toBe(2);
 });

@@ -34,6 +34,9 @@ type BenefitSource = {
   storeCode: string;
   storeRevision: number;
 };
+// Older capabilities omit the selector. Their merchant service accepts Operational receivers only.
+const operationalMerchant = { publicationRole: 'OPERATIONAL' } as const;
+
 type MerchantBenefit = BenefitSource &
   (
     | {
@@ -324,10 +327,17 @@ export function MerchantRedemptionPanel({
   runtime: AxisRuntimeConfig;
   readonly sessionGeneration?: number;
 }) {
-  const connection = selectModuleConnection(bootstrap, 'digitalCore');
   const navigation = bootstrap.navigation?.find(
-    (item) => item.id === 'merchant-coupon-fulfillment',
+    (item) =>
+      item.id === 'merchant-coupon-fulfillment' && item.moduleName === 'digitalCore',
   );
+  const ownerSelector =
+    navigation?.workbenchPresentation?.ownerSelector ?? operationalMerchant;
+  const connection =
+    ownerSelector.publicationRole === 'OPERATIONAL'
+      ? selectModuleConnection(bootstrap, 'digitalCore', ownerSelector)
+      : undefined;
+  const hasConnection = Boolean(connection);
   // Only inert owner coordinates are serialized; tokens never enter keys or logs.
   const ownerIdentity = JSON.stringify([
     connection?.moduleName,
@@ -375,8 +385,9 @@ export function MerchantRedemptionPanel({
       accessToken,
       enterpriseCode,
       timeoutMs: requestTimeoutMs,
+      ownerSelector,
     }),
-    [bootstrap, accessToken, enterpriseCode, requestTimeoutMs],
+    [bootstrap, accessToken, enterpriseCode, requestTimeoutMs, ownerSelector],
   );
   const [rows, setRows] = useState<Redemption[] | null>(null),
     [chosen, setChosen] = useState<Redemption | null>(null),
@@ -415,6 +426,10 @@ export function MerchantRedemptionPanel({
     };
   }, [authority]);
   useEffect(() => {
+    if (!hasConnection) {
+      setWorkspacePending(false);
+      return;
+    }
     let active = true;
     setWorkspacePending(true);
     void invokeOperationalOwner<unknown>(
@@ -500,7 +515,7 @@ export function MerchantRedemptionPanel({
     return () => {
       active = false;
     };
-  }, [configuration, authority]);
+  }, [configuration, authority, hasConnection]);
   const working = busy || workspacePending;
   const outletReady = !!outlets && (!outlets.storeRequired || !!storeCode);
   const sourceReady =
@@ -548,11 +563,14 @@ export function MerchantRedemptionPanel({
       data-functional-module="digitalCore"
     >
       <Stack spacing={2}>
-        <Typography variant="h6">Merchant coupon fulfillment</Typography>
-        <Typography>
-          Validate the customer’s coupon for your enterprise, then confirm fulfillment
-          with your transaction or receipt reference.
-        </Typography>
+        {navigation && (
+          <Typography component="h1" variant="h6">
+            {navigation.label}
+          </Typography>
+        )}
+        {navigation?.help?.summary && (
+          <Typography>{navigation.help.summary}</Typography>
+        )}
         <TextField
           label="Customer coupon code"
           value={presentation}

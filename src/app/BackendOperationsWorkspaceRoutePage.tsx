@@ -11,6 +11,8 @@ import {
   type EnterpriseSetupDescriptor,
 } from '../operations/enterprise/api/enterpriseSetupDescriptor';
 import { WorkspaceContainer } from './shell/ShellPrimitives';
+import { WorkspaceHelpActions } from './help/WorkspaceHelp';
+import type { AxisHelpMetadata } from './help/workspaceHelpModel';
 import {
   Alert,
   Box,
@@ -65,6 +67,7 @@ import { envelopeData, backendWorkspaceResponseError } from './backendWorkspaceC
 import type { AxisRuntimeConfig } from '../runtime/runtimeConfig';
 
 export interface BackendOperationsWorkspaceRoutePageProps {
+  readonly routeHelp?: AxisHelpMetadata | undefined;
   readonly spendCms?:
     | import('../operations/enterprise/api/enterpriseSpendClient').EnterpriseSpendCmsContext
     | undefined;
@@ -475,10 +478,11 @@ function ListingSection({
       setItems(rawItems as Record<string, unknown>[]);
     } catch (requestError: unknown) {
       if (attempt !== readEpoch.current) return;
+      setItems([]);
       setError(
-        requestError instanceof Error
+        requestError instanceof Error && !(requestError instanceof TypeError)
           ? requestError.message
-          : 'Backend workspace listing failed',
+          : 'The records could not be loaded. Check your connection and select Refresh.',
       );
     } finally {
       if (attempt === readEpoch.current) setLoading(false);
@@ -1280,6 +1284,7 @@ export function BackendOperationsWorkspaceRoutePage({
   mode = accessToken ? 'authenticated' : 'public',
   authorizedRoutes,
   enterpriseCreationCheckpoint,
+  routeHelp,
   spendCms,
 }: BackendOperationsWorkspaceRoutePageProps) {
   const listingActor = useMemo(
@@ -1396,9 +1401,14 @@ export function BackendOperationsWorkspaceRoutePage({
         }}
       >
         <Stack spacing={1}>
-          <Typography component="h1" variant="h4">
-            {workspace.title}
-          </Typography>
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+            <Typography component="h1" variant="h4">
+              {workspace.title}
+            </Typography>
+            {mode === 'authenticated' && routeHelp && (
+              <WorkspaceHelpActions label={workspace.title} help={routeHelp} />
+            )}
+          </Stack>
           {workspace.description ? (
             <Typography color="text.secondary" variant="body1">
               {workspace.description}

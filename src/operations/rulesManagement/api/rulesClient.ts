@@ -212,9 +212,11 @@ export async function loadPropertyCatalogue(
     !Array.isArray(authoring.inputQualities) ||
     !Array.isArray(authoring.missingValueBehaviors) ||
     !authoring.limits ||
-    !Object.values(authoring.limits).every(
-      (value) => Number.isSafeInteger(value) && value > 0 && value <= 10000,
-    ) ||
+    ![
+      authoring.limits.maximumRuleGroupsPerSet,
+      authoring.limits.maximumConditionsPerGroup,
+      authoring.limits.maximumGroupDepth,
+    ].every((value) => Number.isSafeInteger(value) && value >= 0) ||
     !authoring.operators ||
     !Object.entries(authoring.operators).every(
       ([code, operator]) =>

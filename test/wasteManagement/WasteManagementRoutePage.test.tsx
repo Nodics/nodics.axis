@@ -396,7 +396,13 @@ describe('evidence-only rejection', () => {
   });
 
   async function setup(
-    options: { assigned?: boolean; allowed?: boolean; available?: boolean } = {},
+    options: {
+      assigned?: boolean;
+      allowed?: boolean;
+      available?: boolean;
+      defaultVerification?: boolean;
+      detailVerification?: boolean;
+    } = {},
   ) {
     const record = {
       ...submission,
@@ -412,10 +418,15 @@ describe('evidence-only rejection', () => {
     const context = await loadWasteOperationsContext({} as never);
     vi.mocked(loadWasteOperationsContext).mockResolvedValue({
       ...context,
-      requireVerification: true,
+      requireVerification: options.defaultVerification ?? true,
       canApprove: options.allowed ?? true,
     });
-    vi.mocked(loadWasteReviewDetail).mockResolvedValue(record);
+    vi.mocked(loadWasteReviewDetail).mockResolvedValue({
+      ...record,
+      ...(options.detailVerification !== undefined && {
+        reviewRequiresVerification: options.detailVerification,
+      }),
+    });
     vi.mocked(loadWasteReviewPage).mockResolvedValue({
       contractVersion: 1,
       items: [record],
@@ -432,6 +443,21 @@ describe('evidence-only rejection', () => {
     await screen.findByRole('textbox', { name: 'Review feedback' });
     return { user, record };
   }
+
+  it('requires verification when current detail narrows the runtime fallback', async () => {
+    await setup({ defaultVerification: false, detailVerification: true });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Review approval' })).toBeDisabled(),
+    );
+    expect(decideWasteReview).not.toHaveBeenCalled();
+  });
+
+  it('permits ordinary review when current detail confirms verification is optional', async () => {
+    await setup({ defaultVerification: true, detailVerification: false });
+    expect(
+      await screen.findByRole('button', { name: 'Review approval' }),
+    ).toBeEnabled();
+  });
 
   it('uses the separate owner command with reason only while ordinary approval/rejection remain verification-gated', async () => {
     const { user, record } = await setup();

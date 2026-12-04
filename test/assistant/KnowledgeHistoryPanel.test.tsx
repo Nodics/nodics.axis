@@ -58,6 +58,14 @@ export function historyFixture() {
   };
 }
 describe('Knowledge execution history', () => {
+  it('accepts a bounded translated owner label and refuses an oversized value', () => {
+    const title = 'a'.repeat(2000);
+    expect(parseKnowledgeHistoryCopy({ ...historyCopy, title }).title).toBe(title);
+    expect(() =>
+      parseKnowledgeHistoryCopy({ ...historyCopy, title: title + 'a' }),
+    ).toThrow();
+  });
+
   it('requires an explicit read and displays uncertainty without a retry-mutation button', async () => {
     const load = vi
       .fn()

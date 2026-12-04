@@ -169,6 +169,32 @@ describe('DataReleaseWorkbench', () => {
     },
   );
 
+  it('identifies releases with the same owner title by their authored business purpose', () => {
+    const baseline = release('project:approvals', 'NOT_INSTALLED');
+    const approvals = {
+      ...baseline,
+      displayName: 'Project Core',
+      description: 'Approve communication sources',
+    };
+    const templates = {
+      ...baseline,
+      releaseCode: 'project:templates',
+      displayName: 'Project Core',
+      description: 'Install message templates',
+    };
+    renderWorkbench({ visibleReleases: [approvals, templates] });
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'Select Project Core · Approve communication sources',
+      }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'Select Project Core · Install message templates',
+      }),
+    ).toBeEnabled();
+  });
+
   it('keeps every selection and command locked while an operation is pending', () => {
     const props = renderWorkbench({ operationIsPending: true });
     for (const checkbox of screen.getAllByRole('checkbox')) {

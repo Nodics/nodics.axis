@@ -49,9 +49,9 @@ const catalogue: OnlineDocumentationGuideCatalogue = {
         { ...article, channelId: 'agora', channelLabel: 'Agora' },
         {
           ...article,
-          id: 'telco',
-          label: 'Telco',
-          route: '/docs/telco',
+          id: 'apparel',
+          label: 'Apparel',
+          route: '/docs/apparel',
           channelId: 'agora',
           channelLabel: 'Agora',
           accessMode: 'AUTHENTICATED',
@@ -308,9 +308,9 @@ describe('DocumentationRoutePage', () => {
     await userEvent.click(picker);
     expect(screen.getAllByRole('heading', { name: 'Agora' })).toHaveLength(1);
     const channel = within(screen.getByRole('region', { name: 'Agora' }));
-    expect(channel.getByRole('link', { name: 'Telco' })).toHaveAttribute(
+    expect(channel.getByRole('link', { name: 'Apparel' })).toHaveAttribute(
       'href',
-      '/docs/telco?guide=project&project=kickoff',
+      '/docs/apparel?guide=project&project=kickoff',
     );
     expect(channel.getAllByRole('link')).toHaveLength(2);
     expect(screen.queryByRole('link', { name: 'Swaggers' })).not.toBeInTheDocument();
@@ -592,7 +592,7 @@ describe('DocumentationRoutePage', () => {
   it.each([
     ['/docs/framework/published', '/nodics/cms/v0/delivery/pages/resolve', null],
     [
-      '/docs/telco?guide=project&project=kickoff',
+      '/docs/apparel?guide=project&project=kickoff',
       '/nodics/cms/v0/delivery/pages/resolve/authenticated',
       'Bearer token',
     ],
@@ -665,6 +665,8 @@ describe('DocumentationRoutePage', () => {
       renderPage(article.route);
       if (matching) {
         expect(await screen.findByText('Published article content.')).toBeVisible();
+        expect(screen.getByRole('article')).toHaveAttribute('lang', article.locale);
+        expect(screen.getByRole('article')).toHaveAttribute('dir', 'ltr');
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
         expect(
           screen.queryByRole('navigation', { name: 'Documentation topics' }),

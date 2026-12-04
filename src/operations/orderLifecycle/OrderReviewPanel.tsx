@@ -30,10 +30,12 @@ type Case = {
 };
 /** Order owns scoped purchase reviews; a separate explicit refund approval executes the coordinated owner operations. */
 export function OrderReviewPanel({
+  title,
   bootstrap,
   accessToken,
   runtime,
 }: {
+  title: string;
   bootstrap: AxisAuthenticatedBootstrap;
   accessToken: string;
   runtime: AxisRuntimeConfig;
@@ -77,7 +79,9 @@ export function OrderReviewPanel({
       data-functional-module="order"
     >
       <Stack spacing={2}>
-        <Typography variant="h6">Manual purchase reviews</Typography>
+        <Typography component="h1" variant="h6">
+          {title}
+        </Typography>
         <Button disabled={busy} onClick={() => void load()}>
           Load order reviews
         </Button>

@@ -167,8 +167,8 @@ export function NavigationRail({
             '& .MuiOutlinedInput-root': {
               color: 'common.white',
               bgcolor: alpha('#ffffff', 0.06),
-              '& fieldset': { borderColor: alpha('#ffffff', 0.16) },
-              '&:hover fieldset': { borderColor: alpha('#ffffff', 0.34) },
+              '& fieldset': { borderColor: alpha('#ffffff', 0.48) },
+              '&:hover fieldset': { borderColor: alpha('#ffffff', 0.62) },
               '&.Mui-focused fieldset': { borderColor: 'primary.main' },
             },
             '& input::placeholder': {

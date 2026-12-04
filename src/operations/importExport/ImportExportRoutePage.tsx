@@ -1357,7 +1357,11 @@ export function ImportExportRoutePage(props: ImportExportRoutePageProps) {
                         )
                     : undefined
                 }
-                errorMessage={history.error?.message}
+                errorMessage={
+                  history.error instanceof TypeError
+                    ? 'Could not load history from the selected runtime. Check your connection, then choose Refresh history.'
+                    : history.error?.message
+                }
                 exportDenied={
                   history.isSuccess &&
                   !history.isFetching &&

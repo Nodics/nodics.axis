@@ -101,6 +101,7 @@ export interface WasteReviewDiagnostic {
   retryAllowed: boolean;
 }
 export interface WasteReviewSubmission {
+  reviewRequiresVerification?: boolean;
   verificationPending?: { principalCode: string; facts: WasteReviewFacts };
   notificationDiagnostic?: {
     classification: string;

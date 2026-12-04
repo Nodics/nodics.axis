@@ -60,7 +60,7 @@ export function admitsParticipation(n: AxisNavigationItem): boolean {
     b.workspaceCode === 'digitalCore.enterpriseParticipation' &&
     b.viewCode === 'settings' &&
     b.ownerSelector?.runtimeRoleCode === 'COMMERCE' &&
-    b.ownerSelector.publicationRole === 'ONLINE'
+    b.ownerSelector.publicationRole === 'OPERATIONAL'
   );
 }
 /** Validates a plain owner DTO without interpreting failed envelopes as selections. */

@@ -27,6 +27,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { AxisModuleConnection } from '../../../bootstrap/publicBootstrap';
+import { AxisOfflineCommandError } from '../../../app/axisQueryClient';
 import { loadMediaSourceContexts } from '../../mediaManagement/api/mediaStoragePolicyClient';
 import {
   loadWorkbenchSchemas,
@@ -406,6 +407,10 @@ function FileImportWorkspaceContent(props: FileImportWorkspaceProps) {
     props.mediaConnections.length === 0 ? 'Media upload' : undefined,
     props.schemaConnections.length === 0 ? 'Schema discovery' : undefined,
   ].filter((value): value is string => Boolean(value));
+  const uploadFailedAfterAdmission =
+    upload.isError && !(upload.error instanceof AxisOfflineCommandError);
+  const installFailedAfterAdmission =
+    install.isError && !(install.error instanceof AxisOfflineCommandError);
   const operationError =
     upload.error?.message ?? validate.error?.message ?? install.error?.message;
   const currentValidationReport = useMemo(
@@ -448,7 +453,7 @@ function FileImportWorkspaceContent(props: FileImportWorkspaceProps) {
     uploadedMedia &&
     canChooseFile &&
     !install.isSuccess &&
-    !install.isError,
+    !installFailedAfterAdmission,
   );
   const canInstall =
     canValidate &&
@@ -807,7 +812,7 @@ function FileImportWorkspaceContent(props: FileImportWorkspaceProps) {
                       !mediaConnection ||
                       Boolean(uploadedMedia) ||
                       Boolean(filePolicyProblem) ||
-                      upload.isError
+                      uploadFailedAfterAdmission
                     }
                     variant="contained"
                     onClick={() => upload.mutate()}
@@ -928,7 +933,7 @@ function FileImportWorkspaceContent(props: FileImportWorkspaceProps) {
         </Alert>
       ) : null}
       {operationError ? <Alert severity="error">{operationError}</Alert> : null}
-      {upload.isError &&
+      {uploadFailedAfterAdmission &&
       (!(upload.error instanceof DataAdministrationRequestError) ||
         upload.error.status === 408 ||
         upload.error.status >= 500) ? (
@@ -937,7 +942,7 @@ function FileImportWorkspaceContent(props: FileImportWorkspaceProps) {
           file for another attempt.
         </Alert>
       ) : null}
-      {install.isError ? (
+      {installFailedAfterAdmission ? (
         <Alert
           severity="warning"
           action={

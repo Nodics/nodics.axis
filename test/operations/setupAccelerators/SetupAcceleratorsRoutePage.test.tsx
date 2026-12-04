@@ -1089,6 +1089,51 @@ describe('SetupAcceleratorsRoutePage', () => {
     },
   );
 
+  it('uses the admitted initiation when an older receiver offers a BEFORE repair for the exact Online stage', async () => {
+    const user = userEvent.setup();
+    const baseline = responseFor('circa-ewaste').result;
+    const status = {
+      ...baseline,
+      allowedActions: ['INITIALIZE'],
+      readiness: 'IMPORTED',
+      publication: { code: 'circaPublication', state: 'ONLINE', revision: 6 },
+      preparation: { status: 'NOT_INSTALLED', steps: [ownStage] },
+      capability: {
+        ...baseline.capability,
+        businessStatus: 'NEEDS_ATTENTION',
+        blockers: [
+          {
+            code: 'DATA_MISSING',
+            owner: ownStage.code,
+            targetServer: ownStage.targetServer,
+            severity: 'REPAIR_REQUIRED',
+            message: 'Required setup stages remain pending.',
+            action: 'Prepare setup',
+            repair: {
+              available: true,
+              label: 'Prepare setup',
+              action: 'PREPARE_DATA',
+              operation: 'applicationInitialization.prepareCapability',
+              requiresConfirmation: false,
+            },
+          },
+        ],
+      },
+    };
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ result: status }), { status: 200 }),
+        ),
+      );
+    renderPage('/setup-accelerators?profile=circa-ewaste');
+    await user.click(await screen.findByRole('button', { name: 'Prepare setup' }));
+    const writes = fetcher.mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(writes).toHaveLength(1);
+    expect((writes[0]?.[0] as URL).pathname).toMatch(/\/initialization\/initiate$/);
+  });
+
   it('keeps explicit scoped BEFORE preparation selector-free and separate from Initialize', async () => {
     const user = userEvent.setup();
     const pending = pendingScopedStatus('NOT_IMPORTED');

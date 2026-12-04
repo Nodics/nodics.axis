@@ -42,7 +42,7 @@ export const info = {
   workspaceAccessConfigured: true,
   presentation,
   planningOptions: {
-    supportedAccelerators: ['apparel', 'telco'],
+    supportedAccelerators: ['apparel'],
     defaultAccelerator: 'apparel',
     defaultEnvironment: 'local',
     nameMaxLength: 128,

@@ -11,13 +11,7 @@ import { RecoveryScreen } from './RecoveryScreen';
 type BootstrapState =
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly config: AxisRuntimeConfig }
-  | { readonly status: 'failed'; readonly message: string };
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : 'Axis runtime configuration failed unexpectedly';
-}
+  | { readonly status: 'failed' };
 
 export function AxisBootstrap() {
   const [state, setState] = useState<BootstrapState>({ status: 'loading' });
@@ -37,9 +31,9 @@ export function AxisBootstrap() {
           setState({ status: 'ready', config });
         }
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (active) {
-          setState({ status: 'failed', message: errorMessage(error) });
+          setState({ status: 'failed' });
         }
       });
 
@@ -60,7 +54,7 @@ export function AxisBootstrap() {
     return (
       <AxisThemeProvider>
         <RecoveryScreen
-          state={{ kind: 'configuration', detail: state.message, retryable: true }}
+          state={{ kind: 'configuration', retryable: true }}
           onRetry={retry}
         />
       </AxisThemeProvider>

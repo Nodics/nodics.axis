@@ -92,7 +92,9 @@ export function CmsRoutePage(props: CmsRoutePageProps) {
             result.page.locale !== props.locale ||
             result.page.channel !== props.channel)
         )
-          throw new Error('CMS returned a different documentation topic');
+          throw new Error(
+            'The published page does not match the page you opened. Try again or contact your workspace administrator.',
+          );
         setState({ status: 'ready', page: result.page, scope });
       })
       .catch((error: unknown) => {

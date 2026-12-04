@@ -1049,6 +1049,32 @@ describe('ImportExportRoutePage', () => {
     expect(screen.queryByText(/staged-import-run/)).toBeNull();
   });
 
+  it('explains a lost history connection and recovers through a read of the same runtime', async () => {
+    window.history.replaceState({}, '', '/operations/imports-exports?area=history');
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(new TypeError('Failed to fetch'));
+    renderPage();
+    expect(
+      await screen.findByText(
+        'Could not load history from the selected runtime. Check your connection, then choose Refresh history.',
+      ),
+    ).toBeVisible();
+    const originalReads = fetcher.mock.calls.map(([input]) => fetchInputUrl(input));
+    expect(originalReads.length).toBeGreaterThan(0);
+    fetcher.mockClear();
+    fetcher.mockImplementation(() => Promise.resolve(jsonResponse([])));
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Refresh history' }));
+    expect(await screen.findByText('No runs match this history view.')).toBeVisible();
+    const recoveredReads = fetcher.mock.calls.map(([input]) => fetchInputUrl(input));
+    expect(recoveredReads).toEqual(originalReads);
+    expect(
+      fetcher.mock.calls.every(([, options]) => (options?.method ?? 'GET') === 'GET'),
+    ).toBe(true);
+  });
+
   it('does not substitute another run when an explicit target run is absent', async () => {
     window.history.replaceState(
       {},

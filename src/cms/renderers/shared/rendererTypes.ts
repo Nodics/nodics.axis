@@ -7,6 +7,7 @@ import type { AssistantKnowledgeStatus } from '../../../assistant/api/assistantC
 import type { AxisAuthenticatedBootstrap } from '../../../bootstrap/publicBootstrap';
 import type {
   AxisNavigationDetailPanel,
+  AxisNavigationItem,
   AxisNavigationLifecycleAction,
 } from '../../../bootstrap/publicBootstrap';
 import type { AxisWorkbenchPresentation } from '../../../bootstrap/publicBootstrap';
@@ -165,6 +166,17 @@ export interface MediaManagementRendererController {
 }
 
 export interface CmsRendererActions {
+  readonly platform?:
+    | (MediaManagementRendererController & {
+        readonly renderer:
+          | 'axis.component.platform-summary'
+          | 'axis.component.platform-initialize'
+          | 'axis.component.runtime-modules-registry';
+        readonly navigation: AxisNavigationItem;
+        readonly sessionGeneration: number;
+        readonly onBootstrapRefresh: () => Promise<void>;
+      })
+    | undefined;
   readonly documentationTopicRoutes?: ReadonlySet<string>;
   readonly documentationMedia?:
     | {
@@ -213,6 +225,7 @@ export interface CmsTemplateRendererProps {
 }
 
 export interface CmsPagePresentationProps {
+  readonly contentLocale?: string | undefined;
   readonly page: CmsPageContract;
   readonly actions?: CmsRendererActions | undefined;
 }

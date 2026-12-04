@@ -38,24 +38,43 @@ export function RecordedPreparations(props: {
     mutationFn: async ({
       connection,
       execution,
+      recover = false,
     }: {
+      recover?: boolean;
       connection: AxisModuleConnection;
       execution: DataReleaseExecution;
     }) => {
       if (!execution.canContinue)
         throw new Error('Your current access does not allow continuation.');
+      const offer = execution.ownerRecovery;
+      if (recover && !offer)
+        throw new Error('Refresh this receipt to check recovery eligibility.');
       const result = await installDataReleases(connection, props.configuration, {
         dataType: execution.dataType,
         releaseCodes: execution.releaseCodes,
         expectedReleases: execution.expectedReleases,
         continuation: true,
         executionCode: execution.code,
+        ...(recover && offer ? { recoverOwnedMembers: offer.command } : {}),
       });
-      if (result.execution?.code !== execution.code)
+      const receipt = result.execution;
+      if (
+        !receipt ||
+        receipt.code !== execution.code ||
+        receipt.planHash !== execution.planHash ||
+        receipt.dataType !== execution.dataType ||
+        receipt.revision < execution.revision ||
+        receipt.releaseCodes.length !== execution.releaseCodes.length ||
+        execution.releaseCodes.some(
+          (code, index) =>
+            receipt.releaseCodes[index] !== code ||
+            receipt.expectedReleases[code] !== execution.expectedReleases[code],
+        )
+      )
         throw new Error(
           'The continuation acknowledgement differs from the recorded plan. Refresh its receipt before taking another action.',
         );
-      return result.execution;
+      return receipt;
     },
     onSuccess: (result) => {
       if (result.status === 'COMPLETED') heading.current?.focus();
@@ -69,6 +88,24 @@ export function RecordedPreparations(props: {
   });
   if (!props.connections.length) return null;
   const hasRows = reads.some((read) => !read.isError && read.data?.length);
+  const attempted = operation.variables;
+  const confirmedAfterError =
+    operation.isError &&
+    attempted &&
+    reads.some(
+      (read, index) =>
+        !read.isError &&
+        read.dataUpdatedAt >= operation.submittedAt &&
+        dataCatalogueSourceKey(props.connections[index]!) ===
+          dataCatalogueSourceKey(attempted.connection) &&
+        read.data?.some(
+          (receipt) =>
+            receipt.code === attempted.execution.code &&
+            receipt.planHash === attempted.execution.planHash &&
+            receipt.revision > attempted.execution.revision &&
+            receipt.status === 'COMPLETED',
+        ),
+    );
   return (
     <Box component="section" aria-labelledby={id} sx={{ mt: 2 }}>
       <Typography component="h2" variant="h6" id={id} tabIndex={-1} ref={heading}>
@@ -93,7 +130,11 @@ export function RecordedPreparations(props: {
           another action.
         </Alert>
       ) : null}
-      {operation.isError ? (
+      {confirmedAfterError ? (
+        <Alert severity="success" role="status">
+          The original receipt confirms that preparation completed.
+        </Alert>
+      ) : operation.isError ? (
         <Alert severity="error">
           {operation.error.message} Refresh the recorded receipt; do not repeat the
           original import.
@@ -151,6 +192,23 @@ export function RecordedPreparations(props: {
                         </Typography>
                       ))}
                     </Box>
+                    {execution.canContinue && execution.ownerRecovery ? (
+                      <Box>
+                        <Typography variant="body2">
+                          {execution.ownerRecovery.retainedCount} already verified ·{' '}
+                          {execution.ownerRecovery.missingCount} remaining
+                        </Typography>
+                        <Button
+                          variant="contained"
+                          disabled={operation.isPending || read.isFetching}
+                          onClick={() =>
+                            operation.mutate({ connection, execution, recover: true })
+                          }
+                        >
+                          {execution.ownerRecovery.label}
+                        </Button>
+                      </Box>
+                    ) : null}
                     {execution.canContinue ? (
                       <Button
                         variant="outlined"

@@ -106,7 +106,9 @@ function Report({
       data-functional-module="promotion"
       sx={{ minWidth: 0, maxWidth: 1000, overflowWrap: 'anywhere' }}
     >
-      <Typography variant="h6">{l.reportTitle}</Typography>
+      <Typography component="h1" variant="h6">
+        {l.reportTitle}
+      </Typography>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
         <Autocomplete<ReportOfferOption>
           sx={{ minWidth: 260, flex: 1 }}

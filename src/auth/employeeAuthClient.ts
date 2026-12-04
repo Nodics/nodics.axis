@@ -120,6 +120,16 @@ function csrfCookie(cookieName: string): string {
   return value ? decodeURIComponent(value) : '';
 }
 
+/** Tests only for presence of Profile's existing browser proof. Its value never leaves this transport. */
+export function hasEmployeeBrowserProof(cookieName: string): boolean {
+  try {
+    return Boolean(csrfCookie(cookieName));
+  } catch {
+    // An unreadable cookie cannot confirm revocation.
+    return true;
+  }
+}
+
 /** Resolves the discovered Profile connection without changing the project endpoint.
  * Shared by employee authentication and registration. Credentials in URLs,
  * fragments, query strings and non-loopback plaintext connections are rejected.
@@ -185,7 +195,7 @@ export async function authenticateEmployee(
       const error = await parseAxisApiError(
         response,
         response.status === 401
-          ? 'Profile could not establish a secure browser session.'
+          ? 'We could not sign you in. Try again, or contact your administrator if the problem continues.'
           : `Profile authentication returned HTTP ${String(response.status)}`,
       );
       if (response.status === 401 && !error.messageExposure) {

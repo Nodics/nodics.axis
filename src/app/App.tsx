@@ -1,7 +1,8 @@
 import { EnterpriseDisplayContext } from './EnterpriseDisplayContext';
 import { useCurrentEnterpriseDisplay } from '../bootstrap/useCurrentEnterpriseDisplay';
 import {
-  useInvitedEmployeeRegistrationEntry,
+  usePublicEmployeeAccessEntry,
+  EMPLOYEE_RECOVERY_ROUTE,
   INVITED_EMPLOYEE_REGISTRATION_ROUTE,
 } from '../auth/useInvitedEmployeeRegistrationEntry';
 import {
@@ -30,12 +31,23 @@ import { Alert, Button, Stack } from '@mui/material';
 
 import {
   authenticateEmployee,
+  hasEmployeeBrowserProof,
   logoutEmployee,
   restoreEmployeeSession,
   switchEmployeeEnterprise,
   type EmployeeSession,
 } from '../auth/employeeAuthClient';
 import { subscribeEmployeeSessionExpired } from '../auth/employeeSessionEvents';
+import {
+  beforeEmployeeSessionRestore,
+  bindEmployeeSessionView,
+  confirmEmployeeViewLogout,
+  currentEmployeeSessionView,
+  employeeSessionViewKey,
+  employeeViewWasReplaced,
+  subscribeEmployeeViewRetirement,
+  type EmployeeSessionView,
+} from '../auth/employeeSessionViews';
 import {
   loadAuthenticatedBootstrap,
   loadPublicBootstrap,
@@ -80,6 +92,7 @@ import { MediaManagementDashboardRoutePage } from '../operations/mediaManagement
 import { MediaManagementRoutePage } from '../operations/mediaManagement/MediaManagementRoutePage';
 import { ProcessWorkflowRoutePage } from '../operations/processWorkflow/ProcessWorkflowRoutePage';
 import { ProductSellabilityWorkspace } from '../operations/productManagement/ProductSellabilityWorkspace';
+import { SalesChannelsRoutePage } from '../operations/salesChannels/SalesChannelsRoutePage';
 import { DiscoveryManagementRoutePage } from '../operations/discovery/DiscoveryManagementRoutePage';
 import { MerchantRedemptionPanel } from '../operations/promotions/MerchantRedemptionPanel';
 import { CouponOfferWorkspace } from '../operations/promotions/CouponOfferWorkspace';
@@ -106,6 +119,7 @@ import type { EnterpriseMembership } from '../operations/enterprise/api/enterpri
 import { useIdleScreenLock } from '../auth/useIdleScreenLock';
 import { AxisInitializationWorkspace } from '../initialization/AxisInitializationWorkspace';
 import { useInitializationApproval } from '../initialization/useInitializationApproval';
+import { BundledLockPage } from '../initialization/BundledLockPage';
 import { BundledLoginPage } from '../initialization/BundledLoginPage';
 import {
   initiateAxisInitialization,
@@ -334,7 +348,7 @@ function BackendWorkspaceEntry({
   const Page = isEnterpriseManagementNavigation(navigationItem)
     ? EnterpriseManagementRoutePage
     : BackendOperationsWorkspaceRoutePage;
-  return <Page {...props} />;
+  return <Page {...props} routeHelp={navigationItem.help} />;
 }
 
 function isOrderLifecycleNavigation(item: AxisNavigationItem | undefined): boolean {
@@ -369,6 +383,7 @@ export function App() {
   );
   const sessionInvalidated = useRef(false);
   const admittedSession = useRef<EmployeeSession | undefined>(undefined);
+  const employeeView = useRef<EmployeeSessionView | undefined>(undefined);
   const availabilityReadSequence = useRef(0);
   const loginAttempt = useRef<object | undefined>(undefined);
   const [loginPending, setLoginPending] = useState(false);
@@ -384,7 +399,11 @@ export function App() {
     setLoginPending(false);
   }, []);
   const updateSession = useCallback(
-    (value: EmployeeSession | undefined, preserveContext = false) => {
+    (
+      value: EmployeeSession | undefined,
+      preserveContext = false,
+      view?: EmployeeSessionView,
+    ) => {
       retireLogin();
       retireUnlock();
       if (!preserveContext) {
@@ -392,6 +411,7 @@ export function App() {
         setLockedReturnPath(axisDashboardRoute);
       }
       if (value) sessionInvalidated.current = false;
+      employeeView.current = view;
       admittedSession.current = value;
       availabilityReadSequence.current += 1;
       setSession(value);
@@ -439,6 +459,13 @@ export function App() {
         : { ...baseRuntime, enterpriseCode: selectedEnterprise },
     [baseRuntime, selectedEnterprise],
   );
+  const employeeViewKey = bootstrap
+    ? employeeSessionViewKey(
+        runtime.backofficeBaseUrl,
+        bootstrap.endpoints.profile,
+        runtime.browserSessionCsrfCookieName,
+      )
+    : undefined;
   const enterpriseDisplay = useCurrentEnterpriseDisplay({
     bootstrap: authenticatedBootstrap,
     runtime,
@@ -453,7 +480,7 @@ export function App() {
     ),
   });
   const localization = useAxisLocalizationController(bootstrap, runtime);
-  const employeeRegistrationEntry = useInvitedEmployeeRegistrationEntry({
+  const employeeRegistrationEntry = usePublicEmployeeAccessEntry({
     runtime: baseRuntime,
     profileBaseUrl: bootstrap?.endpoints.profile,
     available: bootstrap?.invitedEmployeeRegistrationAvailable === true,
@@ -559,6 +586,7 @@ export function App() {
     if (!bootstrap || !restoringSession) return;
     let active = true;
     let profileRestored = false;
+    const restoringView = beforeEmployeeSessionRestore(employeeViewKey);
     setRestorePhase('profile');
     void restoreEmployeeSession(
       bootstrap.endpoints.profile,
@@ -569,6 +597,7 @@ export function App() {
       .then(async (nextSession) => {
         if (!active) return;
         profileRestored = true;
+        const view = bindEmployeeSessionView(employeeViewKey, restoringView);
         setRestorePhase('workspace');
         const employeeBootstrap = await loadAuthenticatedBootstrap(
           runtime.backofficeBaseUrl,
@@ -577,9 +606,11 @@ export function App() {
           runtime.requestTimeoutMs,
         );
         if (!active) return;
+        if (!currentEmployeeSessionView(view))
+          throw new Error('Your browser session changed. Sign in again.');
         queryClient.clear();
         rememberEnterpriseContext(runtime.backofficeBaseUrl, runtime.enterpriseCode);
-        updateSession(nextSession);
+        updateSession(nextSession, false, view);
         setAuthenticatedBootstrap(employeeBootstrap);
         setEmployeePolicy(employeeBootstrap.axisPolicy);
         finishRestoreNavigation();
@@ -604,7 +635,14 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [bootstrap, restoringSession, runtime, queryClient, updateSession]);
+  }, [
+    bootstrap,
+    restoringSession,
+    runtime,
+    queryClient,
+    updateSession,
+    employeeViewKey,
+  ]);
 
   const lockScreen = useCallback(() => {
     if (!session || locked) return;
@@ -968,6 +1006,52 @@ export function App() {
     refreshInitialization,
   ]);
 
+  const clearPrivateWorkspace = useCallback(() => {
+    initializationReadSequence.current += 1;
+    sessionInvalidated.current = true;
+    updateSession(undefined);
+    setAuthenticatedBootstrap(undefined);
+    setEmployeePolicy(undefined);
+    setInitializationStatus(undefined);
+    setInitializationError(undefined);
+    setInitializationStatusUnavailable(false);
+    setRestoringSession(false);
+    setLocked(false);
+    clearScreenLock();
+    void queryClient.cancelQueries();
+    queryClient.clear();
+  }, [queryClient, updateSession]);
+
+  useEffect(() => {
+    const view = employeeView.current;
+    if (!session || !view) return;
+    return subscribeEmployeeViewRetirement(
+      view,
+      () => hasEmployeeBrowserProof(runtime.browserSessionCsrfCookieName),
+      () => {
+        if (
+          employeeView.current !== view ||
+          admittedSession.current !== session ||
+          contextTransition.current
+        )
+          return;
+        clearPrivateWorkspace();
+        clearEnterpriseContext(runtime.backofficeBaseUrl);
+        setAuthenticationError(undefined);
+        void navigate(bootstrap?.uiComposition.defaultPublicPage ?? '/login', {
+          replace: true,
+        });
+      },
+    );
+  }, [
+    session,
+    runtime.backofficeBaseUrl,
+    runtime.browserSessionCsrfCookieName,
+    bootstrap,
+    navigate,
+    clearPrivateWorkspace,
+  ]);
+
   useEffect(
     () =>
       subscribeEmployeeSessionExpired((identity) => {
@@ -979,19 +1063,7 @@ export function App() {
           contextTransition.current
         )
           return;
-        initializationReadSequence.current += 1;
-        sessionInvalidated.current = true;
-        updateSession(undefined);
-        setAuthenticatedBootstrap(undefined);
-        setEmployeePolicy(undefined);
-        setInitializationStatus(undefined);
-        setInitializationError(undefined);
-        setInitializationStatusUnavailable(false);
-        setRestoringSession(false);
-        setLocked(false);
-        clearScreenLock();
-        void queryClient.cancelQueries();
-        queryClient.clear();
+        clearPrivateWorkspace();
         setAuthenticationError(
           employeePolicy?.sessionRecoveryPresentation?.expiredMessage ??
             'Your session has expired. Sign in again.',
@@ -1012,12 +1084,11 @@ export function App() {
       }),
     [
       session,
-      queryClient,
+      clearPrivateWorkspace,
       location.pathname,
       navigate,
       bootstrap,
       runtime.enterpriseCode,
-      updateSession,
       employeePolicy,
     ],
   );
@@ -1077,8 +1148,10 @@ export function App() {
           reconnecting: discoveryReconnecting,
         }}
         onRetry={() => {
+          if (publicDiscoveryInFlight.current) return;
           setBootstrap(undefined);
-          setBootstrapError(undefined);
+          // Keep the focused action mounted until discovery actually succeeds.
+          setDiscoveryReconnecting(true);
           setAttempt((current) => current + 1);
         }}
       />
@@ -1194,6 +1267,7 @@ export function App() {
   ) => (
     <CmsRoutePage
       embedded={path === axisDashboardRoute}
+      requireExactDelivery={path === axisDashboardRoute}
       sessionGeneration={
         accessToken && accessToken === session?.accessToken
           ? session.generation
@@ -1238,6 +1312,7 @@ export function App() {
         runtime.browserSessionCsrfCookieName,
         runtime.requestTimeoutMs,
       );
+      const view = bindEmployeeSessionView(employeeViewKey);
       const nextBootstrap = await loadAuthenticatedBootstrap(
         runtime.backofficeBaseUrl,
         runtime.clientContractVersion,
@@ -1245,10 +1320,12 @@ export function App() {
         runtime.requestTimeoutMs,
       );
       if (!lifetime.current.active) return;
+      if (!currentEmployeeSessionView(view))
+        throw new Error('Browser session changed.');
       rememberEnterpriseContext(runtime.backofficeBaseUrl, membership.enterpriseCode);
       setAuthenticatedBootstrap(nextBootstrap);
       setEmployeePolicy(nextBootstrap.axisPolicy);
-      updateSession(nextSession);
+      updateSession(nextSession, false, view);
       void navigate(composition.defaultAuthenticatedPage, { replace: true });
     } catch {
       if (!lifetime.current.active) return;
@@ -1297,6 +1374,7 @@ export function App() {
       !admittedSession.current;
     setLoginPending(true);
     setAuthenticationError(undefined);
+    let credentialsAccepted = false;
     try {
       const nextSession = await authenticateEmployee(
         bootstrap.endpoints.profile,
@@ -1306,6 +1384,8 @@ export function App() {
         runtime.browserSessionTimeoutMs,
       );
       if (!isCurrent()) return;
+      credentialsAccepted = true;
+      const view = bindEmployeeSessionView(employeeViewKey);
       const employeeBootstrap = await loadAuthenticatedBootstrap(
         runtime.backofficeBaseUrl,
         runtime.clientContractVersion,
@@ -1313,9 +1393,11 @@ export function App() {
         runtime.requestTimeoutMs,
       );
       if (!isCurrent()) return;
+      if (!currentEmployeeSessionView(view))
+        throw new Error('Your browser session changed. Sign in again.');
       rememberEnterpriseContext(runtime.backofficeBaseUrl, targetEnterprise);
       queryClient.clear();
-      updateSession(nextSession);
+      updateSession(nextSession, false, view);
       setAuthenticatedBootstrap(employeeBootstrap);
       setEmployeePolicy(employeeBootstrap.axisPolicy);
       clearScreenLock();
@@ -1330,7 +1412,12 @@ export function App() {
       if (!isCurrent()) return;
       updateSession(undefined);
       setAuthenticationError(
-        localization.formatError(error, 'Employee authentication failed'),
+        credentialsAccepted
+          ? localization.format(
+              'axis.ui.signed-workspace-unavailable',
+              'Your sign-in was accepted, but your workspace could not open. Try again in a moment. If this continues, contact your administrator.',
+            )
+          : localization.formatError(error, 'Employee authentication failed'),
       );
     } finally {
       if (loginAttempt.current === originalAttempt) retireLogin();
@@ -1353,6 +1440,13 @@ export function App() {
       showSignIn();
       return;
     }
+    const originalView = employeeView.current;
+    if (employeeViewWasReplaced(originalView)) {
+      clearPrivateWorkspace();
+      clearEnterpriseContext(runtime.backofficeBaseUrl);
+      showSignIn();
+      return;
+    }
     contextTransition.current = true;
     setSwitchingContext(true);
     setAuthenticationError(undefined);
@@ -1363,13 +1457,10 @@ export function App() {
       runtime.browserSessionTimeoutMs,
     )
       .then(() => {
-        updateSession(undefined);
-        setAuthenticatedBootstrap(undefined);
-        setEmployeePolicy(undefined);
+        confirmEmployeeViewLogout(originalView);
+        if (!lifetime.current.active || admittedSession.current !== current) return;
+        clearPrivateWorkspace();
         clearEnterpriseContext(runtime.backofficeBaseUrl);
-        queryClient.clear();
-        clearScreenLock();
-        setLocked(false);
         // Explicit account-access sign-in retires the old session before routing to the new enterprise.
         showSignIn();
       })
@@ -1455,6 +1546,15 @@ export function App() {
         password,
         runtime.browserSessionTimeoutMs,
       );
+      if (
+        !lifetime.current.active ||
+        unlockAttempt.current !== attempt ||
+        admittedSession.current !== originalSession ||
+        contextTransition.current
+      )
+        return;
+      const view = bindEmployeeSessionView(employeeViewKey);
+      employeeView.current = view;
       const employeeBootstrap = await loadAuthenticatedBootstrap(
         runtime.backofficeBaseUrl,
         runtime.clientContractVersion,
@@ -1468,6 +1568,8 @@ export function App() {
         contextTransition.current
       )
         return;
+      if (!currentEmployeeSessionView(view))
+        throw new Error('Your browser session changed. Sign in again.');
       rememberEnterpriseContext(runtime.backofficeBaseUrl, runtime.enterpriseCode);
       queryClient.clear();
       const sameScope =
@@ -1482,20 +1584,27 @@ export function App() {
       );
       // Private record references cannot survive removal of their fresh route admission.
       // Ordinary unavailable-route recovery retains its URL, so retire it at this boundary.
+      const setupReturn =
+        sameScope &&
+        (returnLocation.pathname === axisInitializationRoute ||
+          returnLocation.pathname === `${axisInitializationRoute}/approval`);
       if (
-        !sameScope ||
-        !returnNavigation ||
-        normalizeRoutePath(returnNavigation.route) !==
-          normalizeRoutePath(returnLocation.pathname) ||
-        !['ACTIVE', 'PREVIEW'].includes(returnNavigation.featureState ?? 'ACTIVE') ||
-        !['UP', 'DEGRADED'].includes(returnNavigation.availability)
+        !setupReturn &&
+        (!sameScope ||
+          !returnNavigation ||
+          normalizeRoutePath(returnNavigation.route) !==
+            normalizeRoutePath(returnLocation.pathname) ||
+          !['ACTIVE', 'PREVIEW'].includes(returnNavigation.featureState ?? 'ACTIVE') ||
+          !['UP', 'DEGRADED'].includes(returnNavigation.availability))
       )
         setLockedReturnPath(composition.defaultAuthenticatedPage);
-      updateSession(nextSession, sameScope);
+      updateSession(nextSession, sameScope, view);
       setAuthenticatedBootstrap(employeeBootstrap);
       setEmployeePolicy(employeeBootstrap.axisPolicy);
       clearScreenLock();
       setLocked(false);
+      // Setup is admitted by its own signed route. It has no ordinary navigation item.
+      if (setupReturn) void navigate(lockedReturnPath, { replace: true });
     } catch (error: unknown) {
       if (
         lifetime.current.active &&
@@ -1685,12 +1794,14 @@ export function App() {
               />
             ) : navigationItem.moduleName === 'copilotApi' &&
               navigationItem.backendWorkspace.workspaceCode === 'copilot.knowledge' &&
-              navigationItem.backendWorkspace.viewCode === 'sources' &&
+              (navigationItem.backendWorkspace.viewCode === 'sources' ||
+                navigationItem.backendWorkspace.viewCode === 'support') &&
               !['DISABLED', 'HIDDEN'].includes(
                 navigationItem.featureState ?? 'ACTIVE',
               ) &&
               ['UP', 'DEGRADED'].includes(navigationItem.availability) ? (
               <KnowledgeStudioRoutePage
+                view={navigationItem.backendWorkspace.viewCode}
                 accessToken={session.accessToken}
                 bootstrap={authenticatedBootstrap}
                 runtime={runtime}
@@ -1821,6 +1932,16 @@ export function App() {
                 bootstrap={authenticatedBootstrap}
                 runtime={runtime}
                 title={navigationItem.backendWorkspace.title || navigationItem.label}
+              />
+            ) : navigationItem.moduleName === 'store' &&
+              navigationItem.backendWorkspace.workspaceCode === 'store.salesChannels' &&
+              navigationItem.backendWorkspace.viewCode === 'administration' ? (
+              <SalesChannelsRoutePage
+                accessToken={session.accessToken}
+                sessionGeneration={session.generation}
+                bootstrap={authenticatedBootstrap}
+                runtime={runtime}
+                navigation={navigationItem}
               />
             ) : navigationItem.moduleName === 'digitalCore' &&
               navigationItem.backendWorkspace.workspaceCode ===
@@ -2369,6 +2490,8 @@ export function App() {
           ['UP', 'DEGRADED'].includes(productSellabilityNavigation.availability) ? (
             <ProductSellabilityWorkspace
               accessToken={session.accessToken}
+              employeeId={session.loginId}
+              sessionGeneration={session.generation}
               bootstrap={authenticatedBootstrap}
               navigation={productSellabilityNavigation}
               runtime={runtime}
@@ -2755,6 +2878,8 @@ export function App() {
                   key={runtime.enterpriseCode}
                   enterpriseCode={runtime.enterpriseCode}
                   registrationEntry={employeeRegistrationEntry}
+                  recoveryRuntime={baseRuntime}
+                  recoveryProfileBaseUrl={bootstrap.endpoints.profile}
                   error={authenticationError}
                   pending={loginPending}
                   onLogin={(id, secret, enterprise) =>
@@ -2766,7 +2891,7 @@ export function App() {
           }
         />
         <Route
-          path="/forgot-password"
+          path={EMPLOYEE_RECOVERY_ROUTE}
           element={
             <EmployeeRegistrationRoutePage
               runtime={runtime}
@@ -2808,6 +2933,7 @@ export function App() {
             session && !locked && authenticatedBootstrap ? (
               authenticatedShell(
                 page(axisDashboardRoute, session.accessToken, {
+                  onEmployeeSignOut: logout,
                   dashboard: {
                     site: composition.site,
                     catalog: composition.catalog,
@@ -2955,6 +3081,52 @@ export function App() {
               : sessionFallback
           }
         />
+        {(
+          [
+            ['/platform', 'axis.component.platform-summary', moduleRegistryNavigation],
+            [
+              '/platform/initialize',
+              'axis.component.platform-initialize',
+              setupAcceleratorsNavigation,
+            ],
+            [
+              '/platform/runtime-modules',
+              'axis.component.runtime-modules-registry',
+              moduleRegistryNavigation,
+            ],
+          ] as const
+        ).map(([path, renderer, navigation]) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              session &&
+              !locked &&
+              authenticatedBootstrap &&
+              navigation?.moduleName === 'backoffice' &&
+              navigation.id ===
+                (renderer === 'axis.component.platform-initialize'
+                  ? 'setup-accelerators'
+                  : 'registry') &&
+              ['ACTIVE', 'PREVIEW'].includes(navigation.featureState ?? 'ACTIVE') &&
+              ['UP', 'DEGRADED'].includes(navigation.availability)
+                ? authenticatedShell(
+                    page(path, session.accessToken, {
+                      platform: {
+                        renderer,
+                        navigation,
+                        sessionGeneration: session.generation,
+                        accessToken: session.accessToken,
+                        bootstrap: authenticatedBootstrap,
+                        runtime,
+                        onBootstrapRefresh: refreshAuthenticatedBootstrap,
+                      },
+                    }),
+                  )
+                : sessionFallback
+            }
+          />
+        ))}
         <Route path="/system/modules" element={<Navigate replace to="/registry" />} />
         <Route
           path="/operations/module-health"
@@ -3171,14 +3343,27 @@ export function App() {
           path="/lock-screen"
           element={
             session && locked ? (
-              page('/lock-screen', session.accessToken, {
-                currentEmployeeId: session.loginId,
-                onEmployeeUnlock: (password) => void unlock(password),
-                employeeUnlockPending: unlockPending,
-                employeeSessionRecoveryMessage:
-                  employeePolicy?.sessionRecoveryPresentation?.lockedMessage,
-                onEmployeeSignOut: logout,
-              })
+              page(
+                '/lock-screen',
+                session.accessToken,
+                {
+                  currentEmployeeId: session.loginId,
+                  onEmployeeUnlock: (password) => void unlock(password),
+                  employeeUnlockPending: unlockPending,
+                  employeeSessionRecoveryMessage:
+                    employeePolicy?.sessionRecoveryPresentation?.lockedMessage,
+                  onEmployeeSignOut: logout,
+                },
+                undefined,
+                <BundledLockPage
+                  key={session.generation}
+                  error={authenticationError}
+                  message={employeePolicy?.sessionRecoveryPresentation?.lockedMessage}
+                  pending={unlockPending}
+                  onUnlock={(password) => void unlock(password)}
+                  onSignOut={logout}
+                />,
+              )
             ) : (
               <Navigate
                 replace

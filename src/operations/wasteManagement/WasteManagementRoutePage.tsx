@@ -421,6 +421,10 @@ function WasteReviewRoutePage(props: WasteManagementRoutePageProps) {
   const notificationDiagnostic = hasFreshDetail
     ? wasteNotificationDiagnostic(selected?.notificationDiagnostic)
     : undefined;
+  const requireVerification =
+    hasFreshDetail && typeof selected?.reviewRequiresVerification === 'boolean'
+      ? selected.reviewRequiresVerification
+      : operations?.requireVerification;
   const recordIdentity = reviewRecordIdentity(selected);
   const operationIdentity = JSON.stringify([
     operations?.principalCode,
@@ -428,7 +432,7 @@ function WasteReviewRoutePage(props: WasteManagementRoutePageProps) {
     operations?.canApprove,
     operations?.canReadEvidence,
     operations?.canAssign,
-    operations?.requireVerification,
+    requireVerification,
     operations?.requireDifferentApprover,
     operations?.reviewWorkspace?.views?.[
       props.navigation.backendWorkspace?.viewCode || ''
@@ -516,7 +520,7 @@ function WasteReviewRoutePage(props: WasteManagementRoutePageProps) {
     selected?.submittedFacts;
   const labels = operations?.presentation || {};
   const verificationMissing =
-    operations?.requireVerification &&
+    requireVerification &&
     !selected?.metadata.preApprovalVerificationRef &&
     !settlementRetry;
   const sameVerifier =
@@ -574,10 +578,7 @@ function WasteReviewRoutePage(props: WasteManagementRoutePageProps) {
     hasFreshDetail &&
     !detailLoading &&
     !detailFailed &&
-    !!(
-      operations?.canVerify ||
-      (operations?.canApprove && !operations?.requireVerification)
-    ) &&
+    !!(operations?.canVerify || (operations?.canApprove && !requireVerification)) &&
     !settled &&
     assignedToMe &&
     !selected?.verificationPending &&
@@ -1435,7 +1436,9 @@ function WasteReviewRoutePage(props: WasteManagementRoutePageProps) {
                   </Stack>
                 </Stack>
               ) : (
-                <Typography>Select a submission to review.</Typography>
+                <Typography>
+                  {dashboardLabels.noSelection || 'Select a submission to review.'}
+                </Typography>
               )}
             </WasteSubmissionDialog>
             <Typography variant="caption" color="text.secondary">
@@ -1657,7 +1660,7 @@ function WasteReviewRoutePage(props: WasteManagementRoutePageProps) {
                             selected,
                             decision,
                             reason,
-                            operations?.requireVerification
+                            requireVerification
                               ? {}
                               : { name: name.trim(), ...editedFacts },
                             evidenceReviewed,

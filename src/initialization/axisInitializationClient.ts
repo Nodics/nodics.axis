@@ -309,9 +309,23 @@ async function requestInitialization(
       } catch {
         // Keep the bounded HTTP status when the backend cannot provide JSON.
       }
+      const diagnostic = { cause: new Error(message) };
       if (operation === 'status' && [408, 429, 502, 503, 504].includes(response.status))
-        throw new AxisInitializationUnavailableError(message);
-      throw new Error(message);
+        throw new AxisInitializationUnavailableError(
+          'The setup status is temporarily unavailable. Refresh it in a moment.',
+          diagnostic,
+        );
+      if (response.status === 401 || response.status === 403)
+        throw new Error(
+          'Access to setup could not be confirmed. Ask an administrator to check your access.',
+          diagnostic,
+        );
+      throw new Error(
+        operation === 'status'
+          ? 'The setup status could not be confirmed. Refresh it before continuing.'
+          : 'The setup result could not be confirmed. Refresh the status and follow any approval requirements shown before trying again.',
+        diagnostic,
+      );
     }
     return parseStatus(await response.json());
   } finally {

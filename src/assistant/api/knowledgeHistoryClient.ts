@@ -36,7 +36,7 @@ export function parseKnowledgeHistoryCopy(value: unknown) {
       if (
         typeof input[key] !== 'string' ||
         !input[key].trim() ||
-        input[key].length > 1000
+        input[key].length > 2000
       )
         throw new Error('Invalid history presentation');
       return [key, input[key]];

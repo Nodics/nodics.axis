@@ -10,6 +10,7 @@ import { renderComponentCollection } from './renderComponentCollection';
 export function DocumentationArticlePageRenderer({
   page,
   actions,
+  contentLocale,
 }: CmsPagePresentationProps) {
   if (page.templateContract.renderer !== 'documentation.template.article') {
     throw new Error(
@@ -27,6 +28,11 @@ export function DocumentationArticlePageRenderer({
     article: slot('article'),
   };
   return (
-    <DocumentationArticleTemplateRenderer readerLayout page={page} slots={slots} />
+    <DocumentationArticleTemplateRenderer
+      readerLayout
+      page={page}
+      slots={slots}
+      contentLocale={contentLocale}
+    />
   );
 }

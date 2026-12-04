@@ -126,6 +126,17 @@ export interface ProcessHumanTask {
         publicationCode: string;
         rootType: string;
         rootCode: string;
+        siteCode?: never;
+        sourceVersion: string;
+        requestedBy?: string;
+      }>
+    | Readonly<{
+        contractVersion: 2;
+        owner: 'cms';
+        publicationCode: string;
+        siteCode: string;
+        rootType?: never;
+        rootCode?: never;
         sourceVersion: string;
         requestedBy?: string;
       }>
@@ -464,13 +475,16 @@ function parseHumanTask(value: unknown): ProcessHumanTask {
   let reviewContext: ProcessHumanTask['reviewContext'];
   if (data.reviewContext !== undefined) {
     const context = record(data.reviewContext, 'Process publication review context');
+    const cmsReference = context.contractVersion === 2 && context.owner === 'cms';
     if (
-      context.contractVersion !== 1 ||
+      (!cmsReference && context.contractVersion !== 1) ||
       Object.keys(context)
         .filter((key) => key !== 'requestedBy')
         .sort()
         .join() !==
-        'contractVersion,owner,publicationCode,rootCode,rootType,sourceVersion' ||
+        (cmsReference
+          ? 'contractVersion,owner,publicationCode,siteCode,sourceVersion'
+          : 'contractVersion,owner,publicationCode,rootCode,rootType,sourceVersion') ||
       (context.requestedBy !== undefined &&
         (context.owner !== 'cms' ||
           typeof context.requestedBy !== 'string' ||
@@ -481,24 +495,39 @@ function parseHumanTask(value: unknown): ProcessHumanTask {
             (character) =>
               character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
           ))) ||
-      ['owner', 'publicationCode', 'rootType', 'rootCode', 'sourceVersion'].some(
+      [
+        'owner',
+        'publicationCode',
+        'sourceVersion',
+        ...(cmsReference ? ['siteCode'] : ['rootType', 'rootCode']),
+      ].some(
         (key) =>
           typeof context[key] !== 'string' ||
           !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(context[key]),
       )
     )
       throw new Error('Process publication review context is invalid');
-    reviewContext = Object.freeze({
-      contractVersion: 1,
-      owner: context.owner as string,
+    const reference = {
       publicationCode: context.publicationCode as string,
-      rootType: context.rootType as string,
-      rootCode: context.rootCode as string,
       sourceVersion: context.sourceVersion as string,
       ...(typeof context.requestedBy === 'string'
         ? { requestedBy: context.requestedBy }
         : {}),
-    });
+    };
+    reviewContext = cmsReference
+      ? Object.freeze({
+          ...reference,
+          contractVersion: 2,
+          owner: 'cms',
+          siteCode: context.siteCode as string,
+        })
+      : Object.freeze({
+          ...reference,
+          contractVersion: 1,
+          owner: context.owner as string,
+          rootType: context.rootType as string,
+          rootCode: context.rootCode as string,
+        });
   }
   let decisionContract: ProcessTaskDecisionContract | undefined;
   if (data.decisionContract !== undefined) {
@@ -639,7 +668,29 @@ async function errorMessage(response: Response): Promise<string> {
   try {
     const value: unknown = await response.json();
     if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-      const message = (value as Record<string, unknown>).message;
+      const envelope = value as Record<string, unknown>;
+      if (
+        response.status === 422 &&
+        envelope.code === 'ERR_PROCESS_00004' &&
+        Array.isArray(envelope.errors)
+      ) {
+        const findings = new Set<string>();
+        for (const issue of envelope.errors.slice(0, 10) as unknown[]) {
+          if (typeof issue !== 'object' || issue === null || Array.isArray(issue))
+            continue;
+          const detail = issue as Record<string, unknown>;
+          if (
+            (detail.responseCode === '422' || detail.responseCode === 422) &&
+            typeof detail.message === 'string' &&
+            detail.message.trim() &&
+            detail.message.length <= 250
+          ) {
+            findings.add(detail.message.trim());
+          }
+        }
+        if (findings.size) return [...findings].join(' ');
+      }
+      const message = envelope.message;
       if (typeof message === 'string' && message.trim() && message.length <= 500) {
         return message;
       }

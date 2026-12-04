@@ -182,7 +182,8 @@ export function parseBuilderInfo(data: Record<string, unknown>): BuilderInfo {
   const o = record(data.planningOptions),
     supportedAccelerators = strings(o.supportedAccelerators),
     defaultAccelerator = text(o.defaultAccelerator, 128),
-    defaultEnvironment = text(o.defaultEnvironment, 128);
+    defaultEnvironment =
+      o.defaultEnvironment === null ? '' : text(o.defaultEnvironment, 128);
   if (
     !supportedAccelerators.length ||
     !supportedAccelerators.includes(defaultAccelerator) ||

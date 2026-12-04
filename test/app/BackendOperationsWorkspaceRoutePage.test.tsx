@@ -902,6 +902,40 @@ describe('BackendOperationsWorkspaceRoutePage', () => {
     ).toHaveLength(1);
   });
 
+  it('uses the signed owner guide while keeping public registration free of operator help', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
+    const help = {
+      summary: 'Find customers.',
+      documentationRoute: '/docs/framework/platform-overview',
+    };
+    const { rerender } = render(
+      <BackendOperationsWorkspaceRoutePage
+        accessToken="token"
+        runtime={runtime}
+        workspace={workspace}
+        routeHelp={help}
+      />,
+    );
+    expect(screen.getByRole('link', { name: /documentation/i })).toHaveAttribute(
+      'href',
+      help.documentationRoute,
+    );
+    rerender(
+      <BackendOperationsWorkspaceRoutePage
+        mode="public"
+        runtime={runtime}
+        workspace={workspace}
+        routeHelp={help}
+      />,
+    );
+    expect(
+      screen.queryByRole('link', { name: /documentation/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it('loads the public registration workspace without an authorization header', async () => {
     const fetchMock = vi.fn(async (_url: URL | RequestInfo, init?: RequestInit) => {
       await Promise.resolve();

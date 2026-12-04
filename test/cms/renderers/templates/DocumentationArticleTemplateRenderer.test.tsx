@@ -30,6 +30,33 @@ vi.mock('@mui/material', async (original) => ({
 }));
 
 describe('DocumentationArticleTemplateRenderer', () => {
+  it.each([
+    ['ar-AE', 'ar-AE', 'rtl'],
+    ['en-GB', 'en-GB', 'ltr'],
+    ['invalid locale', '', 'auto'],
+  ])(
+    'marks the published article language independently of surrounding navigation (%s)',
+    (locale, lang, dir) => {
+      render(
+        <MemoryRouter>
+          <DocumentationArticleTemplateRenderer
+            page={page}
+            contentLocale={locale}
+            slots={{
+              navigation: <span>Site navigation</span>,
+              article: <span>Article heading</span>,
+            }}
+          />
+        </MemoryRouter>,
+      );
+      const article = screen.getByRole('article');
+      expect(article).toHaveAttribute('lang', lang);
+      expect(article).toHaveAttribute('dir', dir);
+      expect(article).toContainElement(screen.getByText('Article heading'));
+      expect(article).not.toContainElement(screen.getByText('Site navigation'));
+    },
+  );
+
   beforeEach(() => {
     window.localStorage.clear();
     mediaQuery.mockReturnValue(true);

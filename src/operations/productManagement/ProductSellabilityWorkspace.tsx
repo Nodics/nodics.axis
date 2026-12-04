@@ -1,453 +1,252 @@
+/** Projects Product and Pricing records from the authorized Staged receiver. The owning modules decide publication and availability. */
 import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
   Button,
-  Card,
-  CardContent,
-  Chip,
   LinearProgress,
+  Paper,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
-
-import type {
-  AxisAuthenticatedBootstrap,
-  AxisModuleConnection,
-  AxisNavigationItem,
+import { Link } from 'react-router';
+import {
+  selectModuleConnection,
+  type AxisAuthenticatedBootstrap,
+  type AxisNavigationItem,
 } from '../../bootstrap/publicBootstrap';
-import { selectModuleConnection } from '../../bootstrap/publicBootstrap';
 import type { AxisRuntimeConfig } from '../../runtime/runtimeConfig';
 import {
   loadWorkbenchRecords,
   loadWorkbenchSchemas,
 } from '../../workbench/api/workbenchClient';
-import type {
-  WorkbenchRecord,
-  WorkbenchRecordPage,
-  WorkbenchRecordQuery,
-  WorkbenchSchema,
-} from '../../workbench/api/workbenchContracts';
+import type { WorkbenchRecord } from '../../workbench/api/workbenchContracts';
 
 interface ProductSellabilityWorkspaceProps {
   readonly accessToken: string;
+  readonly employeeId: string;
+  readonly sessionGeneration: number;
   readonly bootstrap: AxisAuthenticatedBootstrap;
   readonly navigation: AxisNavigationItem;
   readonly runtime: AxisRuntimeConfig;
 }
 
-interface EvidencePage {
-  readonly schema: WorkbenchSchema;
-  readonly page: WorkbenchRecordPage;
+const nextWorkspaceIds = new Set([
+  'products',
+  'product-localizations',
+  'inventory-balances',
+  'publishing-requests',
+  'publication-dependencies',
+  'online-publications',
+  'publishing-audit',
+  'scheduled-publications',
+]);
+
+function recordSummary(row: WorkbenchRecord) {
+  return [
+    'name',
+    'sku',
+    'code',
+    'locale',
+    'storeCode',
+    'catalogVersion',
+    'status',
+    'unitAmount',
+    'currency',
+  ]
+    .map((key) => row[key])
+    .filter(
+      (value): value is string | number =>
+        (typeof value === 'string' && value.length > 0) || typeof value === 'number',
+    );
 }
 
-type EvidenceKey = 'product' | 'variants' | 'locales' | 'prices' | 'search';
-
-const evidenceTargets: Readonly<
-  Record<EvidenceKey, { moduleName: string; schemaName: string; field: string }>
-> = Object.freeze({
-  product: { moduleName: 'product', schemaName: 'product', field: 'code' },
-  variants: {
-    moduleName: 'product',
-    schemaName: 'productVariant',
-    field: 'productCode',
-  },
-  locales: {
-    moduleName: 'product',
-    schemaName: 'productLocalization',
-    field: 'productCode',
-  },
-  prices: { moduleName: 'pricing', schemaName: 'priceRow', field: 'productCode' },
-  search: {
-    moduleName: 'product',
-    schemaName: 'productSearchProjection',
-    field: 'productCode',
-  },
-});
-
-function allConnections(
-  bootstrap: AxisAuthenticatedBootstrap,
-): readonly AxisModuleConnection[] {
-  return Object.freeze(Object.values(bootstrap.moduleConnections).flat());
-}
-
-function text(record: WorkbenchRecord | undefined, field: string): string {
-  const value = record?.[field];
-  return typeof value === 'string' ? value : '';
-}
-
-function pageSize(schema: WorkbenchSchema): number {
-  const allowed = schema.queryCapabilities.allowedPageSizes.filter(
-    (size) => size <= schema.queryCapabilities.maximumPageSize,
-  );
-  return (
-    allowed.find((size) => size >= schema.queryCapabilities.defaultPageSize) ??
-    allowed[0] ??
-    schema.queryCapabilities.defaultPageSize
-  );
-}
-
-function queryFor(
-  schema: WorkbenchSchema,
-  field: string,
-  productCode: string,
-): WorkbenchRecordQuery {
-  return {
-    filters: {
-      operator: 'AND',
-      items: [{ field, operator: 'EQUALS', value: productCode }],
-    },
-    pageNumber: 1,
-    pageSize: pageSize(schema),
-    search: '',
-    sort: schema.queryCapabilities.defaultSort,
-  };
-}
-
-function connectionFor(
-  bootstrap: AxisAuthenticatedBootstrap,
-  schema: WorkbenchSchema,
-): AxisModuleConnection | undefined {
-  const selector: { server?: string; environment?: string } = {};
-  if (schema.connectionServer) selector.server = schema.connectionServer;
-  if (schema.connectionEnvironment) selector.environment = schema.connectionEnvironment;
-  return selectModuleConnection(bootstrap, schema.moduleName, selector);
-}
-
-function readinessSchema(
-  schemas: readonly WorkbenchSchema[],
-  target: (typeof evidenceTargets)[EvidenceKey],
-): WorkbenchSchema | undefined {
-  const candidates = schemas.filter(
-    (candidate) =>
-      candidate.moduleName === target.moduleName &&
-      candidate.schemaName === target.schemaName,
-  );
-  return (
-    candidates.find(
-      (candidate) => candidate.connectionServer === 'commerceStagedServer',
-    ) ??
-    candidates.find(
-      (candidate) => candidate.connectionEnvironment === 'kickoffLocal',
-    ) ??
-    candidates[0]
-  );
-}
-
-function isReady(record: WorkbenchRecord | undefined): boolean {
-  const status = text(record, 'status');
-  return status === 'ACTIVE' || status === 'READY' || status === 'CURRENT';
-}
-
-function hasAnyText(
-  record: WorkbenchRecord | undefined,
-  fields: readonly string[],
-): boolean {
-  return fields.some((field) => Boolean(text(record, field).trim()));
-}
-
-/**
- * Product sellability cockpit composed from backend-owned schema evidence.
- * It does not mutate products, prices, stock, search, or publication state.
- */
 export function ProductSellabilityWorkspace(props: ProductSellabilityWorkspaceProps) {
-  const navigate = useNavigate();
-  const [productCode, setProductCode] = useState('agoraLinenWrapDress');
-  const configuration = useMemo(
-    () => ({
-      accessToken: props.accessToken,
-      enterpriseCode: props.runtime.enterpriseCode,
-      timeoutMs: props.runtime.requestTimeoutMs,
-    }),
-    [props.accessToken, props.runtime.enterpriseCode, props.runtime.requestTimeoutMs],
+  const [input, setInput] = useState('');
+  const [productCode, setProductCode] = useState('');
+  const { bootstrap, navigation, runtime } = props;
+  const connections = useMemo(
+    () =>
+      ['product', 'pricing'].flatMap((moduleName) => {
+        const connection = selectModuleConnection(bootstrap, moduleName, {
+          publicationRole: 'STAGED',
+        });
+        return connection ? [connection] : [];
+      }),
+    [bootstrap],
   );
-  const connections = useMemo(() => allConnections(props.bootstrap), [props.bootstrap]);
   const evidence = useQuery({
-    enabled: Boolean(productCode.trim() && connections.length),
+    enabled: Boolean(
+      productCode &&
+      connections.some((connection) => connection.moduleName === 'product'),
+    ),
     queryKey: [
       'product-sellability',
-      props.runtime.enterpriseCode,
-      productCode.trim(),
-      connections.map((connection) => connection.instanceId).join('|'),
+      props.sessionGeneration,
+      props.employeeId,
+      bootstrap.tenantCode,
+      runtime.enterpriseCode,
+      productCode,
+      connections.map((connection) => [
+        connection.moduleName,
+        connection.instanceId,
+        connection.endpoint,
+      ]),
     ],
     queryFn: async ({ signal }) => {
+      const configuration = {
+        accessToken: props.accessToken,
+        enterpriseCode: runtime.enterpriseCode,
+        timeoutMs: runtime.requestTimeoutMs,
+      };
       const schemas = await loadWorkbenchSchemas(connections, configuration);
-      const entries = await Promise.all(
-        (
-          Object.entries(evidenceTargets) as readonly [
-            EvidenceKey,
-            (typeof evidenceTargets)[EvidenceKey],
-          ][]
-        ).map(async ([key, target]) => {
-          const schema = readinessSchema(schemas, target);
-          if (!schema) return [key, undefined] as const;
-          const connection = connectionFor(props.bootstrap, schema);
-          if (!connection) return [key, undefined] as const;
-          const page = await loadWorkbenchRecords(
-            connection,
-            schema,
-            configuration,
-            queryFor(schema, target.field, productCode.trim()),
-            fetch,
-            signal,
+      return Promise.all(
+        schemas.flatMap((schema) => {
+          const connection = connections.find(
+            (candidate) =>
+              candidate.moduleName === schema.moduleName &&
+              candidate.instanceId === schema.connectionInstanceId,
           );
-          return [key, { schema, page }] as const;
+          const field =
+            schema.moduleName === 'product' && schema.schemaName === 'product'
+              ? 'code'
+              : 'productCode';
+          if (
+            !connection ||
+            !schema.operations.includes('search') ||
+            schema.recordApi?.available === false ||
+            !schema.queryCapabilities.filterFields.some(
+              (filter) => filter.field === field && filter.operators.includes('EQUALS'),
+            )
+          )
+            return [];
+          return [
+            loadWorkbenchRecords(
+              connection,
+              schema,
+              configuration,
+              {
+                filters: {
+                  operator: 'AND',
+                  items: [{ field, operator: 'EQUALS', value: productCode }],
+                },
+                pageNumber: 1,
+                pageSize: schema.queryCapabilities.defaultPageSize,
+                search: '',
+                sort: schema.queryCapabilities.defaultSort,
+              },
+              fetch,
+              signal,
+            ).then(
+              (page) => ({
+                schema,
+                page,
+              }),
+              () => ({ schema, page: undefined }),
+            ),
+          ];
         }),
       );
-      return Object.freeze(Object.fromEntries(entries)) as Readonly<
-        Record<EvidenceKey, EvidencePage | undefined>
-      >;
     },
   });
-
-  const data = evidence.data;
-  const product = data?.product?.page.records[0];
-  const variants = data?.variants?.page.records ?? [];
-  const locales = data?.locales?.page.records ?? [];
-  const prices = data?.prices?.page.records ?? [];
-  const search = data?.search?.page.records ?? [];
-  const readyLocales = new Set(
-    locales.filter(isReady).map((record) => text(record, 'locale')),
+  const destinations = bootstrap.navigation.filter(
+    (item) =>
+      nextWorkspaceIds.has(item.id) &&
+      ['ACTIVE', 'PREVIEW'].includes(item.featureState ?? 'ACTIVE') &&
+      ['UP', 'DEGRADED'].includes(item.availability),
   );
-  const checks = [
-    {
-      label: 'Product identity',
-      ready: isReady(product),
-      detail: product
-        ? `${text(product, 'name') || text(product, 'code')} is ${text(product, 'status') || 'available'}.`
-        : 'No product identity record was found.',
-      action: '/commerce/catalog/products',
-    },
-    {
-      label: 'Category dependency',
-      ready: hasAnyText(product, [
-        'categoryCode',
-        'primaryCategoryCode',
-        'defaultCategoryCode',
-      ]),
-      detail:
-        'Publication should block when the assigned product category is missing, inactive, or not available in the target catalog version.',
-      action: '/commerce/catalog/products',
-    },
-    {
-      label: 'Classification dependency',
-      ready: hasAnyText(product, [
-        'classificationCode',
-        'classificationClassCode',
-        'attributeSetCode',
-      ]),
-      detail:
-        'Classification and mandatory attribute readiness must be visible before approval so storefront filters and PDP facts are stable.',
-      action: '/commerce/catalog/products',
-    },
-    {
-      label: 'Variants and SKU identity',
-      ready: variants.some(isReady),
-      detail: `${String(variants.length)} variant record(s) found for this product.`,
-      action: '/commerce/catalog/products',
-    },
-    {
-      label: 'Mandatory languages',
-      ready: readyLocales.has('en') && readyLocales.has('ar'),
-      detail: `READY locales: ${Array.from(readyLocales).sort().join(', ') || 'none'}.`,
-      action: '/commerce/catalog/products/languages',
-    },
-    {
-      label: 'Price rows',
-      ready: prices.length > 0,
-      detail: `${String(prices.length)} price row(s) found through Pricing-owned records.`,
-      action: '/commerce/catalog/prices',
-    },
-    {
-      label: 'Search and storefront projection',
-      ready: search.some(isReady),
-      detail: `${String(search.length)} search projection row(s) found for store/locale visibility.`,
-      action: '/commerce/catalog/products/search-locales',
-    },
-    {
-      label: 'Stock authority',
-      ready: variants.some((record) => Boolean(text(record, 'sku'))),
-      detail:
-        'Stock is governed by Inventory Operations by SKU; this workspace links the product variants to that authority and does not mutate stock.',
-      action: '/commerce/inventory/balances',
-    },
-    {
-      label: 'Media assets',
-      ready:
-        hasAnyText(product, ['mediaCode', 'imageCode', 'primaryImageCode']) ||
-        variants.some((record) =>
-          hasAnyText(record, ['mediaCode', 'imageCode', 'primaryImageCode']),
-        ),
-      detail:
-        'Media readiness must prove required product and variant assets are promotable before Online publication is approved.',
-      action: '/commerce/catalog/products',
-    },
-    {
-      label: 'Approval impact summary',
-      ready: Boolean(product && variants.length && locales.length),
-      detail:
-        'Approvers need a compact impact summary covering product identity, variants, locales, price visibility, stock authority, media, and search projection.',
-      action: '/publishing/requests',
-    },
-    {
-      label: 'Online verification',
-      ready: search.some(isReady) && prices.length > 0,
-      detail:
-        'After approval, operators must verify Online product, price, stock display, media, and search projection from the publication status and audit trail.',
-      action: '/publishing/online',
-    },
-  ];
-  const completed = checks.filter((check) => check.ready).length;
-  const policyCards = [
-    {
-      title: 'Staged vs Online diff',
-      body: 'Catalog publication must expose what changed in Staged before approval and what was promoted Online after completion.',
-      action: '/publishing/dependencies',
-      cta: 'Review dependencies',
-    },
-    {
-      title: 'Partial and full publish policy',
-      body: 'Partial publish can move a product or selected dependencies when blockers are clean. Full publish belongs to controlled catalog-version promotion and must show broader impact.',
-      action: '/publishing/requests',
-      cta: 'Open requests',
-    },
-    {
-      title: 'Blocking and warning policy',
-      body: 'Missing category, classification, required locale, price, variant, media, or search evidence should block or warn based on backend-owned policy, not frontend guesswork.',
-      action: '/publishing/dependencies',
-      cta: 'See policy signals',
-    },
-    {
-      title: 'Rollback, restore, retire, and schedule',
-      body: 'Catalog changes need compatibility with rollback, restore, retire, withdrawal, and scheduled publication so operators are not trapped after approval.',
-      action: '/publishing/scheduled',
-      cta: 'Open schedule flow',
-    },
-    {
-      title: 'Audit mapping',
-      body: 'Every product publication should map request, approver, dependency manifest, Online verification, failure, and retry events into the audit trail.',
-      action: '/publishing/audit',
-      cta: 'Open audit',
-    },
-  ];
-
+  const hasProductOwner = connections.some(
+    (connection) => connection.moduleName === 'product',
+  );
   return (
     <Stack spacing={2}>
-      <Stack spacing={0.5}>
-        <Typography variant="h4">{props.navigation.label}</Typography>
-        <Typography color="text.secondary">
-          One guided readiness cockpit for product basics, variants, localized content,
-          price, stock authority, and search visibility. Each signal is read from
-          backend-owned schema evidence.
-        </Typography>
-      </Stack>
-      <Alert severity="info">
-        This workspace is read-only. It guides the business user to the owning operation
-        instead of creating a parallel product-readiness API or hidden frontend rule
-        engine.
-      </Alert>
-      <TextField
-        helperText="Use a staged Product code. Example: agoraLinenWrapDress."
-        label="Product code"
-        onChange={(event) => setProductCode(event.target.value)}
-        size="small"
-        value={productCode}
-      />
-      {evidence.isLoading || evidence.isFetching ? (
-        <LinearProgress aria-label="Loading product sellability evidence" />
-      ) : null}
-      {evidence.error ? <Alert severity="error">{evidence.error.message}</Alert> : null}
-      <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
-        <Chip
-          color={completed === checks.length ? 'success' : 'warning'}
-          label={`${String(completed)} of ${String(checks.length)} readiness checks passing`}
-        />
-        <Chip color="info" label="Approval required before Online" />
-        <Chip color="info" label="Backend policy remains authoritative" />
-        {product ? (
-          <Chip label={`Catalog: ${text(product, 'catalogVersion')}`} />
-        ) : null}
-        {variants
-          .map((record) => text(record, 'sku'))
-          .filter(Boolean)
-          .slice(0, 3)
-          .map((sku) => (
-            <Chip key={sku} label={`SKU: ${sku}`} />
-          ))}
-      </Stack>
+      <Typography component="h1" variant="h4">
+        {navigation.label}
+      </Typography>
       <Stack
-        direction={{ xs: 'column', md: 'row' }}
-        spacing={2}
-        sx={{ flexWrap: 'wrap' }}
+        component="form"
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1}
+        onSubmit={(event) => {
+          event.preventDefault();
+          setProductCode(input.trim());
+        }}
       >
-        {checks.map((check) => (
-          <Card key={check.label} sx={{ flex: '1 1 300px' }}>
-            <CardContent>
-              <Stack spacing={1}>
-                <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
-                  <Typography variant="h6">{check.label}</Typography>
-                  <Chip
-                    color={check.ready ? 'success' : 'warning'}
-                    label={check.ready ? 'Ready' : 'Needs work'}
-                    size="small"
-                  />
-                </Stack>
-                <Typography color="text.secondary">{check.detail}</Typography>
-                <Button
-                  onClick={() => {
-                    void navigate(check.action);
-                  }}
-                  size="small"
-                  variant="outlined"
-                >
-                  Open owning operation
-                </Button>
-              </Stack>
-            </CardContent>
-          </Card>
-        ))}
+        <TextField
+          label="Product code"
+          size="small"
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+        />
+        <Button type="submit" disabled={!input.trim() || !hasProductOwner}>
+          Find product
+        </Button>
       </Stack>
-      <Card>
-        <CardContent>
-          <Stack spacing={2}>
-            <Stack spacing={0.5}>
-              <Typography variant="h5">Catalog publication policy</Typography>
-              <Typography color="text.secondary">
-                Product publication is a catalog lifecycle action. Axis should make
-                dependency risk, approval impact, Online verification, rollback, and
-                auditability obvious before an operator submits anything.
-              </Typography>
-            </Stack>
-            <Stack
-              direction={{ xs: 'column', md: 'row' }}
-              spacing={2}
-              sx={{ flexWrap: 'wrap' }}
+      {!hasProductOwner && (
+        <Alert severity="info">Staged product information is unavailable.</Alert>
+      )}
+      {evidence.isFetching && <LinearProgress aria-label="Loading product records" />}
+      {evidence.isError && (
+        <Alert severity="error">Product information could not be loaded.</Alert>
+      )}
+      {evidence.data && (
+        <Stack spacing={2}>
+          <Typography component="h2" variant="h6">
+            Staged records for {productCode}
+          </Typography>
+          {!evidence.data.length && (
+            <Alert severity="info">
+              No searchable product records are available in this workspace.
+            </Alert>
+          )}
+          {evidence.data.map(({ schema, page }) => (
+            <Paper
+              variant="outlined"
+              key={schema.moduleName + '/' + schema.schemaName}
+              sx={{ p: 2 }}
             >
-              {policyCards.map((policy) => (
-                <Card key={policy.title} variant="outlined" sx={{ flex: '1 1 260px' }}>
-                  <CardContent>
-                    <Stack spacing={1}>
-                      <Typography variant="h6">{policy.title}</Typography>
-                      <Typography color="text.secondary">{policy.body}</Typography>
-                      <Button
-                        onClick={() => {
-                          void navigate(policy.action);
-                        }}
-                        size="small"
-                        variant="text"
-                      >
-                        {policy.cta}
-                      </Button>
-                    </Stack>
-                  </CardContent>
-                </Card>
-              ))}
-            </Stack>
-          </Stack>
-        </CardContent>
-      </Card>
+              <Typography component="h3" variant="subtitle1">
+                {schema.label}
+              </Typography>
+              {page ? (
+                <>
+                  <Typography>{page.totalCount} matching records</Typography>
+                  {page.records.length > 0 && (
+                    <ul>
+                      {page.records.map((row, index) => (
+                        <li key={typeof row.code === 'string' ? row.code : index}>
+                          {recordSummary(row).map((value, i) => (
+                            <span key={i}>
+                              {i > 0 && ' · '}
+                              <span>{value}</span>
+                            </span>
+                          ))}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              ) : (
+                <Typography>Records could not be loaded.</Typography>
+              )}
+            </Paper>
+          ))}
+        </Stack>
+      )}
+      {destinations.length > 0 && (
+        <Stack
+          component="nav"
+          aria-label="Related workspaces"
+          sx={{ alignItems: 'flex-start' }}
+        >
+          {destinations.map((item) => (
+            <Button component={Link} to={item.route} key={item.id}>
+              {item.label}
+            </Button>
+          ))}
+        </Stack>
+      )}
     </Stack>
   );
 }

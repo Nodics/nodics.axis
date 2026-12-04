@@ -16,14 +16,31 @@ admit a session, using the existing accepted-context retention mechanism; the
 form never writes a routing hint. Post-login membership switching is unchanged.
 CMS may customize `enterpriseLabel` as inert presentation copy; it cannot set
 the enterprise default or permission policy. The generic fallback label is
-`Enterprise code`. The field remains full-width in both narrow login layouts.
+`Enterprise code`. The field remains full-width in both narrow login layouts. While CMS login is unavailable, the fallback asks Profile for its separate recovery workspace. When Profile admits it, the owner’s title links to account recovery. Opening the link sends no email and starts no password change.
+
+Before CMS login is available, the bundled form can still consume an independently
+published Localization release. Its sign-in and password labels reuse the matching
+Axis authentication definitions. Enterprise code uses its existing Axis context
+key. If the release or matching value is missing, these static labels and the
+bundled English instruction and login identifier carry their source language for
+assistive technology. Profile supplies registration and recovery titles through
+its public workspaces. An advertised Arabic locale sets RTL layout and does not
+establish that an Arabic translation release has been published.
+
 `test/app/employeeLoginRace.test.tsx` covers both forms, explicit scope, denial,
 invalid input and single-flight/stale-response behavior. Runtime acceptance is
 separate from these synthetic tests.
 
 This bundled frontend renders the Platform-owned Axis baseline status until its
 governed publication reaches Online. CMS owns content and publication, Process
-owns reviewer decisions, and BackOffice owns initialization. Axis owns no imports,
+owns reviewer decisions, and BackOffice owns initialization. If Process reports that the publication
+approval workflow is missing, an administrator must first adopt the reviewed
+Process workflow setup. Return to Axis, choose **Continue approval setup**, then
+refresh the status. A missing task on an already installed workflow instead
+offers **Retry approval request**. A failed request does not establish that a
+review task exists. Refresh the status before any further attempt.
+
+Axis owns no imports,
 release discovery, approval policy, grants or runtime lifecycle.
 
 Bundled and CMS-managed employee login share the existing network-failure
@@ -46,6 +63,13 @@ safe automatic retry. Both forms retain input and require an explicit retry.
 `test/app/signInRecoveryMessage.test.ts` and the deferred bootstrap cases in
 `test/app/employeeLoginRace.test.tsx` protect this framework-owned fallback.
 
+If CMS cannot deliver its managed lock page, the bundled employee lock screen
+offers the current account a password field and secure sign-out. A fresh Profile
+credential check and a fresh signed BackOffice bootstrap must succeed before the
+workspace reopens. Both actions are disabled while reconnecting. A same-scope
+return to first-run setup or its review passes through the current setup and
+review gates again. Other private routes retain their signed navigation checks.
+
 Employee cookies can be shared with another same-host application; browser ports
 are not a cookie isolation boundary. Axis still sends its normal credentialed
 logout request when the CSRF companion has disappeared. Only Profile can
@@ -67,6 +91,17 @@ checking-workspace presentation and hides first-run guidance. A transient restar
 is not evidence that initialization or approval is needed. Known owner status
 restores existing setup presentation/actions; polling and READY return remain
 unchanged.
+
+Open **Review publication details** to see the frozen site, catalogue, revision
+and affected records. The dialog uses the release title as its accessible name.
+Tab reaches **Cancel** first. Escape returns focus to the review button.
+
+For a newly started review, CMS verifies the original employee and the
+BackOffice runtime. Process checks the Staged CMS caller and records the
+employee and Enterprise on the task. Approval requires a current employee with
+the publication approval permission in that Enterprise. If eligibility is
+unavailable, refresh the status and inspect the existing workflow task.
+Existing tasks retain the definition version that created them.
 
 Review must match the current publication and workflow. Approval requires an
 explicit confirmation; a missing actionable Process task does not replay

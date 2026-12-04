@@ -1,15 +1,10 @@
 import { Alert, Box, Chip, Paper, Stack, Typography } from '@mui/material';
-import { useEffect, useState } from 'react';
 import { useAxisLocalization } from '../../../localization/AxisLocalizationContext';
-import type { AxisModuleConnection } from '../../../bootstrap/publicBootstrap';
-import {
-  loadCmsPublicationReview,
-  type CmsPublicationReview,
-  type CmsReviewComponent,
-  type CmsReviewIdentity,
-  type CmsReviewRoute,
+import type {
+  CmsPublicationReview,
+  CmsReviewComponent,
+  CmsReviewRoute,
 } from '../../processWorkflow/api/cmsPublicationReviewClient';
-import type { ProcessDefinitionClientConfiguration } from '../../processWorkflow/api/processDefinitionClient';
 
 const comparison = {
   NEW: 'New Online route',
@@ -143,76 +138,34 @@ function RouteReview({ route }: { readonly route: CmsReviewRoute }) {
 }
 
 interface Props {
-  readonly connection: AxisModuleConnection;
-  readonly configuration: ProcessDefinitionClientConfiguration;
-  readonly privateScope: string;
-  readonly identity: CmsReviewIdentity;
+  readonly sourceVersion: string;
+  readonly evidence: CmsPublicationReview | undefined;
+  readonly unavailable: boolean;
 }
 
-/** CMS evidence belongs to the live task and employee session. No writes or operator links. */
+/** Presents the same frozen CMS evidence that gates this task's decision. */
 export function CmsPublicationReviewPanel({
-  connection,
-  configuration,
-  privateScope,
-  identity,
+  sourceVersion,
+  evidence,
+  unavailable,
 }: Props) {
   const { format: workflowText } = useAxisLocalization();
-  const { instanceCode, taskCode, publicationCode, sourceVersion, siteCode } = identity;
-  const [result, setResult] = useState<{
-    scope: string;
-    evidence?: CmsPublicationReview;
-  }>();
-  const scope = JSON.stringify([
-    privateScope,
-    instanceCode,
-    taskCode,
-    publicationCode,
-    sourceVersion,
-    siteCode,
-  ]);
-  useEffect(() => {
-    const abort = new AbortController();
-    const finish = (evidence?: CmsPublicationReview) => {
-      if (!abort.signal.aborted)
-        setResult({
-          scope,
-          ...(evidence ? { evidence } : {}),
-        });
-    };
-    void loadCmsPublicationReview(
-      connection,
-      configuration,
-      { instanceCode, taskCode, publicationCode, sourceVersion, siteCode },
-      abort.signal,
-    ).then(finish, () => finish());
-    return () => abort.abort();
-  }, [
-    connection,
-    configuration,
-    instanceCode,
-    taskCode,
-    publicationCode,
-    sourceVersion,
-    siteCode,
-    scope,
-  ]);
-  const current = result?.scope === scope ? result : undefined;
-  if (current && !current.evidence)
+  if (unavailable)
     return (
       <Alert severity="warning">
         {workflowText(
           'cms.ui.frozen-cms-review-evidence-is-unavailable',
-          'Frozen CMS review evidence is unavailable.',
+          'Frozen CMS review evidence is unavailable. Use Refresh task evidence to try again.',
         )}
       </Alert>
     );
-  if (!current?.evidence)
+  if (!evidence)
     return (
       <Typography role="status" variant="body2">
         {workflowText('cms.ui.loading-frozen-cms-review', 'Loading frozen CMS review…')}
       </Typography>
     );
-  const { revision, catalogCode, prerequisites, routes, truncated } = current.evidence;
+  const { revision, catalogCode, prerequisites, routes, truncated } = evidence;
   return (
     <Paper
       component="section"
@@ -223,6 +176,12 @@ export function CmsPublicationReviewPanel({
       <Stack spacing={1.5}>
         <Typography variant="h6">
           {workflowText('cms.ui.frozen-cms-review', 'Frozen CMS review')}
+        </Typography>
+        <Typography variant="subtitle1">
+          {evidence.rootType === 'pageRoute'
+            ? workflowText('cms.ui.page-route', 'Page route')
+            : workflowText('cms.ui.website', 'Website')}{' '}
+          · {evidence.rootCode}
         </Typography>
         <Typography variant="body2" color="text.secondary">
           {workflowText('cms.ui.source-version', 'Source version')} {sourceVersion}{' '}

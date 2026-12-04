@@ -14,10 +14,13 @@ import {
   Typography,
 } from '@mui/material';
 import { ShellIcon } from '../app/shell/ShellIcon';
+import { WorkspaceHelpActions } from '../app/help/WorkspaceHelp';
+import type { AxisHelpMetadata } from '../app/help/workspaceHelpModel';
 import type { CopilotWorkspace } from './api/copilotWorkspaceClient';
 
 interface Props {
   readonly snapshot: CopilotWorkspace;
+  readonly routeHelp?: AxisHelpMetadata | undefined;
   readonly compact?: boolean | undefined;
   readonly refreshing: boolean;
   readonly onRefresh: () => void;
@@ -30,6 +33,7 @@ interface Props {
 /** Displays real bounded activity; unavailable accounting has no synthetic meter or price. */
 export function CopilotWorkspaceView({
   snapshot,
+  routeHelp,
   compact,
   refreshing,
   onRefresh,
@@ -65,6 +69,30 @@ export function CopilotWorkspaceView({
   const ready = snapshot.knowledge.sources.filter(
     (source) => source.state === 'PROJECTED',
   ).length;
+  const bases = snapshot.knowledge.bases;
+  const knowledgeValue = bases
+    ? String(bases.available) + ' / ' + String(bases.total)
+    : snapshot.knowledge.state === 'AVAILABLE'
+      ? String(ready) + ' / ' + String(snapshot.knowledge.sources.length)
+      : copy.unavailable;
+  const knowledgeNote = bases
+    ? bases.hasMore
+      ? copy.limitedWindow
+      : bases.total
+        ? copy.sourceReady
+        : copy.noSources
+    : snapshot.knowledge.state === 'AVAILABLE'
+      ? snapshot.knowledge.hasMore
+        ? copy.limitedWindow
+        : snapshot.knowledge.sources.length
+          ? copy.sourceReady
+          : copy.noSources
+      : snapshot.knowledge.state === 'NOT_AUTHORIZED'
+        ? copy.sourceRestricted
+        : snapshot.knowledge.state === 'DISABLED'
+          ? copy.sourceDisabled
+          : copy.sourceUnavailable;
+
   return (
     <Box component="section" sx={{ minWidth: 0, py: 2 }}>
       <Stack
@@ -78,13 +106,18 @@ export function CopilotWorkspaceView({
         }}
       >
         <Box sx={{ minWidth: 0 }}>
-          <Typography
-            component={compact ? 'h2' : 'h1'}
-            variant={compact ? 'h6' : 'h4'}
-            sx={{ overflowWrap: 'anywhere' }}
-          >
-            {copy.title}
-          </Typography>
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+            <Typography
+              component={compact ? 'h2' : 'h1'}
+              variant={compact ? 'h6' : 'h4'}
+              sx={{ overflowWrap: 'anywhere' }}
+            >
+              {copy.title}
+            </Typography>
+            {!compact && routeHelp && (
+              <WorkspaceHelpActions label={copy.title} help={routeHelp} />
+            )}
+          </Stack>
           <Typography color="text.secondary" variant="body2">
             {copy.subtitle}
           </Typography>
@@ -223,26 +256,11 @@ export function CopilotWorkspaceView({
             copy.limitedWindow,
             'info.main',
           ],
-          [
-            copy.knowledge,
-            snapshot.knowledge.state === 'AVAILABLE'
-              ? `${ready} / ${snapshot.knowledge.sources.length}`
-              : copy.unavailable,
-            snapshot.knowledge.state === 'AVAILABLE'
-              ? snapshot.knowledge.hasMore
-                ? copy.limitedWindow
-                : copy.sourceReady
-              : snapshot.knowledge.state === 'NOT_AUTHORIZED'
-                ? copy.sourceRestricted
-                : snapshot.knowledge.state === 'DISABLED'
-                  ? copy.sourceDisabled
-                  : copy.sourceUnavailable,
-            'success.main',
-          ],
+          [copy.knowledge, knowledgeValue, knowledgeNote, 'success.main'],
           [
             copy.provider,
             snapshot.provider.state === 'CONFIGURED'
-              ? (snapshot.provider.model ?? copy.configured)
+              ? copy.configured
               : copy.notConfigured,
             copy.healthNotChecked,
             'warning.main',
@@ -488,40 +506,9 @@ export function CopilotWorkspaceView({
             <Typography component="h2" variant="subtitle1">
               {copy.knowledge}
             </Typography>
-            {snapshot.knowledge.state === 'AVAILABLE' &&
-            snapshot.knowledge.sources.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                {copy.noSources}
-              </Typography>
-            ) : null}
-            {snapshot.knowledge.sources.map((source) => (
-              <Stack
-                key={source.code}
-                direction="row"
-                sx={{ justifyContent: 'space-between', gap: 2, py: 1 }}
-              >
-                <Typography
-                  variant="body2"
-                  sx={{ overflowWrap: 'anywhere', minWidth: 0 }}
-                >
-                  {source.code}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {source.state === 'PROJECTED'
-                    ? copy.sourceReady
-                    : source.state === 'FAILED'
-                      ? copy.sourceFailed
-                      : ['UNKNOWN', 'STALE'].includes(source.state)
-                        ? copy.stateUnknown
-                        : copy.sourcePending}
-                </Typography>
-              </Stack>
-            ))}
-            {snapshot.knowledge.hasMore ? (
-              <Typography variant="caption" color="text.secondary">
-                {copy.limitedWindow}
-              </Typography>
-            ) : null}
+            <Typography variant="body2" color="text.secondary">
+              {knowledgeNote}
+            </Typography>
           </Box>
         </Box>
       ) : null}

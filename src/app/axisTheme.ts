@@ -40,7 +40,7 @@ export const axisTokens = {
         sunken: '#eef1f4',
         navigation: '#ffffff',
         border: '#e1e5e9',
-        borderStrong: '#cbd1d7',
+        borderStrong: '#78818a',
       },
       dark: {
         canvas: '#171a1d',
@@ -49,7 +49,7 @@ export const axisTokens = {
         sunken: '#121416',
         navigation: '#1b1e20',
         border: '#353b40',
-        borderStrong: '#4a5157',
+        borderStrong: charcoal[300],
       },
     },
   },
@@ -93,8 +93,9 @@ export const axisTokens = {
 /** Builds the shared Axis theme. Brand fills remain fixed; semantic hues adapt to Dark surfaces while text and hover retain readable contrast. */
 export function createAxisTheme(mode: PaletteMode) {
   const surface = axisTokens.color.surface[mode];
+  const keyboardFocusColor = mode === 'light' ? gold[700] : gold[300];
   const keyboardFocus = {
-    outline: `3px solid ${mode === 'light' ? gold[700] : gold[300]}`,
+    outline: `3px solid ${keyboardFocusColor}`,
     outlineOffset: 2,
   };
   const primaryText = mode === 'light' ? charcoal[900] : '#f7f8f8';
@@ -434,6 +435,8 @@ export function createAxisTheme(mode: PaletteMode) {
             '&:hover .MuiOutlinedInput-notchedOutline': {
               borderColor: secondaryText,
             },
+            '&.Mui-focused.MuiInputBase-colorPrimary:not(.Mui-error):not(.Mui-disabled) .MuiOutlinedInput-notchedOutline':
+              { borderColor: keyboardFocusColor },
           },
         },
       },

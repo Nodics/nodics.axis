@@ -95,10 +95,13 @@ describe('AxisBootstrap', () => {
     render(<AxisBootstrap />);
 
     expect(
-      await screen.findByRole('heading', { name: 'Axis cannot start safely' }),
+      await screen.findByRole('heading', { name: 'Your workspace could not open' }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Retry configuration' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('contact your administrator');
+    expect(screen.queryByText(/HTTP 503/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     await waitFor(() => {
       expect(screen.getByText('Welcome back')).toBeInTheDocument();
@@ -124,9 +127,7 @@ describe('AxisBootstrap', () => {
     });
     vi.stubGlobal('fetch', request);
     render(<AxisBootstrap />);
-    expect(
-      await screen.findByRole('button', { name: 'Retry discovery' }),
-    ).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeEnabled();
     expect(
       screen.getByRole('heading', { name: 'Connecting to your workspace' }),
     ).toBeInTheDocument();
@@ -135,6 +136,31 @@ describe('AxisBootstrap', () => {
     ).toBeInTheDocument();
     expect(discoveryAttempts).toBe(2);
     expect(request.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+  });
+  it('keeps keyboard focus on manual retry after another failed public read', async () => {
+    let discoveryReads = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation((input) => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        if (url.includes('/bootstrap/public')) {
+          discoveryReads += 1;
+          return Promise.resolve(new Response(null, { status: 503 }));
+        }
+        return Promise.resolve(successfulResponse(input));
+      }),
+    );
+    render(<AxisBootstrap />);
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    retry.focus();
+    await userEvent.setup().keyboard('{Enter}');
+    await waitFor(() => expect(discoveryReads).toBe(2));
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus();
   });
   it('recovers automatically beyond the previous seven-second startup limit', async () => {
     vi.useFakeTimers();
@@ -198,7 +224,9 @@ describe('AxisBootstrap', () => {
     });
     expect(attempts).toBe(1);
     expect(
-      screen.getByRole('heading', { name: 'BackOffice registry is unavailable' }),
+      screen.getByRole('heading', {
+        name: 'Your workspace is temporarily unavailable',
+      }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
@@ -223,15 +251,15 @@ describe('AxisBootstrap', () => {
       }),
     );
     render(<AxisBootstrap />);
-    await screen.findByRole('button', { name: 'Retry discovery' });
+    await screen.findByRole('button', { name: 'Try again' });
     await waitFor(() => expect(attempts).toBe(4), { timeout: 8500 });
     expect(
-      screen.getByRole('heading', { name: 'BackOffice registry is unavailable' }),
+      screen.getByRole('heading', {
+        name: 'Your workspace is temporarily unavailable',
+      }),
     ).toBeInTheDocument();
     available = true;
-    await userEvent
-      .setup()
-      .click(screen.getByRole('button', { name: 'Retry discovery' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Welcome back')).toBeInTheDocument();
     expect(attempts).toBe(5);
   }, 12000);

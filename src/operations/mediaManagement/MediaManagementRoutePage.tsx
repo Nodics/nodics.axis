@@ -928,6 +928,7 @@ function StorageDeliveryPolicyPanel(props: {
   readonly providerSummary: MediaStorageProviderSummary | undefined;
   readonly providerSummaryError: unknown;
   readonly providerSummaryLoading: boolean;
+  readonly onRetryProviderSummary: () => void;
 }) {
   const providerSummary = props.providerSummary;
   return (
@@ -954,10 +955,12 @@ function StorageDeliveryPolicyPanel(props: {
               sx={{ flexWrap: 'wrap', minWidth: 0, maxWidth: '100%' }}
             >
               <Chip
-                color={props.connectionAvailable ? 'success' : 'default'}
+                color={
+                  providerSummary && !props.providerSummaryError ? 'success' : 'default'
+                }
                 label={
                   props.connectionAvailable
-                    ? 'Media service connected'
+                    ? 'Media receiver selected'
                     : 'Media service unavailable'
                 }
               />
@@ -972,10 +975,19 @@ function StorageDeliveryPolicyPanel(props: {
               </Typography>
             </Stack>
           ) : props.providerSummaryError ? (
-            <Alert severity="warning">
-              {props.providerSummaryError instanceof Error
-                ? props.providerSummaryError.message
-                : 'Media storage provider summary is unavailable.'}
+            <Alert
+              severity="warning"
+              action={
+                <Button
+                  color="inherit"
+                  size="small"
+                  onClick={props.onRetryProviderSummary}
+                >
+                  Retry provider summary
+                </Button>
+              }
+            >
+              Storage provider status is unavailable. Check your connection and retry.
             </Alert>
           ) : providerSummary ? (
             <Box
@@ -2291,9 +2303,13 @@ const recordWorkspaceConfigurations: Readonly<
       'transportStrategy',
       'status',
     ],
-    summary: (record) =>
-      `${textValue(record, 'publicationCode')} ${textValue(record, 'status')}`,
+    summary: (record) => `${textValue(record, 'code')} ${textValue(record, 'status')}`,
     columns: [
+      {
+        label: 'Manifest',
+        field: 'code',
+        render: (record) => textValue(record, 'code'),
+      },
       {
         label: 'Publication',
         field: 'publicationCode',
@@ -4241,7 +4257,8 @@ function MediaManagementWorkspace(
             policies={effectiveStoragePolicies}
             providerSummary={storageProviderSummary.data}
             providerSummaryError={storageProviderSummary.error}
-            providerSummaryLoading={storageProviderSummary.isLoading}
+            providerSummaryLoading={storageProviderSummary.isFetching}
+            onRetryProviderSummary={() => void storageProviderSummary.refetch()}
           />
         ) : null}
       </Stack>

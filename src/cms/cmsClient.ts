@@ -10,6 +10,10 @@ const CMS_ERROR_MESSAGES: Readonly<Record<string, string>> = Object.freeze({
     'The requested CMS route is not available for this Site. Install or update the owning content pack, then try again.',
   ERR_CMS_00088:
     'The requested CMS page is not available. Install or update the owning content pack, then try again.',
+  ERR_CMS_00090:
+    'This page is waiting for published content. Try again later or ask your workspace administrator to check publication and delivery in the Content workspace.',
+  ERR_CMS_00091:
+    'This page is waiting for published content. Try again later or ask your workspace administrator to check publication and delivery in the Content workspace.',
   ERR_CMS_00089:
     'The CMS page template is not available. Install or update the owning content pack, then try again.',
 });

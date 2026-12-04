@@ -4,6 +4,14 @@
  */
 import { MutationCache, onlineManager, QueryClient } from '@tanstack/react-query';
 
+/** The shared admission gate rejected this command before its operation could run. */
+export class AxisOfflineCommandError extends Error {
+  constructor() {
+    super('Axis is offline. This action was not sent. Reconnect before trying again.');
+    this.name = 'AxisOfflineCommandError';
+  }
+}
+
 /** Creates the shared client without replaying writes after connectivity returns. */
 export function createAxisQueryClient() {
   return new QueryClient({
@@ -20,9 +28,7 @@ export function createAxisQueryClient() {
           !onlineManager.isOnline() ||
           (typeof navigator !== 'undefined' && navigator.onLine === false)
         ) {
-          throw new Error(
-            'Axis is offline. This action was not sent. Reconnect before trying again.',
-          );
+          throw new AxisOfflineCommandError();
         }
       },
     }),

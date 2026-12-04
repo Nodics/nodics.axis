@@ -48,6 +48,21 @@ describe('resolveCmsPage', () => {
     expect(new Headers(options?.headers).get('x-enterprise-code')).toBe('default');
   });
 
+  it.each(['ERR_CMS_00090', 'ERR_CMS_00091'])(
+    'gives employees a safe next step when Online content is unavailable (%s)',
+    async (code) => {
+      const fetchImplementation = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ code, message: 'Private owner detail' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+      await expect(resolveCmsPage(baseInput, fetchImplementation)).rejects.toThrow(
+        'This page is waiting for published content.',
+      );
+    },
+  );
+
   it('uses authenticated delivery without leaking the token into the URL', async () => {
     const fetchImplementation = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify({ result: validResolvedPage }), {

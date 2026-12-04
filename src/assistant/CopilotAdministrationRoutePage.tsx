@@ -217,7 +217,9 @@ export function CopilotAdministrationSession({
         direction="row"
         sx={{ justifyContent: 'space-between', alignItems: 'center' }}
       >
-        <Typography variant="h5">{copy?.title}</Typography>
+        <Typography component="h1" variant="h5">
+          {copy?.title}
+        </Typography>
         <Tooltip title={copy?.refresh || 'Refresh'}>
           <span>
             <IconButton
@@ -271,7 +273,9 @@ export function CopilotAdministrationSession({
           )}
           {section ? (
             <Stack spacing={2} sx={{ maxWidth: 800 }}>
-              <Typography variant="h6">{section.title}</Typography>
+              <Typography component="h2" variant="h6">
+                {section.title}
+              </Typography>
               <Alert severity={section.scope === 'TENANT_RUNTIME' ? 'warning' : 'info'}>
                 {section.scope === 'TENANT_RUNTIME'
                   ? copy.tenantScope

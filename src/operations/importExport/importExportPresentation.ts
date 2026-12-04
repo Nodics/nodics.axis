@@ -1,3 +1,4 @@
+import type { AxisLocalizationState } from '../../localization/localizationContracts';
 import type {
   DataRelease,
   DataReleaseStatus,
@@ -195,14 +196,22 @@ export function historySearchText(run: ImportRunSummary): string {
     .toLowerCase();
 }
 
-export function formatRunType(dataType: string | undefined): string {
+export function formatRunType(
+  dataType: string | undefined,
+  format: AxisLocalizationState['format'],
+): string {
   const normalized = dataType?.trim().toLowerCase();
-  if (normalized === 'init') return 'Initialization data';
-  if (normalized === 'core') return 'Core data';
-  if (normalized === 'sample') return 'Sample data';
-  if (normalized === 'local') return 'Content pack import';
-  if (normalized === 'export') return 'Data export';
-  return 'Data import';
+  if (normalized === 'init')
+    return format('axis.import-history.type.init', 'Initialization data');
+  if (normalized === 'core')
+    return format('axis.import-history.type.core', 'Core data');
+  if (normalized === 'sample')
+    return format('axis.import-history.type.sample', 'Sample data');
+  if (normalized === 'local')
+    return format('axis.import-history.type.local', 'Content pack import');
+  if (normalized === 'export')
+    return format('axis.import-history.type.export', 'Data export');
+  return format('axis.import-history.type.import', 'Data import');
 }
 
 export function formatStatus(status: string): string {

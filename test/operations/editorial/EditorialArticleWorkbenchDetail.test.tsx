@@ -138,6 +138,20 @@ beforeEach(() => {
 });
 
 describe('Editorial business draft journey', () => {
+  it('shows the names retained on the saved review before a reviewer acts', async () => {
+    const byline = { authors: [{ code: 'author-a', displayName: 'Reviewed writer' }] };
+    api.load.mockResolvedValue(
+      workspace({
+        article: { ...root, status: 'IN_REVIEW', decisionEvidence: { byline } },
+      }),
+    );
+    render(view());
+    expect(
+      await screen.findByText(/Authors in this review.*Reviewed writer/),
+    ).toBeVisible();
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
   it.each([true, false])(
     'retires obsolete lifecycle feedback only after a confirmed owner read (success=%s)',
     async (success) => {
@@ -548,8 +562,13 @@ it('holds unloaded copy without false missing translations or unsaved warnings a
     await Promise.resolve();
   });
   expect(screen.getByText('Owner unavailable')).toBeVisible();
+  expect(screen.queryByText('unavailableMessage')).not.toBeInTheDocument();
   await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh' }));
   expect(await screen.findByRole('button', { name: 'Edit content' })).toBeEnabled();
+  api.load.mockRejectedValueOnce(new Error('Scoped owner refresh failed'));
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(await screen.findByText('unavailableMessage')).toBeVisible();
+  expect(screen.getByText('Scoped owner refresh failed')).toBeVisible();
   expect(api.save).not.toHaveBeenCalled();
 });
 

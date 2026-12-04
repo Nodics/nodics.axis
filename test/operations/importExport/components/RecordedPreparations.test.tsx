@@ -98,6 +98,82 @@ describe('RecordedPreparations', () => {
       screen.getByRole('heading', { name: 'Recorded preparations' }),
     ).toHaveFocus();
   });
+  it('sends exact owner proof only on a separate operator action and reconciles a lost acknowledgement without replay', async () => {
+    const releaseCode = 'example:first';
+    const command = {
+      releaseCode,
+      checksum: 'a'.repeat(64),
+      proofDigest: 'c'.repeat(64),
+      planHash: execution.planHash,
+      expectedExecutionRevision: 3,
+      expectedInstallationRevision: 2,
+    };
+    const original: DataReleaseExecution = {
+      ...execution,
+      status: 'UNCERTAIN',
+      completed: 0,
+      total: 1,
+      releaseCodes: [releaseCode],
+      expectedReleases: { [releaseCode]: '0.0.0' },
+      ownerRecovery: {
+        label: 'Finish saved references',
+        retainedCount: 1,
+        missingCount: 2,
+        command,
+      },
+    };
+    vi.mocked(loadDataReleaseExecutions).mockResolvedValue([original]);
+    vi.mocked(installDataReleases).mockResolvedValueOnce({
+      dataType: 'sample',
+      tenant: 'default',
+      releases: [],
+      execution: original,
+    });
+    mount();
+    await screen.findByRole('button', { name: 'Finish saved references' });
+    expect(installDataReleases).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Reconcile receipt' }));
+    expect(vi.mocked(installDataReleases).mock.calls[0]?.[2]).not.toHaveProperty(
+      'recoverOwnedMembers',
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Finish saved references' }),
+      ).toBeEnabled(),
+    );
+    vi.mocked(installDataReleases).mockImplementationOnce(() => {
+      vi.mocked(loadDataReleaseExecutions).mockResolvedValue([
+        {
+          ...original,
+          revision: 5,
+          status: 'COMPLETED',
+          completed: 1,
+          canContinue: false,
+        },
+      ]);
+      return Promise.reject(new Error('Acknowledgement lost'));
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Finish saved references' }),
+    );
+    expect(vi.mocked(installDataReleases).mock.calls[1]?.[2]).toEqual({
+      dataType: 'sample',
+      releaseCodes: [releaseCode],
+      expectedReleases: original.expectedReleases,
+      executionCode: original.code,
+      continuation: true,
+      recoverOwnedMembers: command,
+    });
+    await screen.findByText(/1 of 1 release stages prepared/);
+    await screen.findByText(
+      'The original receipt confirms that preparation completed.',
+    );
+    expect(screen.queryByText(/Acknowledgement lost/)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Finish saved references' }),
+    ).toBeNull();
+    expect(installDataReleases).toHaveBeenCalledTimes(2);
+  });
   it('hides continuation after owner permission denial and never posts for the new actor', async () => {
     vi.mocked(loadDataReleaseExecutions).mockResolvedValue([
       { ...execution, canContinue: false },

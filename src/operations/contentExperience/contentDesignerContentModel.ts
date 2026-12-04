@@ -1,5 +1,7 @@
 import type {
   ContentDesignerContentField,
+  ContentDesignerComponentKind,
+  ContentDesignerDraft,
   ContentDesignerDraftLocalization,
 } from './api/contentDesignerClient';
 
@@ -194,4 +196,20 @@ export function designerLanguageReviewSignature(
       values[designerContentKey(scope, slot, '*')] ?? {},
     ]),
   );
+}
+
+/** Reads the localized preview heading selected by the owner, with the original title fallback. */
+export function localizedPreviewTitle(
+  component: ContentDesignerDraft['sections'][number]['components'][number] | undefined,
+  locale: string,
+  kind: ContentDesignerComponentKind | undefined,
+): string | undefined {
+  const property =
+    kind?.fields?.find((field) => field.labelKey === 'cms.field.heading')?.property ??
+    'title';
+  const localized = component?.localizations?.find((entry) => entry.locale === locale);
+  const value = localized?.properties[property] ?? component?.properties?.[property];
+  return typeof value === 'string' || typeof value === 'number'
+    ? String(value)
+    : undefined;
 }

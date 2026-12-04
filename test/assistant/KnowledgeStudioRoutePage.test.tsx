@@ -20,7 +20,7 @@ const bootstrap = {
     {
       id: 'copilot-knowledge',
       moduleName: 'copilotApi',
-      label: 'Knowledge Studio',
+      label: 'Knowledge bases',
       route: '/copilot/knowledge',
       availability: 'UP',
       featureState: 'ACTIVE',
@@ -29,7 +29,23 @@ const bootstrap = {
         contractVersion: 1,
         workspaceCode: 'copilot.knowledge',
         viewCode: 'sources',
-        title: 'Knowledge Studio',
+        title: 'Knowledge bases',
+      },
+    },
+    {
+      id: 'copilot-knowledge-support',
+      moduleName: 'copilotApi',
+      label: 'Knowledge sources',
+      route: '/copilot/knowledge/sources',
+      parentId: 'copilot-knowledge',
+      availability: 'UP',
+      featureState: 'ACTIVE',
+      backendWorkspace: {
+        renderer: 'axis.workspace.native',
+        contractVersion: 1,
+        workspaceCode: 'copilot.knowledge',
+        viewCode: 'support',
+        title: 'Knowledge sources',
       },
     },
   ],
@@ -98,6 +114,7 @@ describe('Knowledge Studio admission', () => {
     };
     const view = render(
       <KnowledgeStudioRoutePage
+        view="support"
         accessToken="token"
         bootstrap={withConnection}
         runtime={runtime}
@@ -125,6 +142,7 @@ describe('Knowledge Studio admission', () => {
     } as AxisAuthenticatedBootstrap;
     view.rerender(
       <KnowledgeStudioRoutePage
+        view="support"
         accessToken="token"
         bootstrap={withNavigation}
         runtime={runtime}
@@ -138,6 +156,7 @@ describe('Knowledge Studio admission', () => {
     ).toHaveLength(1);
     view.rerender(
       <KnowledgeStudioRoutePage
+        view="support"
         accessToken="token"
         bootstrap={withConnection}
         runtime={runtime}
@@ -170,17 +189,22 @@ describe('Knowledge Studio admission', () => {
     }
   });
   it('removes inventory and selected source data on enterprise change', async () => {
-    const fetcher = vi
+    const sourceRequests = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({ code: 'SUC_SYS_00000', data: knowledgeStudioFixture() }),
         ),
       );
-    fetcher.mockImplementationOnce(() => new Promise(() => {}));
-    vi.stubGlobal('fetch', fetcher);
+    sourceRequests.mockImplementationOnce(() => new Promise(() => {}));
+    vi.stubGlobal('fetch', (address: RequestInfo | URL) =>
+      requestUrl(address).pathname.endsWith('/knowledge/sources')
+        ? sourceRequests(address)
+        : Promise.resolve(new Response(null, { status: 403 })),
+    );
     const { rerender } = render(
       <KnowledgeStudioRoutePage
+        view="support"
         accessToken="token"
         bootstrap={bootstrap}
         runtime={runtime}
@@ -189,12 +213,30 @@ describe('Knowledge Studio admission', () => {
     await screen.findByRole('heading', { name: 'framework-readmes' });
     rerender(
       <KnowledgeStudioRoutePage
+        view="support"
         accessToken="token"
         bootstrap={bootstrap}
         runtime={{ ...runtime, enterpriseCode: 'other' }}
       />,
     );
     expect(screen.queryByText('**/README.md')).toBeNull();
-    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(sourceRequests).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps source maintenance off the everyday Knowledge bases page', async () => {
+    const fetcher = vi.fn(() => Promise.resolve(new Response(null, { status: 503 })));
+    vi.stubGlobal('fetch', fetcher);
+    render(
+      <KnowledgeStudioRoutePage
+        accessToken="token"
+        bootstrap={bootstrap}
+        runtime={runtime}
+      />,
+    );
+    await screen.findByText('Knowledge bases could not be loaded.');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const [address] = (fetcher.mock.calls as unknown as [RequestInfo | URL][])[0]!;
+    expect(requestUrl(address).pathname).toMatch(/\/knowledge\/bases$/);
+    expect(screen.queryByRole('heading', { name: 'Knowledge sources' })).toBeNull();
   });
 });

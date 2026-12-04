@@ -458,8 +458,26 @@ function EditorialArticleEditor(
   }, [reloadLocalization]);
   const copy = workspace?.presentation;
   const decision = workspace?.article.decisionEvidence as
-    | { action?: unknown; reason?: unknown }
+    | { action?: unknown; reason?: unknown; byline?: { authors?: unknown } }
     | undefined;
+  const reviewedAuthors = decision?.byline?.authors;
+  const displayNames =
+    Array.isArray(reviewedAuthors) &&
+    reviewedAuthors.length > 0 &&
+    reviewedAuthors.length <= 20 &&
+    reviewedAuthors.every(
+      (author: unknown) =>
+        typeof author === 'object' &&
+        author !== null &&
+        'displayName' in author &&
+        typeof author.displayName === 'string' &&
+        author.displayName.trim() &&
+        author.displayName.length <= 256,
+    )
+      ? (reviewedAuthors as { displayName: string }[]).map(
+          (author) => author.displayName,
+        )
+      : [];
   const reviewFeedback =
     workspace?.article.status === 'CHANGES_REQUESTED' &&
     decision?.action === 'REJECT' &&
@@ -972,6 +990,7 @@ function EditorialArticleEditor(
             borderRadius: '999px',
             content: '""',
             height: 170,
+            pointerEvents: 'none',
             position: 'absolute',
             right: -45,
             top: -75,
@@ -1090,6 +1109,14 @@ function EditorialArticleEditor(
             </Typography>
           </Stack>
         ) : null}
+        {displayNames.length ? (
+          <Typography sx={{ mb: 2 }}>
+            {interfaceDirection === 'rtl'
+              ? 'المؤلفون في هذه المراجعة'
+              : 'Authors in this review'}{' '}
+            — {displayNames.join(interfaceDirection === 'rtl' ? '، ' : ', ')}
+          </Typography>
+        ) : null}
         {reviewFeedback ? (
           <Alert severity="warning" sx={{ mb: 2 }}>
             {reviewFeedback}
@@ -1097,6 +1124,9 @@ function EditorialArticleEditor(
         ) : null}
         {loadError ? (
           <Alert severity="warning" sx={{ mb: 2 }}>
+            <Typography variant="body2">
+              {workspace.presentation.unavailableMessage}
+            </Typography>
             {loadError}
           </Alert>
         ) : null}

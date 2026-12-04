@@ -80,8 +80,14 @@ A synchronous admission reference prevents a second button submission before
 pending state renders. Confirmation refreshes owner evidence; it does not prove
 the scheduled business work completed. Unknown outcomes keep the original hold.
 
-Open schedule controls selects the exact retrieved record and its owner name,
-without copying a code or sending an API command. Inspect remains explicit.
+Open schedule controls keeps the current route and focuses the panel for the
+exact retrieved job. Inspect sends the owner request only after the operator
+chooses it. Operators can also enter a job code manually. The card’s job name
+appears only while its code is selected. A job can be listed before an operator
+has a reviewed schedule. When an initial inspection returns Cron's HTTP 409
+`ERR_JOB_00011`, the panel explains that Cron could not verify a review for
+this job and account. The response discloses no other operator's records.
+The same response during recovery retains the original uncertain-command warning.
 Draft and lifecycle pending/unknown states hold competing row commands and record
 selection. A competing manual command blocks activation while preserving exact
 read-only inspection and reviewed deactivation; stopping future callbacks does

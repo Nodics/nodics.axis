@@ -63,6 +63,7 @@ import { ContentDesignerSavedPagePanel } from './ContentDesignerSavedPagePanel';
 import { ContentDesignerFailedSaveInspection } from './ContentDesignerFailedSaveInspection';
 import {
   buildDesignerComponentContent,
+  localizedPreviewTitle,
   designerContentKey,
   designerLanguageReviewSignature,
   type DesignerContentValues,
@@ -529,24 +530,6 @@ function validationEvidenceText(
   }
 }
 
-function localizedPreviewTitle(
-  component: ContentDesignerDraft['sections'][number]['components'][number] | undefined,
-  locale: string,
-): string {
-  const value = component?.localizations?.find(
-    (localization) => localization.locale === locale,
-  )?.properties.title;
-  if (value === undefined) {
-    const sharedTitle = component?.properties?.title;
-    return typeof sharedTitle === 'string' || typeof sharedTitle === 'number'
-      ? String(sharedTitle)
-      : 'Heading not entered';
-  }
-  return typeof value === 'string' || typeof value === 'number'
-    ? String(value)
-    : 'Heading not entered';
-}
-
 function AuthoringContractPanel({
   model,
   isLoading,
@@ -644,9 +627,11 @@ function AuthoringContractPanel({
 function DraftPreview({
   draft,
   locale,
+  kind,
 }: {
   readonly draft: ContentDesignerDraft;
   readonly locale: string;
+  readonly kind: ContentDesignerComponentKind | undefined;
 }) {
   const { text: designerText } = useContentDesignerCopy();
 
@@ -696,7 +681,8 @@ function DraftPreview({
             </Typography>
             <Typography color="text.secondary" variant="body2">
               {designerText('Locale')} {locale}:{' '}
-              {designerText(localizedPreviewTitle(section.components[0], locale))}
+              {localizedPreviewTitle(section.components[0], locale, kind) ??
+                designerText('Heading not entered')}
             </Typography>
           </Box>
         ))}
@@ -1946,7 +1932,11 @@ export function ContentDesignerRoutePage({
                   </AccordionSummary>
                   <AccordionDetails>
                     <Stack spacing={2}>
-                      <DraftPreview draft={draft} locale={selectedLocale} />
+                      <DraftPreview
+                        draft={draft}
+                        locale={selectedLocale}
+                        kind={activeContentKind}
+                      />
                       <ValidationEvidencePanel
                         draftIsValidated={draftIsValidated}
                         result={draftIsValidated ? validateMutation.data : undefined}

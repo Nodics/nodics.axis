@@ -80,6 +80,43 @@ describe('module health client', () => {
     expect(new Headers(options?.headers).get('x-enterprise-code')).toBe('default');
   });
 
+  it('reads every signed registry page and refuses incomplete or overlapping membership', async () => {
+    const modules = Array.from({ length: 101 }, (_, index) => ({
+      moduleName: `module-${String(index)}`,
+      environments: [],
+      servers: [],
+      availability: {
+        state: 'UP',
+        activeInstances: 1,
+        healthyInstances: 1,
+        unavailableInstances: 0,
+        unknownInstances: 0,
+      },
+    }));
+    const page = (offset: number, items: typeof modules, total = 101) =>
+      response({ data: { total, offset, limit: 100, items } });
+    const run = (final: Response) => {
+      const fetcher = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(page(0, modules.slice(0, 100)))
+        .mockResolvedValueOnce(final);
+      return { loaded: loadModuleHealth(connection, configuration, fetcher), fetcher };
+    };
+    const valid = run(page(100, modules.slice(100)));
+    expect(await valid.loaded).toHaveLength(101);
+    const secondUrl = valid.fetcher.mock.calls[1]?.[0];
+    expect(secondUrl).toBeInstanceOf(URL);
+    expect((secondUrl as URL).search).toBe('?offset=100&limit=100');
+    for (const invalid of [
+      page(100, []),
+      page(100, [modules[0]!]),
+      page(0, modules.slice(100)),
+      page(100, [], 100),
+    ]) {
+      await expect(run(invalid).loaded).rejects.toThrow('Refresh the list');
+    }
+  });
+
   it('parses sanitized node readiness without accepting raw diagnostics', async () => {
     const fetchImplementation = vi.fn<typeof fetch>().mockResolvedValue(
       response({

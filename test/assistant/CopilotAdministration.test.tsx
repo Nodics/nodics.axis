@@ -76,6 +76,12 @@ it('reviews tenant-wide business controls without editing owner routing or activ
   });
   vi.stubGlobal('fetch', fetcher);
   render(<CopilotAdministrationSession configuration={configuration} />);
+  expect(
+    await screen.findByRole('heading', {
+      level: 1,
+      name: settingsPresentationFixture.title,
+    }),
+  ).toBeInTheDocument();
   const recovery = await screen.findByRole('checkbox', {
     name: 'Inspect original business results',
   });

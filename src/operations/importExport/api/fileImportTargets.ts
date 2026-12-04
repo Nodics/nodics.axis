@@ -36,9 +36,11 @@ export function fileImportTargets(
       'import',
       importConnections,
       mediaConnections,
-    ).map(({ operationConnection, ...target }) =>
-      Object.freeze({ ...target, importConnection: operationConnection }),
-    ),
+    )
+      .filter((target) => target.schema.mutationMode !== 'READ_ONLY')
+      .map(({ operationConnection, ...target }) =>
+        Object.freeze({ ...target, importConnection: operationConnection }),
+      ),
   );
 }
 

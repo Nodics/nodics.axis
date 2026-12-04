@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   Alert,
   Box,
@@ -8,7 +8,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogTitle,
   Divider,
   IconButton,
   Paper,
@@ -75,6 +74,7 @@ const setupWizardSteps = Object.freeze([
 
 /** Renders the bundled recovery workspace until the CMS-driven Axis site has an Online receipt. */
 export function AxisInitializationWorkspace(props: AxisInitializationWorkspaceProps) {
+  const approvalTitleId = useId();
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [expandedSections, setExpandedSections] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -399,10 +399,10 @@ export function AxisInitializationWorkspace(props: AxisInitializationWorkspacePr
           ) : null}
           {approvalBlocked && approvalDiagnostic ? (
             <Alert severity="warning">
-              {approvalDiagnostic.message}{' '}
-              {canRetryApprovalRequest
-                ? 'Retry the approval request, then review the Process task.'
-                : approvalDiagnostic.suggestedAction}
+              {approvalDiagnostic.message} {approvalDiagnostic.suggestedAction}
+              {approvalDiagnostic.status === 'WORKFLOW_DEFINITION_MISSING'
+                ? ' An administrator must authorize the required workflow setup first. Once it is authorized, continue setup and refresh the status to find the review task.'
+                : null}
             </Alert>
           ) : props.status?.readiness === 'PUBLICATION_PENDING' ? (
             <Alert severity="info">
@@ -522,7 +522,9 @@ export function AxisInitializationWorkspace(props: AxisInitializationWorkspacePr
                 onClick={props.onInitiate}
                 variant="contained"
               >
-                Retry approval request
+                {approvalDiagnostic?.status === 'WORKFLOW_DEFINITION_MISSING'
+                  ? 'Continue approval setup'
+                  : 'Retry approval request'}
               </Button>
             ) : null}
             {canInitiate ? (
@@ -570,6 +572,7 @@ export function AxisInitializationWorkspace(props: AxisInitializationWorkspacePr
         </Stack>
       </Paper>
       <Dialog
+        aria-labelledby={approvalTitleId}
         fullWidth
         maxWidth="md"
         open={approvalOpen}
@@ -584,72 +587,70 @@ export function AxisInitializationWorkspace(props: AxisInitializationWorkspacePr
           },
         }}
       >
-        <DialogTitle sx={{ p: 0 }}>
-          <Box
-            sx={{
-              bgcolor: 'background.default',
-              borderBottom: 1,
-              borderColor: 'divider',
-              p: { xs: 2.5, sm: 3 },
-            }}
+        <Box
+          sx={{
+            bgcolor: 'background.default',
+            borderBottom: 1,
+            borderColor: 'divider',
+            p: { xs: 2.5, sm: 3 },
+          }}
+        >
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={2}
+            sx={{ alignItems: { xs: 'stretch', sm: 'flex-start' } }}
           >
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              spacing={2}
-              sx={{ alignItems: { xs: 'stretch', sm: 'flex-start' } }}
+            <Box
+              sx={{
+                alignItems: 'center',
+                bgcolor: 'primary.main',
+                borderRadius: 1,
+                color: 'primary.contrastText',
+                display: 'flex',
+                flexShrink: 0,
+                height: 52,
+                justifyContent: 'center',
+                width: 52,
+              }}
             >
-              <Box
-                sx={{
-                  alignItems: 'center',
-                  bgcolor: 'primary.main',
-                  borderRadius: 1,
-                  color: 'primary.contrastText',
-                  display: 'flex',
-                  flexShrink: 0,
-                  height: 52,
-                  justifyContent: 'center',
-                  width: 52,
-                }}
-              >
-                <ShellIcon name="approve" />
-              </Box>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography component="h2" variant="h5">
-                  {review?.title ?? 'Review Axis publication'}
+              <ShellIcon name="approve" />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography component="h2" id={approvalTitleId} variant="h5">
+                {review?.title ?? 'Review Axis publication'}
+              </Typography>
+              {review ? (
+                <Typography color="text.secondary" sx={{ mt: 0.75 }}>
+                  {review.summary}
                 </Typography>
-                {review ? (
-                  <Typography color="text.secondary" sx={{ mt: 0.75 }}>
-                    {review.summary}
-                  </Typography>
-                ) : null}
-                {review ? (
-                  <Stack
-                    direction={{ xs: 'column', sm: 'row' }}
-                    spacing={1}
-                    sx={{ mt: 2 }}
-                  >
-                    <Chip
-                      label={`${review.sourceRole} → ${review.targetRole}`}
-                      sx={{ fontWeight: 800 }}
-                    />
-                    <Chip
-                      label={`${String(reviewedEntityCount ?? 0)} records`}
-                      sx={{ fontWeight: 800 }}
-                    />
-                    <Chip
-                      color={
-                        review.validation.warnings.length > 0 ? 'warning' : 'success'
-                      }
-                      label={`Validation ${review.validation.status}`}
-                      sx={{ fontWeight: 800 }}
-                      variant="outlined"
-                    />
-                  </Stack>
-                ) : null}
-              </Box>
-            </Stack>
-          </Box>
-        </DialogTitle>
+              ) : null}
+              {review ? (
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  spacing={1}
+                  sx={{ mt: 2 }}
+                >
+                  <Chip
+                    label={`${review.sourceRole} → ${review.targetRole}`}
+                    sx={{ fontWeight: 800 }}
+                  />
+                  <Chip
+                    label={`${String(reviewedEntityCount ?? 0)} records`}
+                    sx={{ fontWeight: 800 }}
+                  />
+                  <Chip
+                    color={
+                      review.validation.warnings.length > 0 ? 'warning' : 'success'
+                    }
+                    label={`Validation ${review.validation.status}`}
+                    sx={{ fontWeight: 800 }}
+                    variant="outlined"
+                  />
+                </Stack>
+              ) : null}
+            </Box>
+          </Stack>
+        </Box>
         <DialogContent sx={{ p: 0 }}>
           {review ? (
             <Stack spacing={0}>
@@ -904,7 +905,6 @@ export function AxisInitializationWorkspace(props: AxisInitializationWorkspacePr
         >
           <Button onClick={() => setApprovalOpen(false)}>Cancel</Button>
           <Button
-            autoFocus
             disabled={
               props.busy ||
               props.statusUnavailable ||

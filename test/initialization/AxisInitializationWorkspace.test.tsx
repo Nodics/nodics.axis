@@ -398,6 +398,11 @@ describe('bundled Axis initialization experience', () => {
       screen.getByRole('button', { name: 'Review publication details' }),
     );
     expect(
+      screen.getByRole('dialog', { name: 'Publish the managed Nodics Axis workspace' }),
+    ).toBeVisible();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    expect(
       screen.getByRole('heading', { name: 'What you are approving' }),
     ).toBeVisible();
     expect(
@@ -456,10 +461,17 @@ describe('bundled Axis initialization experience', () => {
         />,
       );
       expect(screen.getByText(new RegExp(missing))).toBeVisible();
+      expect(screen.getByText(/Check Process/)).toBeVisible();
       expect(props.onInitiate).not.toHaveBeenCalled();
-      await userEvent
-        .setup()
-        .click(screen.getByRole('button', { name: 'Retry approval request' }));
+      const action =
+        missing === 'WORKFLOW_DEFINITION_MISSING'
+          ? 'Continue approval setup'
+          : 'Retry approval request';
+      if (missing === 'WORKFLOW_DEFINITION_MISSING')
+        expect(
+          screen.getByText(/must authorize the required workflow setup/),
+        ).toBeVisible();
+      await userEvent.setup().click(screen.getByRole('button', { name: action }));
       expect(props.onInitiate).toHaveBeenCalledOnce();
       expect(props.onApprove).not.toHaveBeenCalled();
       view.rerender(

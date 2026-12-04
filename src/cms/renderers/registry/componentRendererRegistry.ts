@@ -2,7 +2,16 @@ import { lazy, type ComponentType } from 'react';
 
 import type { CmsComponentRendererProps } from '../shared/rendererTypes';
 
+const platformWorkspace = lazy(() =>
+  import('../components/platform/PlatformWorkspaceRenderer').then((module) => ({
+    default: module.PlatformWorkspaceRenderer,
+  })),
+);
+
 export const COMPONENT_RENDERER_REGISTRY = Object.freeze({
+  'axis.component.platform-summary': platformWorkspace,
+  'axis.component.platform-initialize': platformWorkspace,
+  'axis.component.runtime-modules-registry': platformWorkspace,
   'axis.component.dashboard-workspace': lazy(() =>
     import('../components/dashboard/DashboardWorkspaceRenderer').then((module) => ({
       default: module.DashboardWorkspaceRenderer,

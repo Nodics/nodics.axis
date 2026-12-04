@@ -78,7 +78,25 @@ export interface DataReleaseReadinessRepairAction {
   readonly requiresConfirmation: boolean;
 }
 
+/** Evidence for one explicit recovery action offered by the signed Import owner. */
+export interface DataReleaseRecoveryCommand {
+  readonly releaseCode: string;
+  readonly checksum: string;
+  readonly planHash: string;
+  readonly proofDigest: string;
+  readonly expectedExecutionRevision: number;
+  readonly expectedInstallationRevision: number;
+}
+
+export interface DataReleaseRecoveryOffer {
+  readonly label: string;
+  readonly retainedCount: number;
+  readonly missingCount: number;
+  readonly command: DataReleaseRecoveryCommand;
+}
+
 export interface DataReleasePlan {
+  readonly recoverOwnedMembers?: DataReleaseRecoveryCommand;
   readonly continuation?: boolean | undefined;
   readonly executionCode?: string | undefined;
   readonly dataType: DataReleaseType;
@@ -161,6 +179,7 @@ export interface DataReleaseOperationSelection {
 }
 
 export interface DataReleaseExecution {
+  readonly ownerRecovery?: DataReleaseRecoveryOffer;
   readonly code: string;
   readonly status: 'READY' | 'RUNNING' | 'UNCERTAIN' | 'COMPLETED';
   readonly dataType: DataReleaseType;

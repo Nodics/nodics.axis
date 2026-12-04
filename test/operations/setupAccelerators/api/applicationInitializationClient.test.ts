@@ -321,7 +321,7 @@ describe('application initialization client', () => {
     ).rejects.toThrow(/Media dependenc/);
   });
 
-  it.each(['circa', 'agoraapparel', 'agoraelectronics', 'agorahome'])(
+  it.each(['circa', 'agoraapparel', 'agorahome'])(
     'composes the owner unavailable prerequisite diagnostic for %s without fabricating a command',
     async (profileCode) => {
       // Mirrors capabilityRepairProjection(READINESS_VALIDATION_BLOCKED) and its

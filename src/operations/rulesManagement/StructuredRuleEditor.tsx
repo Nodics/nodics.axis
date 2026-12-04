@@ -582,7 +582,11 @@ export function StructuredRuleEditor({
       )}
       <Button
         variant="outlined"
-        disabled={disabled || groups.length >= authoring.limits.maximumRuleGroupsPerSet}
+        disabled={
+          disabled ||
+          authoring.limits.maximumGroupDepth === 0 ||
+          groups.length >= authoring.limits.maximumRuleGroupsPerSet
+        }
         onClick={() => patchGroups([...groups, createGroup(true)])}
       >
         {t('rules.add-group', 'Add group')}

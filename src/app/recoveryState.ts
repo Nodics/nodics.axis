@@ -39,11 +39,11 @@ const recoveryContent: Record<RecoveryKind, RecoveryContent> = {
     action: 'Retry session',
   },
   configuration: {
-    eyebrow: 'Deployment configuration',
-    title: 'Axis cannot start safely',
+    eyebrow: 'Workspace setup',
+    title: 'Your workspace could not open',
     description:
-      'BackOffice deployment discovery and enterprise context must be valid before module discovery or authentication begins.',
-    action: 'Retry configuration',
+      'Axis could not load the settings it needs to open your workspace. Try again in a moment. If the problem continues, contact your administrator.',
+    action: 'Try again',
   },
   profile: {
     eyebrow: 'Identity service',
@@ -53,11 +53,11 @@ const recoveryContent: Record<RecoveryKind, RecoveryContent> = {
     action: 'Retry Profile',
   },
   backoffice: {
-    eyebrow: 'Module discovery',
-    title: 'BackOffice registry is unavailable',
+    eyebrow: 'Workspace connection',
+    title: 'Your workspace is temporarily unavailable',
     description:
-      'The recovery workspace remains available, but Axis cannot discover authorized modules right now.',
-    action: 'Retry discovery',
+      'Axis could not load your workspace. Check your connection and try again. If this continues, contact your administrator.',
+    action: 'Try again',
   },
   cms: {
     eyebrow: 'Workspace recovery',
@@ -149,7 +149,7 @@ export function getUnlockErrorMessage(detail?: string): string | undefined {
 
 function networkRecoveryMessage(kind: RecoveryKind): string {
   if (kind === 'backoffice') {
-    return 'Axis could not reach the BackOffice registry. The backend may still be starting, or the service may be temporarily unavailable.';
+    return 'Axis could not reach your workspace. Check your connection or wait a moment and try again.';
   }
   if (kind === 'cms') {
     return 'Axis could not reach CMS content delivery. The backend may still be starting, or CMS may be temporarily unavailable.';

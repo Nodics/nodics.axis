@@ -59,21 +59,21 @@ contract and is never displayed as proof of eligibility.
 The same explicit denial applies to legacy CMS evidence tasks without a
 `decisionContract`; missing eligibility retains their existing decision behavior.
 
-Optional version-1 `reviewContext` carries owner, publicationCode, rootType,
-rootCode and sourceVersion, plus the bounded recorded requestedBy identifier for
-CMS only (1-128 characters, no control or surrounding whitespace). Axis shows this bound context and retains the opaque
-task code as a secondary reference. A Media retained manifest hash is displayed
-as sourceVersion, never converted to a numeric versionId or joined to another
-asset/instance. Approval is access-rights based, including for the requesting
-user. Axis never compares requester/reviewer identities or special-cases admin;
-Process's current eligibility and completion checks remain authoritative.
+Process supplies a version-2 CMS task reference with the publication code, source
+version, website and optional requester. CMS identifies the decision subject
+from the frozen publication attached to that original task. Axis displays its
+kind, code, approval revision, catalogue and affected routes. A page-route review
+must include the matching route dependency at the reviewed source version.
+Language variants share the same website, path, channel and access mode.
 
-CMS publication cards use a neutral CMS label, not a documentation assumption.
-Stored Process context supplies the site, publication, source version and optional
-requester even when application status is unavailable. The current CMS owner
-contract is adapted by Process without changing a pinned decision policy.
-Requester absence stays `not available`, never the reviewer or task assignee.
-Source version and release version remain separate values.
+For a CMS decision, Axis checks the original instance, task and publication,
+requires validated prerequisites, and reads the frozen subject again before
+sending the decision. If the evidence is unavailable or changes, the reviewer
+can refresh the task. Historic version-1 CMS context can still identify the
+website for display. A current version-2 read is required for a CMS decision.
+Other publication owners continue using their typed version-1 context. Media
+keeps its retained manifest hash as the source version. Process checks the
+employee's eligibility and permission when accepting the decision.
 
 Release/source labels are read from authorized bootstrap profiles only for sites
 in the current task projection. Application profiles must uniquely match the

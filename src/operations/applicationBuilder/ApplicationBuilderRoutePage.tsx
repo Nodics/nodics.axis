@@ -339,7 +339,7 @@ function BuilderForm({
             canPrepare={Boolean(
               result?.valid &&
               info.localBuildPresets.includes(input.accelerator) &&
-              input.environment === 'local',
+              input.environment === info.planningOptions.defaultEnvironment,
             )}
           />
         )}

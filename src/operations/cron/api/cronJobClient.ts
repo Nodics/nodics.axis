@@ -8,6 +8,7 @@
  * root LICENSE file or a separate written agreement with Nodics.
  */
 
+import { BackendWorkspaceHttpError } from '../../../app/backendWorkspaceClient';
 import type { AxisModuleConnection } from '../../../bootstrap/publicBootstrap';
 
 export interface CronJobClientConfiguration {
@@ -414,10 +415,17 @@ export async function cronRequest(
         typeof body === 'object' && body !== null && !Array.isArray(body)
           ? (body as Record<string, unknown>)
           : {};
-      throw new Error(
+      const ownerCode =
+        typeof errorBody.code === 'string' &&
+        /^ERR_[A-Za-z0-9_]{1,120}$/.test(errorBody.code)
+          ? errorBody.code
+          : undefined;
+      throw new BackendWorkspaceHttpError(
         response.status === 401 || response.status === 403
           ? 'You do not have access to this Cron operation.'
-          : `Cron request returned HTTP ${String(response.status)}${typeof errorBody.code === 'string' && /^ERR_[A-Za-z0-9_]+$/.test(errorBody.code) ? `. Support code: ${errorBody.code}` : ''}`,
+          : `Cron request returned HTTP ${String(response.status)}${ownerCode ? `. Support code: ${ownerCode}` : ''}`,
+        response.status,
+        ownerCode,
       );
     }
     return body;

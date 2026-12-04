@@ -8,6 +8,11 @@ export const PAGE_RENDERER_REGISTRY = Object.freeze({
       default: module.AuthenticationPageRenderer,
     })),
   ),
+  'axis.page.platform': lazy(() =>
+    import('../pages/PlatformPageRenderer').then((module) => ({
+      default: module.PlatformPageRenderer,
+    })),
+  ),
   'axis.page.dashboard': lazy(() =>
     import('../pages/DashboardPageRenderer').then((module) => ({
       default: module.DashboardPageRenderer,

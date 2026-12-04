@@ -120,6 +120,51 @@ const bootstrapWithDocumentationSource: AxisAuthenticatedBootstrap = {
   ],
 };
 
+function cmsEvidence(
+  taskCode: string,
+  instanceCode: string,
+  publicationCode: string,
+  siteCode: string,
+  sourceVersion: string,
+) {
+  return {
+    contractVersion: 2,
+    taskCode,
+    instanceCode,
+    publicationCode,
+    siteCode,
+    sourceVersion,
+    rootType: 'pageRoute',
+    rootCode: 'serviceRoute',
+    revision: 3,
+    catalogCode: 'contentCatalog',
+    truncated: false,
+    prerequisites: {
+      validated: true,
+      dependencyCount: 1,
+      dependencies: [
+        { schema: 'cmsPageRoute', code: 'serviceRoute', version: sourceVersion },
+      ],
+      mediaCount: 0,
+      media: [],
+    },
+    routes: [
+      {
+        target: {
+          site: siteCode,
+          path: '/service',
+          locale: 'en',
+          channel: 'web',
+          accessMode: 'EMPLOYEE',
+        },
+        page: { code: 'servicePage', name: 'Service' },
+        components: [],
+        changes: { status: 'NEW', navigationChanged: false, components: [] },
+      },
+    ],
+  };
+}
+
 function jsonResponse(data: unknown, code = 'SUC_PROCESS_00000'): Response {
   return new Response(
     JSON.stringify({
@@ -950,6 +995,74 @@ describe('ProcessWorkflowRoutePage', () => {
       ).toBe(true);
     },
   );
+  it('shows owner-validated graph fixes after a rejected save and issues no second command', async () => {
+    const correction = 'A workflow cannot continue after an end step.';
+    const definition = {
+      code: 'local-review',
+      name: 'Local review',
+      status: 'DRAFT',
+      currentVersion: 1,
+      draftRevision: 2,
+      graph: {
+        nodes: [
+          { code: 'end', type: 'END' },
+          { code: 'start', type: 'START' },
+        ],
+        transitions: [{ code: 'start_to_end', source: 'start', target: 'end' }],
+      },
+    };
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      if (init?.method === 'PATCH') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              code: 'ERR_PROCESS_00004',
+              message: 'Process graph validation failed',
+              errors: [
+                {
+                  code: 'TRANSITION_FROM_END_INVALID',
+                  responseCode: '422',
+                  message: correction,
+                },
+                {
+                  code: 'TRANSITION_TO_START_INVALID',
+                  responseCode: 422,
+                  message: 'A start step cannot follow another step.',
+                },
+                { code: 'INTERNAL', responseCode: 500, message: 'Private diagnostic' },
+                { code: 'OTHER', message: 'Unclassified diagnostic' },
+              ],
+            }),
+            { status: 422 },
+          ),
+        );
+      }
+      if (init?.method === 'DELETE') {
+        definition.status = 'PUBLISHED';
+        return Promise.resolve(
+          jsonResponse({ code: 'local-review', status: 'DRAFT_DISCARDED' }),
+        );
+      }
+      const path = new URL(requestUrl(input)).pathname;
+      return Promise.resolve(
+        jsonResponse(path.endsWith('/definitions') ? [definition] : []),
+      );
+    });
+    renderPage('/process/designer');
+    await screen.findByText('Local review');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Remove connection start_to_end' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save designer draft' }));
+    await screen.findByText(correction + ' A start step cannot follow another step.');
+    expect(screen.queryByText(/Private diagnostic|Unclassified diagnostic/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete draft' }));
+    await screen.findByRole('button', { name: 'Archive' });
+    expect(screen.queryByText(correction, { exact: false })).toBeNull();
+    expect(
+      fetcher.mock.calls.filter(([, init]) => init?.method === 'PATCH'),
+    ).toHaveLength(1);
+  });
   it.each(['DRAFT', 'PUBLISHED'])(
     'shows actual connections and keeps %s graph edits within draft save',
     async (status) => {
@@ -2239,21 +2352,14 @@ describe('ProcessWorkflowRoutePage', () => {
       ).toBe(true),
     );
 
-    await user.click(screen.getByRole('button', { name: 'Approve' }));
-    await waitFor(() =>
-      expect(
-        fetchMock.mock.calls.some(([input, init]) => {
-          const body = init?.body;
-          return (
-            requestUrl(input).includes('/tasks/cms-task-1/complete') &&
-            init?.method === 'POST' &&
-            typeof body === 'string' &&
-            body.includes('"approved":true') &&
-            body.includes('"outcome":"approved-from-axis"')
-          );
-        }),
-      ).toBe(true),
-    );
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    expect(
+      fetchMock.mock.calls.some(
+        ([input, init]) =>
+          requestUrl(input).includes('/tasks/cms-task-1/complete') &&
+          init?.method === 'POST',
+      ),
+    ).toBe(false);
 
     await user.click(screen.getByRole('combobox', { name: 'Published workflow' }));
     await user.click(
@@ -2597,6 +2703,18 @@ describe('ProcessWorkflowRoutePage', () => {
     };
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = requestUrl(input);
+      if (url.endsWith('/cms-review'))
+        return Promise.resolve(
+          jsonResponse(
+            cmsEvidence(
+              'circa-review',
+              'cmsPublicationApproval-circa',
+              'cmsBaseline_circa_0_0_2',
+              'circa',
+              '0',
+            ),
+          ),
+        );
       if (url.includes('/applications/circa/initialization')) {
         if (scenario === 'unavailable')
           return Promise.resolve(new Response('{}', { status: 503 }));
@@ -2636,11 +2754,10 @@ describe('ProcessWorkflowRoutePage', () => {
                   status: 'OPEN',
                   assignee: 'review-queue',
                   reviewContext: {
-                    contractVersion: 1,
+                    contractVersion: 2,
                     owner: 'cms',
                     publicationCode: 'cmsBaseline_circa_0_0_2',
-                    rootType: 'site',
-                    rootCode: 'circa',
+                    siteCode: 'circa',
                     sourceVersion: '0',
                     ...(scenario === 'no-requester'
                       ? {}
@@ -2666,6 +2783,9 @@ describe('ProcessWorkflowRoutePage', () => {
       .click(screen.getByRole('button', { name: 'Review evidence' }));
     expect(screen.getByText('cmsBaseline_circa_0_0_2')).toBeVisible();
     expect(screen.getAllByText('circa', { selector: 'p' })[0]).toBeVisible();
+    expect(
+      screen.getByRole('article', { name: /cmsBaseline_circa_0_0_2|circa-review/ }),
+    ).toBeVisible();
     expect(screen.getByText('0', { selector: 'p' })).toBeVisible();
     if (['matched', 'no-requester'].includes(scenario)) {
       expect(
@@ -2687,7 +2807,9 @@ describe('ProcessWorkflowRoutePage', () => {
       ).not.toBeInTheDocument();
     }
     expect(screen.queryByText('Documentation publication')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled(),
+    );
     if (scenario === 'no-requester')
       expect(screen.getByText(/Requested by not available/)).toBeVisible();
     else
@@ -2706,25 +2828,32 @@ describe('ProcessWorkflowRoutePage', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
       Promise.resolve(
         jsonResponse(
-          requestUrl(input).includes('/tasks')
-            ? [
-                {
-                  code: 'authored-page-task',
-                  instanceCode: 'cmsPublicationApproval-authored-page',
-                  nodeCode: 'publicationReview',
-                  status: 'OPEN',
-                  reviewContext: {
-                    contractVersion: 1,
-                    owner: 'cms',
-                    publicationCode: 'authored-page-publication',
-                    rootType: 'site',
-                    rootCode: 'businessWebsite',
-                    sourceVersion: '7',
-                    requestedBy: 'contentAuthor',
+          requestUrl(input).endsWith('/cms-review')
+            ? cmsEvidence(
+                'authored-page-task',
+                'cmsPublicationApproval-authored-page',
+                'authored-page-publication',
+                'businessWebsite',
+                '7',
+              )
+            : requestUrl(input).includes('/tasks')
+              ? [
+                  {
+                    code: 'authored-page-task',
+                    instanceCode: 'cmsPublicationApproval-authored-page',
+                    nodeCode: 'publicationReview',
+                    status: 'OPEN',
+                    reviewContext: {
+                      contractVersion: 2,
+                      owner: 'cms',
+                      publicationCode: 'authored-page-publication',
+                      siteCode: 'businessWebsite',
+                      sourceVersion: '7',
+                      requestedBy: 'contentAuthor',
+                    },
                   },
-                },
-              ]
-            : [],
+                ]
+              : [],
         ),
       ),
     );
@@ -2742,11 +2871,74 @@ describe('ProcessWorkflowRoutePage', () => {
     expect(screen.queryByText('Release version')).toBeNull();
     expect(screen.queryByText('Release status')).toBeNull();
     expect(screen.queryByText(/Profile not available/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled(),
+    );
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(
       false,
     );
   });
+
+  it.each(['wrong-task', 'changed-revision'])(
+    'holds CMS completion when owner evidence changes: %s',
+    async (scenario) => {
+      const task = {
+        code: 'review',
+        nodeCode: 'publicationReview',
+        instanceCode: 'cmsPublicationApproval-site',
+        status: 'OPEN',
+        reviewContext: {
+          contractVersion: 2,
+          owner: 'cms',
+          publicationCode: 'publication',
+          siteCode: 'site',
+          sourceVersion: '1',
+        },
+      };
+      const evidence = cmsEvidence(
+        task.code,
+        task.instanceCode,
+        'publication',
+        'site',
+        '1',
+      );
+      let reads = 0;
+      const mock = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+        const url = requestUrl(input);
+        if (url.endsWith('/cms-review')) {
+          reads++;
+          return Promise.resolve(
+            jsonResponse({
+              ...evidence,
+              ...(scenario === 'wrong-task'
+                ? { taskCode: 'other' }
+                : { revision: reads === 1 ? 3 : 4 }),
+            }),
+          );
+        }
+        return Promise.resolve(jsonResponse(url.includes('/tasks?') ? [task] : []));
+      });
+      renderPage('/process/tasks');
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Review evidence' }),
+      );
+      const approve = screen.getByRole('button', { name: 'Approve' });
+      if (scenario === 'wrong-task') {
+        expect(
+          await screen.findByText(
+            /Frozen CMS review evidence is unavailable. Use Refresh task evidence/,
+          ),
+        ).toBeVisible();
+        expect(approve).toBeDisabled();
+      } else {
+        expect(await screen.findByText('Page route · serviceRoute')).toBeVisible();
+        await userEvent.click(approve);
+        await waitFor(() => expect(reads).toBe(2));
+        await waitFor(() => expect(approve).toBeDisabled());
+      }
+      expect(mock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    },
+  );
 
   it('shows documentation approvals as a focused work queue on the tasks route', async () => {
     const user = userEvent.setup();
@@ -2755,6 +2947,18 @@ describe('ProcessWorkflowRoutePage', () => {
       .mockImplementation((input, init) => {
         const url = requestUrl(input);
         const method = init?.method ?? 'GET';
+        if (url.endsWith('/cms-review'))
+          return Promise.resolve(
+            jsonResponse(
+              cmsEvidence(
+                'cms-task-1',
+                'cmsPublicationApproval-publication-1',
+                'publication-1',
+                'frameworkdocs',
+                '0',
+              ),
+            ),
+          );
         if (method === 'POST' && url.includes('/tasks/cms-task-1/complete')) {
           return Promise.resolve(
             jsonResponse({
@@ -2796,11 +3000,10 @@ describe('ProcessWorkflowRoutePage', () => {
                 assignee: 'admin',
                 status: 'OPEN',
                 reviewContext: {
-                  contractVersion: 1,
+                  contractVersion: 2,
                   owner: 'cms',
                   publicationCode: 'publication-1',
-                  rootType: 'site',
-                  rootCode: 'frameworkdocs',
+                  siteCode: 'frameworkdocs',
                   sourceVersion: '0',
                   requestedBy: 'author',
                 },
@@ -2835,6 +3038,7 @@ describe('ProcessWorkflowRoutePage', () => {
     expect(screen.getByText('Review before decision')).toBeInTheDocument();
     expect(screen.getByText('Staged profile')).toBeInTheDocument();
     expect(screen.getByText('Target site')).toBeInTheDocument();
+    expect(await screen.findByText('Page route · serviceRoute')).toBeVisible();
     expect(screen.getByText('Decision available')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Approve' }));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildRuntimeConfig } from '../../vite.config';
+import { buildRuntimeConfig, loadBrowserTls } from '../../vite.config';
 
 const validEnvironment = {
   AXIS_BACKOFFICE_BASE_URL: 'https://backoffice.example.com/',
@@ -75,4 +75,11 @@ describe('Axis environment configuration', () => {
   ])('rejects %s', (_caseName, environment) => {
     expect(() => buildRuntimeConfig(environment)).toThrow();
   });
+});
+
+it('uses the existing pair of private Nodics TLS launch paths', () => {
+  expect(loadBrowserTls({})).toBeUndefined();
+  expect(() => loadBrowserTls({ NODICS_HTTPS_KEY_FILE: '/private/test.key' })).toThrow(
+    'Supply both Nodics HTTPS launch paths',
+  );
 });
