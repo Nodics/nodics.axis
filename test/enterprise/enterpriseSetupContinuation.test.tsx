@@ -51,7 +51,11 @@ const presentation: EnterpriseSetupPresentation = {
     COMPLETE: 'Setup complete',
   },
   administratorStatuses: { PENDING: 'Administrator setup pending' },
-  reasons: { ADMIN_PENDING: 'Administrator setup needs completion.' },
+  reasons: {
+    ADMIN_PENDING: 'Administrator setup needs completion.',
+    SETUP_PROGRESS: '{count} of 2 setup steps confirmed.',
+    CHECK_NOMINATION: 'Do not send another invitation.',
+  },
 };
 
 async function inspected(value = snapshot) {
@@ -120,13 +124,14 @@ describe('explicit setup continuation UI', () => {
           ...snapshot.setup,
           state,
           canResume: false,
-          reasonCodes: ['PRIVATE_REASON'],
+          reasonCodes: state === 'HELD' ? ['PRIVATE_REASON'] : [],
         },
       });
       expect(
         screen.queryByRole('button', { name: 'Resume setup' }),
       ).not.toBeInTheDocument();
-      expect(screen.getByText('Setup details are unavailable.')).toBeVisible();
+      if (state === 'HELD')
+        expect(screen.getByText('Setup details are unavailable.')).toBeVisible();
       expect(screen.queryByText('PRIVATE_REASON')).not.toBeInTheDocument();
     },
   );
@@ -236,5 +241,61 @@ describe('explicit setup continuation UI', () => {
       screen.queryByRole('heading', { name: 'Example Repair' }),
     ).not.toBeInTheDocument();
     expect(replacement.inspect).not.toHaveBeenCalled();
+  });
+});
+
+describe('setup recovery evidence', () => {
+  it('holds an uncertain nomination and explains which effect must stay paused', async () => {
+    await inspected({
+      ...snapshot,
+      administrator: { ...snapshot.administrator, status: 'UNCONFIRMED' },
+      setup: {
+        ...snapshot.setup,
+        state: 'HELD',
+        canResume: false,
+        reasonCodes: ['STEP_OUTCOME_UNCONFIRMED'],
+        runtimeReady: true,
+        nominationReady: false,
+        uncertainStep: 'NOMINATION',
+      },
+    });
+    expect(screen.getByText(/1 of 2 setup steps confirmed/)).toHaveTextContent(
+      'Do not send another invitation',
+    );
+    expect(screen.queryByRole('button', { name: 'Resume setup' })).toBeNull();
+  });
+  it.each([
+    { ...complete, enterprise: { ...complete.enterprise, tenantCode: 'other' } },
+    {
+      ...complete,
+      administrator: { ...complete.administrator, email: 'other@example.org' },
+    },
+    { ...complete, setup: { ...complete.setup, revision: 3 } },
+    { ...complete, setup: { ...complete.setup, runtimeReady: false } },
+    { ...complete, setup: { ...complete.setup, reasonCodes: ['UNCONFIRMED'] } },
+    {
+      ...complete,
+      administrator: { ...complete.administrator, status: 'UNCONFIRMED' },
+    },
+    { ...complete, administrator: { ...complete.administrator, status: 'READY' } },
+    snapshot,
+  ])('refuses a stale or contradictory completion %#', async (result) => {
+    await expect(
+      resumeEnterpriseSetup(
+        { inspect: vi.fn(), resume: vi.fn().mockResolvedValue(result) },
+        snapshot,
+      ),
+    ).rejects.toThrow();
+  });
+  it('keeps a mismatched inspection unconfirmed and never resends', async () => {
+    const { owner, user } = await inspected();
+    owner.inspect.mockResolvedValue({
+      ...complete,
+      setup: { ...complete.setup, revision: 6 },
+    });
+    await user.click(screen.getByRole('button', { name: 'Resume setup' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm continuation' }));
+    expect(await screen.findByText(presentation.uncertainMessage)).toBeVisible();
+    expect(owner.resume).toHaveBeenCalledTimes(1);
   });
 });

@@ -1013,10 +1013,13 @@ describe('Schema Workbench API client', () => {
 
   it('deletes through the canonical schema API with a selected-record identity', async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ code: 'SUC_DBS_00000' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
+      new Response(
+        JSON.stringify({ code: 'SUC_DEL_00000', result: { deletedCount: 1 } }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
     );
 
     await expect(
@@ -1070,7 +1073,7 @@ describe('Schema Workbench API client', () => {
     );
 
     const deleteRequest = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ code: 'SUC_DEL_00000' }), {
+      new Response(JSON.stringify({ code: 'SUC_DEL_00000', result: { n: 1 } }), {
         headers: { 'Content-Type': 'application/json' },
       }),
     );
@@ -1233,9 +1236,15 @@ describe('Schema Workbench API client', () => {
       },
     };
     const request = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ code: 'SUC_DBS_00000' }), {
-        headers: { 'Content-Type': 'application/json' },
-      }),
+      new Response(
+        JSON.stringify({
+          code: 'SUC_DBS_00000',
+          data: { code: 'SUC_DEL_00000', result: { deletedCount: 2 } },
+        }),
+        {
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
     );
 
     await bulkDeleteWorkbenchRecords(
@@ -1849,4 +1858,90 @@ it('explains a failed record read without reporting an empty result or replaying
     ),
   ).rejects.toThrow('The requested data could not be loaded. Try again to reconnect.');
   expect(request).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  { code: 'SUC_DEL_00000' },
+  { code: 'ERR_DEL_00000', result: { deletedCount: 1 } },
+  { code: 'SUC_DEL_00000', failed: true, result: { deletedCount: 1 } },
+  { code: 'SUC_DEL_00000', result: { acknowledged: false, deletedCount: 1 } },
+  { code: 'SUC_DEL_00000', result: { deletedCount: 0 } },
+  { code: 'SUC_DEL_00000', result: { deletedCount: 2 } },
+  { code: 'SUC_DEL_00000', result: { deletedCount: 1, n: 0 } },
+  { code: 'SUC_DEL_00000', data: { deletedCount: 1 }, result: { deletedCount: 1 } },
+])('never confirms a refused or ambiguous single removal %j', async (body) => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json(body));
+  await expect(
+    deleteWorkbenchRecord(
+      connection,
+      address,
+      { code: 'DXB' },
+      configuration,
+      'axis-delete-check',
+      fetcher,
+    ),
+  ).rejects.toThrow();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it('refuses partial bulk removal without sending another command', async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+    Response.json({
+      code: 'SUC_DBS_00000',
+      data: { code: 'SUC_DEL_00000', result: { deletedCount: 1 } },
+    }),
+  );
+  await expect(
+    bulkDeleteWorkbenchRecords(
+      connection,
+      address,
+      [{ code: 'DXB' }, { code: 'AUH' }],
+      configuration,
+      'axis-bulk-check',
+      fetcher,
+    ),
+  ).rejects.toThrow(/inspect/i);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it('rejects a clear preview contradicted by a live reference', async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+    json({
+      targetCount: 1,
+      blocked: false,
+      relationships: [
+        {
+          sourceModule: 'profile',
+          sourceSchema: 'contact',
+          field: 'address',
+          policy: 'RESTRICT',
+          referenceCount: 1,
+        },
+      ],
+    }),
+  );
+  await expect(
+    previewWorkbenchDeleteImpact(
+      connection,
+      address,
+      { code: 'DXB' },
+      configuration,
+      fetcher,
+    ),
+  ).rejects.toThrow(/inconsistent/);
+});
+it.each([
+  { code: 'OTHER' },
+  { matchedCount: 2, models: [{ code: 'DXB' }] },
+  { acknowledged: false, models: [{ code: 'DXB' }] },
+])('refuses mismatched update evidence %j', async (result) => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(json(result));
+  await expect(
+    updateWorkbenchRecord(
+      connection,
+      address,
+      { code: 'DXB' },
+      { city: 'Dubai' },
+      configuration,
+      fetcher,
+    ),
+  ).rejects.toThrow(/persisted record/);
 });

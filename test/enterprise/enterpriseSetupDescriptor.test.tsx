@@ -376,6 +376,7 @@ describe('generic workspace integration', () => {
     async (outcome) => {
       const completed = {
         ...payload,
+        administrator: { ...payload.administrator, status: 'PENDING' },
         setup: { revision: 5, state: 'COMPLETE', canResume: false, reasonCodes: [] },
       };
       let resolveWrite!: (value: Response) => void;

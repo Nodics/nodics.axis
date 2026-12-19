@@ -20,7 +20,14 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { WorkspaceContainer } from '../../../app/shell/ShellPrimitives';
 import { BackendWorkspaceHttpError } from '../../../app/backendWorkspaceClient';
 import type { AxisRuntimeConfig } from '../../../runtime/runtimeConfig';
@@ -136,7 +143,26 @@ export function EmployeeRegistrationRoutePage({
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-  const copy = workspace?.presentation;
+  // A public translation is valid only for the exact Profile wording it reviewed.
+  // Route targets, endpoints, proof and user-entered text never enter this lookup.
+  const copy = useMemo(() => {
+    if (!workspace) return undefined;
+    const prefix =
+      journey === 'registration'
+        ? 'profile.employee-registration.'
+        : 'profile.employee-recovery.';
+    const localized = { ...workspace.presentation };
+    for (const field of Object.keys(localized) as (keyof typeof localized)[]) {
+      if (field === 'title' || field.endsWith('Path')) continue;
+      const original = workspace.presentation[field];
+      const key = prefix + field.toLowerCase();
+      if (original && format(key + '.source', '') === original) {
+        const translated = format(key, original);
+        if (translated.trim()) localized[field] = translated;
+      }
+    }
+    return localized;
+  }, [format, journey, workspace]);
   const stage = progress?.stage;
   const existingAccount = stage === 'EXISTING_ACCOUNT';
   const reset = stage === 'RESET_PASSWORD' || stage === 'RESETTING';
@@ -392,6 +418,12 @@ export function EmployeeRegistrationRoutePage({
                     {email}
                   </Box>
                 </Typography>
+                {progress.confirmationUnavailable &&
+                  copy.confirmationUnavailableMessage && (
+                    <Alert severity="warning">
+                      {copy.confirmationUnavailableMessage}
+                    </Alert>
+                  )}
                 {stage !== 'DETAILS' && stage !== 'RESET_PASSWORD' && (
                   <Alert
                     severity={

@@ -598,6 +598,88 @@ export function createDocumentationGovernanceClient(
           fetchImplementation,
         ),
       ),
+    managedPages: async (
+      records: DocumentationRecordPack,
+      action: 'preview' | 'apply' | 'rollback',
+      reviewed?: { checksum: string; auditCode: string },
+    ) => {
+      const source = record(records.sourceContext, 'documentation source');
+      if (!source.site || !source.catalog || (action !== 'preview' && !reviewed))
+        throw new Error('Choose a site and review its current pages first.');
+      const envelope = record(
+        await request(
+          connection,
+          configuration,
+          '/migration/' + action,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              kind: 'documentation',
+              siteCode: source.site,
+              catalogCode: source.catalog,
+              ...(action !== 'preview'
+                ? {
+                    confirmed: true,
+                    checksum: reviewed?.checksum,
+                    auditCode: reviewed?.auditCode,
+                  }
+                : {}),
+            }),
+          },
+          fetchImplementation,
+        ),
+        'migration',
+      );
+      const result = record(
+        envelope.code === 'SUC_SYS_00000' ? envelope.data : envelope,
+        'migration evidence',
+      );
+      const { checksum, auditCode, status, items, product } = result;
+      if (
+        typeof checksum !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(checksum) ||
+        auditCode !== 'cmsDocs_' + checksum ||
+        typeof auditCode !== 'string' ||
+        typeof status !== 'string' ||
+        typeof product !== 'string' ||
+        !Array.isArray(items) ||
+        ![
+          'PREVIEW',
+          'NO_CHANGES',
+          'APPLYING',
+          'APPLIED',
+          'ROLLING_BACK',
+          'ROLLED_BACK',
+        ].includes(status) ||
+        (action !== 'preview' &&
+          (reviewed?.checksum !== checksum ||
+            status !== (action === 'apply' ? 'APPLIED' : 'ROLLED_BACK')))
+      )
+        throw new Error('CMS could not confirm the selected migration.');
+      return {
+        checksum,
+        auditCode,
+        status,
+        product,
+        items: items.map((entry: unknown) => {
+          const item = record(entry, 'page evidence');
+          if (
+            typeof item.code !== 'string' ||
+            typeof item.documentId !== 'string' ||
+            typeof item.status !== 'string' ||
+            typeof item.sourceChecksum !== 'string' ||
+            !/^[a-f0-9]{64}$/.test(item.sourceChecksum)
+          )
+            throw new Error('Incomplete page evidence.');
+          return {
+            code: item.code,
+            documentId: item.documentId,
+            status: item.status,
+            sourceChecksum: item.sourceChecksum,
+          };
+        }),
+      };
+    },
     migrationPlan: async (records: DocumentationRecordPack = {}) =>
       parseMigrationPlan(
         await request(

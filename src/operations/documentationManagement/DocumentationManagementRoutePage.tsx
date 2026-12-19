@@ -497,9 +497,15 @@ function GovernancePanel({
     },
   });
   const migration = useMutation({
-    mutationFn: async () => {
+    mutationFn: async ({
+      action,
+      reviewed,
+    }: {
+      action: 'preview' | 'apply' | 'rollback';
+      reviewed?: { checksum: string; auditCode: string };
+    }) => {
       if (!client) throw new Error('CMS documentation governance is unavailable');
-      return client.migrationPlan(recordPack);
+      return client.managedPages(recordPack, action, reviewed);
     },
   });
   const busy =
@@ -568,7 +574,7 @@ function GovernancePanel({
               disabled={!connectionAvailable || busy}
               startIcon={<ShellIcon name="import" />}
               variant="outlined"
-              onClick={() => migration.mutate()}
+              onClick={() => migration.mutate({ action: 'preview' })}
             >
               Migration
             </Button>
@@ -720,11 +726,49 @@ function GovernancePanel({
             ) : null}
             {migration.data ? (
               <Chip
-                label={`${String(migration.data.recordCount)} migration records`}
+                label={`${String(migration.data.items.length)} migration records`}
                 size="small"
               />
             ) : null}
           </Stack>
+          {migration.data && (
+            <Stack spacing={1}>
+              <Typography>
+                {migration.data.product} · {migration.data.status}
+              </Typography>
+              <Typography>
+                Only management of these Staged pages changes. Publication requires its
+                own review.
+              </Typography>
+              {migration.data.items.map((item) => (
+                <Typography key={item.code} sx={{ overflowWrap: 'anywhere' }}>
+                  {item.documentId} · {item.status} · {item.sourceChecksum}
+                </Typography>
+              ))}
+              {['PREVIEW', 'APPLYING'].includes(migration.data.status) && (
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    migration.mutate({ action: 'apply', reviewed: migration.data })
+                  }
+                >
+                  {migration.data.status === 'PREVIEW'
+                    ? 'Approve and enable editing'
+                    : 'Resume enabling editing'}
+                </Button>
+              )}
+              {['APPLIED', 'ROLLING_BACK'].includes(migration.data.status) && (
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    migration.mutate({ action: 'rollback', reviewed: migration.data })
+                  }
+                >
+                  Restore previous page management
+                </Button>
+              )}
+            </Stack>
+          )}
         </Paper>
       </Box>
     </Stack>
@@ -3833,6 +3877,11 @@ export function DocumentationManagementRoutePage(
         />
       ) : selectedSource && activeTab === 'governance' ? (
         <GovernancePanel
+          key={JSON.stringify([
+            sourceContext,
+            props.runtime.enterpriseCode,
+            connection?.endpoint,
+          ])}
           client={client}
           connectionAvailable={Boolean(connection)}
           model={model}

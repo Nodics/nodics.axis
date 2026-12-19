@@ -1156,7 +1156,8 @@ function WasteReviewRoutePage(props: WasteManagementRoutePageProps) {
                             {selected.metadata.outcomeDelivery.diagnostic.code}
                           </Typography>
                         )}
-                        {outcomeNotification.retryAllowed === true &&
+                        {operations?.canApprove &&
+                          outcomeNotification.retryAllowed === true &&
                           workspaceLabels.outcomeRetry && (
                             <Button
                               disabled={busy || detailLoading || detailFailed}

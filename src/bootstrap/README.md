@@ -114,3 +114,7 @@ permissions from the self-read. Parser, transport, cancellation and shell tests
 are in `currentEnterpriseDisplay.test.ts`, `useCurrentEnterpriseDisplay.test.tsx`
 and `AppShell.test.tsx`. Existing native owner requests may supply the current
 session generation to signal HTTP 401 to App; HTTP 403 stays a local denial.
+
+## Current readiness receipts
+
+The inspector checks the reported receipt against the observed state, timestamp, blocker count and BackOffice placement. A mismatched receipt fails the read. Older reports without evidence can still display diagnostic sections. A reported persistence failure leaves the recovery action visible without presenting any source name as a receipt. The suggested action comes from the same owner projection used for the retained snapshot.

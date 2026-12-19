@@ -81,8 +81,11 @@ import {
   importExportAreas,
   isInstallableStatus,
   operationSucceededWithCurrentOnly,
+  ownerReleaseKey,
   releaseKey,
   initializationProfileKey,
+  initializationProfileCurrent,
+  sameInitializationPlan,
   releaseTypes,
   type ImportExportArea,
   type HistoryFilter,
@@ -120,6 +123,16 @@ function createPlan(
     return Object.freeze({
       dataType: type,
       releaseCodes: Object.freeze(releaseCodes),
+      ...(type === 'sample' &&
+      releases.every((item) => /^[a-f0-9]{64}$/.test(item.checksum))
+        ? {
+            expectedChecksums: Object.freeze(
+              Object.fromEntries(
+                releases.map((item) => [item.releaseCode as string, item.checksum]),
+              ),
+            ),
+          }
+        : {}),
       expectedReleases: Object.freeze(
         Object.fromEntries(
           releases.map((release) => [release.releaseCode as string, release.version]),
@@ -183,7 +196,7 @@ function mergeDataReleaseDryRuns(
   const dryRuns = results
     .map((result) => result.dryRun)
     .filter((dryRun): dryRun is DataReleaseDryRunSummary => Boolean(dryRun));
-  if (dryRuns.length === 0) return undefined;
+  if (dryRuns.length === 0 || dryRuns.length !== results.length) return undefined;
   return Object.freeze({
     mode: 'VALIDATE',
     validationOnly: dryRuns.every((dryRun) => dryRun.validationOnly),
@@ -296,7 +309,9 @@ async function executeDataReleaseOperationBySource(
   configuration: DataReleaseClientConfiguration,
   request: DataReleaseOperationRequest,
   isCurrent: () => boolean,
-): Promise<DataReleaseOperationResult> {
+): Promise<
+  DataReleaseOperationResult & { readonly owners: readonly AcknowledgedImportBatch[] }
+> {
   const results: DataReleaseOperationResult[] = [],
     acknowledged: AcknowledgedImportBatch[] = [];
   const releaseType = request.releaseType;
@@ -356,6 +371,7 @@ async function executeDataReleaseOperationBySource(
     }
   }
   return Object.freeze({
+    owners: Object.freeze(acknowledged),
     executions: Object.freeze(
       results.flatMap((result) => (result.execution ? [result.execution] : [])),
     ),
@@ -364,6 +380,146 @@ async function executeDataReleaseOperationBySource(
     releases: Object.freeze(results.flatMap((result) => result.releases)),
     dryRun: mergeDataReleaseDryRuns(releaseType, configuration.enterpriseCode, results),
   });
+}
+
+/** Displays only a correlated response from one receiver. Never infer a run for skipped prerequisites. */
+function ReleaseTrace({
+  batch,
+  inspect,
+}: {
+  readonly batch: AcknowledgedImportBatch;
+  readonly inspect?: ((runId: string) => void) | undefined;
+}) {
+  const { connection, result } = batch;
+  const selection = result.selection;
+  if (!selection?.dependencies?.length) return null;
+  const rows = new Map(result.releases.map((item) => [ownerReleaseKey(item), item]));
+  const pins = new Map(selection.prerequisites.map((item) => [item.releaseCode, item]));
+  return (
+    <Box component="details" sx={{ my: 1, overflowWrap: 'anywhere' }}>
+      <Typography component="summary" sx={{ cursor: 'pointer' }}>
+        Release details · {connection.server ?? connection.instanceId} ·{' '}
+        {connection.runtimeRole?.publication ?? connection.environment}
+      </Typography>
+      <Typography variant="body2">
+        Original owner response for this workspace. Only local dependencies are shown.
+        Validation does not install data.
+      </Typography>
+      <Box component="ol">
+        {selection.dependencies.map((node) => {
+          const row = rows.get(node.releaseCode);
+          const pin = row ?? pins.get(node.releaseCode);
+          const conflict =
+            row?.installedVersion === pin?.version &&
+            !!row?.installedChecksum &&
+            row.installedChecksum !== pin?.checksum;
+          const decision = result.dryRun?.outcomes.find(
+            (item) => item.releaseCode === node.releaseCode,
+          );
+          const execution = result.execution;
+          const recovery = execution?.ownerRecovery;
+          const eligible =
+            execution?.canContinue &&
+            recovery &&
+            recovery.command.releaseCode === node.releaseCode &&
+            recovery.command.checksum === pin?.checksum &&
+            recovery.command.planHash === execution.planHash &&
+            recovery.command.expectedExecutionRevision === execution.revision &&
+            execution.expectedReleases[node.releaseCode] === pin?.version;
+          const followUps =
+            result.dryRun?.publicationFollowUps.filter(
+              (item) => item.releaseCode === node.releaseCode,
+            ) ?? [];
+          return (
+            <Box component="li" key={node.releaseCode} sx={{ mb: 1 }}>
+              <Typography>
+                {selection.requestedReleaseCodes.includes(node.releaseCode)
+                  ? 'Selected'
+                  : 'Required'}{' '}
+                · {node.releaseCode} · {pin?.version}
+              </Typography>
+              <Typography variant="body2">Source checksum · {pin?.checksum}</Typography>
+              {pin && (
+                <Typography variant="body2">
+                  Owner · {pin.moduleName} · {pin.dataType}
+                </Typography>
+              )}
+              {decision && (
+                <Typography>
+                  {decision.operation} · {decision.nextAction}
+                </Typography>
+              )}
+              {row?.installedChecksum && (
+                <Typography variant="body2">
+                  Installed checksum · {row.installedChecksum}
+                </Typography>
+              )}
+              {row?.readiness?.blockers.map((blocker, index) => (
+                <Typography key={index}>
+                  {blocker.owner} · {blocker.message} ·{' '}
+                  {blocker.disabledReason ?? blocker.action}
+                </Typography>
+              ))}
+              {eligible && recovery && (
+                <Typography>
+                  {recovery.label} · {recovery.retainedCount} retained ·{' '}
+                  {recovery.missingCount} missing. Check preparation {execution.code}{' '}
+                  below for current availability.
+                </Typography>
+              )}
+              {node.requires.length > 0 && (
+                <Typography>Requires {node.requires.join(', ')}</Typography>
+              )}
+              {row ? (
+                <>
+                  <Typography>
+                    {row.displayName} · {row.status.replaceAll('_', ' ')}{' '}
+                    {row.installedVersion}
+                  </Typography>
+                  {conflict && (
+                    <Alert severity="warning">
+                      Installed contents differ at this version. Inspect the original
+                      run before taking action.
+                    </Alert>
+                  )}
+                  {row.readiness?.nextAction && (
+                    <Typography>{row.readiness.nextAction}</Typography>
+                  )}
+                  {row.lastRunId && (
+                    <Button
+                      disabled={!inspect}
+                      onClick={() => row.lastRunId && inspect?.(row.lastRunId)}
+                    >
+                      Inspect run {row.lastRunId}
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <Typography>
+                  No receipt returned for this dependency. Check owner history.
+                </Typography>
+              )}
+              {followUps.map((item, index) => (
+                <Typography key={index}>
+                  {item.workflowRequired ? 'Review required' : item.publicationPolicy} ·{' '}
+                  {item.nextAction}
+                </Typography>
+              ))}
+            </Box>
+          );
+        })}
+      </Box>
+      {result.execution ? (
+        <Typography>
+          Preparation {result.execution.code} · {result.execution.nextAction}
+        </Typography>
+      ) : null}
+      <Typography variant="body2">
+        Use only recovery offered by the original owner. This response grants no
+        rollback.
+      </Typography>
+    </Box>
+  );
 }
 
 export function ImportExportRoutePage(props: ImportExportRoutePageProps) {
@@ -830,18 +986,27 @@ export function ImportExportRoutePage(props: ImportExportRoutePageProps) {
   const profileOperation = useMutation({
     retry: false,
     mutationFn: async (request: InitializationProfileOperationRequest) => {
-      const profile =
-        profiles.data.find(
-          (item) => initializationProfileKey(item) === request.profileKey,
-        ) ??
-        request.profilesSnapshot.find(
-          (item) => initializationProfileKey(item) === request.profileKey,
-        );
-      if (request.scope !== currentReadScope.current)
+      const profile = profiles.data.find(
+        (item) => initializationProfileKey(item) === request.profileKey,
+      );
+      const reviewed = request.profilesSnapshot.find(
+        (item) => initializationProfileKey(item) === request.profileKey,
+      );
+      if (
+        request.scope !== currentReadScope.current ||
+        !profile ||
+        !reviewed ||
+        !sameInitializationPlan(reviewed, profile)
+      )
         throw new Error(
           'Source information changed. Refresh data and review this profile before another command.',
         );
-      if (!profile?.allowedActions?.includes(request.mode))
+      if (
+        profile.blocked ||
+        profile.status === 'BLOCKED' ||
+        profile.status === 'RUNNING' ||
+        !profile.allowedActions?.includes(request.mode)
+      )
         throw new Error('Your current access does not allow this setup action.');
       const profileConnection = request.connection;
       try {
@@ -854,10 +1019,10 @@ export function ImportExportRoutePage(props: ImportExportRoutePageProps) {
         if (
           result.profileCode !== request.profileCode ||
           result.mode !== request.mode.toUpperCase() ||
-          initializationProfileKey({
+          !sameInitializationPlan(reviewed, {
             ...result.profile,
             catalogueSource: request.connection,
-          }) !== request.profileKey
+          })
         )
           throw new Error(
             'The setup response does not match the original owner request. Inspect current owner state before another attempt.',
@@ -919,9 +1084,11 @@ export function ImportExportRoutePage(props: ImportExportRoutePageProps) {
   const profileOrigin = profileRequest
     ? profiles.origins.get(profileRequest.profileKey)
     : undefined;
+  const confirmedProfile = profileOperation.data?.profile;
   const profileReadVerified =
     profileOperationIsCurrent &&
-    profileOperation.data?.profile.status === 'CURRENT' &&
+    confirmedProfile &&
+    initializationProfileCurrent(confirmedProfile) &&
     Boolean(
       profileRequest &&
       profileOrigin &&
@@ -935,9 +1102,8 @@ export function ImportExportRoutePage(props: ImportExportRoutePageProps) {
       ) &&
       profiles.data.some(
         (profile) =>
-          initializationProfileKey(profile) === profileRequest.profileKey &&
-          profile.status === 'CURRENT' &&
-          !profile.blocked,
+          initializationProfileCurrent(profile) &&
+          sameInitializationPlan(confirmedProfile, profile),
       ),
     );
   const priorCommand =
@@ -1133,6 +1299,29 @@ export function ImportExportRoutePage(props: ImportExportRoutePageProps) {
             </Tabs>
           </Box>
 
+          {operationIsCurrent &&
+            operation.isSuccess &&
+            area === operation.data.dataType &&
+            operation.data.owners.map((batch) => {
+              const current = importHistoryConnection(
+                props.bootstrap,
+                batch.connection.instanceId,
+              );
+              const key = dataCatalogueSourceKey(batch.connection);
+              return (
+                <ReleaseTrace
+                  key={key}
+                  batch={batch}
+                  inspect={
+                    current &&
+                    dataCatalogueSourceKey(current) === key &&
+                    !profileOperation.isPending
+                      ? (runId) => inspectOriginalOwner(batch.connection, { runId })
+                      : undefined
+                  }
+                />
+              );
+            })}
           {priorCommand ? (
             <Alert severity="warning">
               An operation used earlier connection information. Its result does not
@@ -1209,6 +1398,13 @@ export function ImportExportRoutePage(props: ImportExportRoutePageProps) {
             !profiles.isError &&
             !profileOperation.isPending ? null : (
               <GuidedInitializationWorkspace
+                unverifiedKey={
+                  profileOperationIsCurrent &&
+                  profileRequest?.mode === 'install' &&
+                  !profileReadVerified
+                    ? profileRequest.profileKey
+                    : undefined
+                }
                 operationIsPending={operation.isPending || profileOperation.isPending}
                 errorMessage={profiles.error?.message}
                 isLoading={

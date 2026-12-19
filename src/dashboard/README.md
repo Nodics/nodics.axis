@@ -29,12 +29,11 @@ scope replacement. These tests do not qualify runtime latency or authorization.
 
 ## Framework business Overview
 
-The current unreleased `axis:core-v001` baseline selects `layout: framework` on
-Overview. `AxisFrameworkOverview` is a separate renderer with isolated queries;
-it does not call application initialization or operational repair APIs.
-Historical numbered-release narratives below describe earlier implementation
-work, not the current import selector. Read the owning Axis manifest/catalogue
-for the selected release and treat installed receipts independently.
+The Axis manifest selects `axis:axisBaseline@0.0.0` as explicit Init data for
+WCMS Staged. Overview uses `layout: framework`. Its renderer uses isolated
+queries and leaves application initialization and operational repair to their
+own workspaces. Inspect any existing receipt before import. A changed checksum
+at the same version requires recovery.
 
 Business outcome: see current accessible business records, reach domain
 dashboards/workspaces directly, and review an authorized Process work sample.
@@ -115,7 +114,7 @@ not production, inactive-domain or full-framework analytics acceptance.
 
 ## Visual Technical presentation
 
-Backend `axis:core-v008` selects `presentation: visual` only for the Technical
+The Axis baseline selects `presentation: visual` only for the Technical
 operational tab. The client rejects arbitrary presentation names and visual
 presentation on summary layouts. Existing compositions and Overview are unchanged.
 The same owner clients, section order, evidence and repair policies are reused.
@@ -137,7 +136,7 @@ unavailable evidence, keyboard navigation and explicit repair confirmation.
 
 ## Complete merged sections
 
-`axis:core-v007` adds Operational pulse and restores the artwork catalogue in
+The Axis baseline includes Operational pulse and the artwork catalogue in
 Applications. Search and category filters apply to that single catalogue; cards
 retain descriptions, backend status, media ownership and the setup-plan drawer.
 Environment guidance, publication progress, attention and documentation remain.
@@ -146,69 +145,29 @@ The six operational boxes reuse authenticated BackOffice readiness evidence and
 authorized workspace links. Missing evidence remains unavailable, never healthy
 or zero by assumption. Overview and Technical are unchanged.
 
-Deploy the client allowlist before importing and publishing v007 through the
-normal Staged/Process/Online flow. Customize section visibility and order only
-through later governed CMS releases. When merging tabs, regression tests must
-compare both source compositions, not just the destination's old sections.
-Route tests cover all six boxes, filtering, setup continuation and read-only
-behavior together. Retaining a second duplicate application list is unnecessary.
+## Applications and recovery
 
-## Complete Applications journey
+The catalogue uses one set of artwork cards. Filters affect the cards while
+summary counts cover the full catalogue. The authorized URL-backed drawer
+shows setup requirements and continuation. Opening it never installs or
+publishes anything. If Media denies a read, retain the neutral brand mark.
+Changing the employee, Enterprise or selected source retires the object URL.
+Returning to a previous selection requires a fresh Media read.
 
-`axis:core-v006` corrects the incomplete v005 merge. Applications retains every
-original setup section: environment notices and remediation guidance, the full
-searchable application/service catalogue with owner artwork and status, and the
-URL-backed setup-plan drawer with its authorized continuation action. Summary,
-publication progress, attention and separate documentation guidance supplement
-that journey. v007 subsequently restores the image-card presentation as the single
-filtered catalogue, with the same setup journey rather than a duplicate list.
-
-Technical retains its existing runtime signals, recovery, blockers, workspaces,
-receipts and timeline. Overview is deferred for a future framework-wide dashboard;
-this release deliberately does not redesign it or change its published composition.
-Do not treat the v005 operational Overview as an accepted future design.
-
-Customize composition through later backend CMS releases. Install v006 in Staged
-and publish the dashboard route through normal Process approval. No customer
-configuration, backend authority or frontend renderer changes are needed. The
-complete-applications regression verifies preserved descriptions, filtering,
-setup requirements and continuation without mutations. Backend tests compare
-against all original Applications references and keep Technical/Overview unchanged.
-
-## Unified Applications view
-
-The immutable backend Axis `core-v005` release merges application metrics,
-search/category controls, one artwork card catalogue, publication progress,
-attention and the existing setup drawer into Applications. Documentation remains
-a separate guidance section and never contributes to application counts.
-The catalogue section provides filters without a duplicate list when the CMS
-also selects the artwork section. Filters affect cards, not whole-catalogue
-summary counts. Attention and cards open the same URL-backed review drawer;
-viewing, filtering and reviewing never install or publish anything.
-
-Overview restores the existing operational dashboard through the CMS tab's
-allowlisted `layout: operational` property, reusing the technical renderer and
-owner clients instead of copying its logic. Technical overview remains available.
-This is an interim restoration, not the future Framework Overview design, and
-does not alter the System & Integrations workspace. Existing approved compositions
-keep their current layout until the new release is installed and published.
-
-Customize tab/section order and visibility through a later governed CMS release.
-The client never borrows sections from another tab or invents missing sections.
-Unknown layouts fail visibly. Focused composition and route tests cover the new
-layout, one catalogue, filtering, shared review and read-only navigation. Backend
-`axisApplicationsDashboard.test.js` checks the graph and immutable checksums.
+Technical uses runtime signals, recovery, blockers, workspaces, receipts and
+the timeline. Customize tab order and visibility through the owning CMS
+composition. Unknown layouts fail visibly. The Framework owner's
+`axisDashboardComposition.test.js` checks the selected graph and layout.
 
 The dashboard route resolves authenticated CMS content using the same delivery
 client, contract validation and renderer registry as other managed Axis pages.
 It must not mount a native dashboard as an unavailable-CMS fallback.
-The framework Axis data module owns the composition in its immutable
-`core-v003` release: one workspace, three tabs and fifteen section records.
+The Axis module owns the workspace, its three tabs and their section records.
 CMS chooses the default tab (Overview in the source release), tab labels,
 descriptions, section headings, presence and ordering. A removed tab is not
 recreated for a URL parameter. Unknown composition fails visibly.
 
-The incremental `core-v004` release adds Operational pulse and Documentation &
+The baseline includes Operational pulse and Documentation &
 guidance. Documentation profiles (DOCUMENTATION or DOCUMENTATION_BUNDLE) never
 contribute to application metrics, distribution, preview strip or application
 catalogue. Blocked, rejected, retired and rolled-back publications require
@@ -252,7 +211,7 @@ for profiles, runtime state, permissions and governed operations.
 Publish later layered CMS records to customize composition; no Kickoff
 configuration or duplicated frontend catalogue is required.
 
-Deployment: install `axis:core-v004` into WCMS Staged through Data Releases,
+Select the Axis baseline in Data Releases on WCMS Staged,
 review the dashboard page graph, request governed publication, and approve it
 through the normal authorized Process journey. Import alone does not change
 Online. Preserve the original baseline; do not patch Online or auto-publish.
@@ -439,3 +398,11 @@ operational source distinct from Staged. Missing, ambiguous or unauthorized owne
 remain unavailable; a valid empty owner result displays zero. Framework owns this
 declaration. `frameworkOverviewModel` and `workbenchMetricAuthority` tests cover
 projection, same-owner discovery and refusal without record reads.
+
+## Runtime communication
+
+Technical Overview expands the existing BackOffice runtime section into per-instance and source-to-receiver observations. Use the returned next action when a node is missing, stale or awaiting restart. A visible connection alone cannot establish current configuration, authorization or successful delivery. The dashboard adds no polling, credentials or replay commands.
+
+## Publishing shortcuts
+
+Use the authenticated navigation and available module connection for each Publishing entry. Keep the explicit legacy placeholder inert. A live approval entry requires the operational Workflow receiver and the admitted inbox, including when nPublish supplies its navigation alias. A CMS workbench or a readiness count cannot substitute for the Publishing route.

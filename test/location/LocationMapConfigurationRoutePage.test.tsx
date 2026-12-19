@@ -72,6 +72,7 @@ const runtime: AxisRuntimeConfig = {
 };
 
 const setupRequiredConfiguration: LocationMapConfiguration = Object.freeze({
+  canSave: true,
   contractVersion: 1,
   revision: 1,
   fallbackAllowed: true,
@@ -287,6 +288,16 @@ describe('LocationMapConfigurationRoutePage', () => {
       setupStatus: 'ACTIVE',
       configured: true,
     });
+  });
+
+  it('holds changes when the owner has not confirmed write access', async () => {
+    const readOnly = { ...setupRequiredConfiguration, canSave: false };
+    mockedLoadEditableLocationMapConfiguration.mockResolvedValueOnce(readOnly);
+    renderPage(configurationNavigation);
+    expect(
+      await screen.findByRole('button', { name: /Save configuration/i }),
+    ).toBeDisabled();
+    expect(mockedSaveLocationMapConfiguration).not.toHaveBeenCalled();
   });
 
   it('opens map configuration with an actionable setup form', async () => {

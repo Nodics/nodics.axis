@@ -1,3 +1,9 @@
+import {
+  publicationWorkspaceSource,
+  publicationInbox,
+  publicationInspectionPath,
+  publishingDestination,
+} from './publicationInspectionNavigation';
 import { useContentDesignerCopy } from './contentDesignerCopy';
 import {
   Accordion,
@@ -1452,21 +1458,26 @@ export function ContentDesignerRoutePage({
     submitPublicationMutation.variables?.scope === operationScope
       ? submitPublicationMutation.data?.publication
       : undefined;
-  const requestInspectionPath =
-    submittedPublication || currentPublicationHold
+  const heldSource =
+    currentPublicationHold &&
+    publicationWorkspaceSource(bootstrap, {
+      server: currentPublicationHold.sourceServer,
+      environment: currentPublicationHold.sourceEnvironment,
+    });
+  const requestInspectionPath = submittedPublication
+    ? publicationInspectionPath(
+        bootstrap,
+        {
+          server: submitPublicationMutation.variables?.sourceServer,
+          environment: submitPublicationMutation.variables?.sourceEnvironment,
+        },
+        submittedPublication.code,
+      )
+    : heldSource?.server && heldSource.environment
       ? '/publishing/requests?' +
         new URLSearchParams({
-          ...(submittedPublication
-            ? { publicationCode: submittedPublication.code }
-            : {}),
-          sourceServer:
-            currentPublicationHold?.sourceServer ??
-            submitPublicationMutation.variables?.sourceServer ??
-            '',
-          sourceEnvironment:
-            currentPublicationHold?.sourceEnvironment ??
-            submitPublicationMutation.variables?.sourceEnvironment ??
-            '',
+          sourceServer: heldSource.server,
+          sourceEnvironment: heldSource.environment,
         }).toString()
       : undefined;
   const metrics = metricsById(data.data, permittedMetrics);
@@ -1535,8 +1546,9 @@ export function ContentDesignerRoutePage({
                     runtimeRoleCode: 'WCMS_STAGED',
                     publicationRole: 'STAGED',
                   })}
-                  canInspectPublishing={authorizedNavigation.some(
-                    (item) => item.route === '/publishing/requests',
+                  canInspectPublishing={publishingDestination(
+                    bootstrap,
+                    '/publishing/requests',
                   )}
                   model={{ ...authoringModel.data, operations: permittedOperations }}
                   disabled={
@@ -2064,9 +2076,7 @@ export function ContentDesignerRoutePage({
                         'The publication request was not confirmed. Inspect Publishing before another command.',
                       )}
                     {requestInspectionPath &&
-                    authorizedNavigation.some(
-                      (item) => item.route === '/publishing/requests',
-                    ) ? (
+                    publishingDestination(bootstrap, '/publishing/requests') ? (
                       <Button component={RouterLink} to={requestInspectionPath}>
                         {designerText('Inspect publication request')}
                       </Button>
@@ -2093,9 +2103,7 @@ export function ContentDesignerRoutePage({
                       {designerText('Publication:')} {submittedPublication.code}
                     </Typography>
                     {requestInspectionPath &&
-                    authorizedNavigation.some(
-                      (item) => item.route === '/publishing/requests',
-                    ) ? (
+                    publishingDestination(bootstrap, '/publishing/requests') ? (
                       <Button
                         component={RouterLink}
                         to={requestInspectionPath}
@@ -2104,10 +2112,7 @@ export function ContentDesignerRoutePage({
                         {designerText('Inspect this request')}
                       </Button>
                     ) : null}
-                    {submittedPublication.workflowRef &&
-                    authorizedNavigation.some(
-                      (item) => item.route === '/process/tasks',
-                    ) ? (
+                    {submittedPublication.workflowRef && publicationInbox(bootstrap) ? (
                       <Button
                         component={RouterLink}
                         to={
@@ -2225,9 +2230,7 @@ export function ContentDesignerRoutePage({
                       {designerText('Choose media')}
                     </Button>
                   ) : null}
-                  {authorizedNavigation.some(
-                    (item) => item.route === '/publishing/requests',
-                  ) ? (
+                  {publishingDestination(bootstrap, '/publishing/requests') ? (
                     <Button
                       component={RouterLink}
                       to="/publishing/requests"
@@ -2236,9 +2239,7 @@ export function ContentDesignerRoutePage({
                       {designerText('Review publication requests')}
                     </Button>
                   ) : null}
-                  {authorizedNavigation.some(
-                    (item) => item.route === '/publishing/status',
-                  ) ? (
+                  {publishingDestination(bootstrap, '/publishing/status') ? (
                     <Button
                       component={RouterLink}
                       to="/publishing/status"

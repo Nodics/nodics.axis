@@ -22,6 +22,19 @@ and available versions at the destination role, select, validate, inspect all
 outcomes/publication follow-ups, then explicitly install. Import completion is
 not approval, Online publication, or business application readiness.
 
+Guided setup shows the Import owner's release blocker, installed and available
+versions, and suggested next action when a plan cannot proceed. A newer installed
+release stays blocked. No approval Sample or automatic retry is offered.
+An installation acknowledgement and a fresh read from the same receiver must
+agree with the reviewed steps and release identities, versions and checksums
+before Axis confirms completion. A different plan under the same profile code
+does not confirm the requested operation.
+
+A successful transport response can include a refused prerequisite. Guided and
+individual validation preserve that owner refusal. Axis displays aggregate release
+counts only for a complete set of owner previews and checks their declared scope
+and totals against the returned release outcomes. No row counts are inferred.
+
 Selection controls and area tabs stay disabled throughout release/profile commands
 and their awaited status refresh. All guided profile commands share this lock,
 including profiles on other destination runtimes; progress and result feedback
@@ -293,3 +306,17 @@ Catalogue and guided setup controls consume nImport `allowedActions` per origina
 Workbench model hints (`sourceModule`, `sourceSchema`, `sourceInstance`) select only one freshly authorized export target, once per mounted owner scope. They never supply a destination endpoint, enterprise override, record data, query or grant. Preview/generation remain explicit and independently owner-authorized. Missing/foreign/ambiguous hints leave normal selection available. Customize through the existing data-operation target resolver, preserving strict source/runtime correlation and no local-table export.
 
 Recorded preparations use the Import owner advertised checkpointed execution mode. Each action advances at most one exact release; owner-scoped receipts survive navigation, reload and runtime restart. The same workbench displays progress and explicit Continue/Reconcile actions. Receipt refresh never posts, failed reads hide stale actions, and permission changes are rechecked by the owner. An original signed Sample receipt can offer a separate action to complete verified missing members. Axis displays the saved and remaining counts and sends the exact proof and receipt revisions only when the operator selects that action. Reconcile continues to inspect the receipt without requesting those writes.
+
+## Record estimates in a release preview
+
+Keep release counts and publication actions separate from optional per-release estimates. Confirm the exact executable outcome, matching release, version, checksum, module and totals. Ignore additional private fields. A missing estimate is release-only. Show conflicts for owner review. Never infer write authority or completed changes from estimated counts.
+
+## Recorded preparation steps
+
+The existing receiver list is the reload path. Refresh reads progress only. Show completed and already-current steps separately from work awaiting confirmation and steps that have not started. A missing or inconsistent step list cannot offer continuation. Use the actual running member for a recovery offer, even if later members were already current. Recheck the receiver, plan, order, revision and completed members on the reply.
+
+### Inspect a release after validation or installation
+
+Open **Release details** for the original runtime. The displayed section, version, source checksum and direct local dependencies come from the same correlated nImport response. Follow **Requires** through the list. An older receiver without graph evidence keeps the existing summary. Separate destinations never share a graph. Closing the authorized workspace removes the trace. A previous acknowledgement count can remain visible to prevent retries.
+
+Compare the installed version with the source and inspect the original run where offered. A dependency omitted by an installation has no returned run evidence. A validation preview can identify required publication review but cannot certify that review. If data differs at the same version, stop and inspect the owner's receipt. Use only the recovery command offered for that original preparation. No graph entry authorizes a retry or rollback.

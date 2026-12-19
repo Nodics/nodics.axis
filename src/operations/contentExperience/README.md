@@ -275,3 +275,17 @@ validation focuses the first missing field and does not send an incomplete reque
 Correcting a field clears its presentation error; optional blank translations still
 use the owner-described default-language fallback. CMS remains the validation and
 persistence authority for complete drafts.
+
+## Following a page from Designer to Online
+
+Designer carries the originating server, environment and exact request into Publishing. A lost submission response can open the original workspace without fabricating an identifier. A missing or ambiguous owner cannot redirect the request to a different runtime. The Publishing menu and the Process inbox each require their own available destination. The approval preview reads one actionable Workflow page. A partial list cannot establish a zero count. The full inbox remains the decision surface.
+
+For an Online page, match the request, route, source version and target manifest before displaying the CMS receipt and page scopes. A refresh failure clears the active-page claim. Keep the request history separate from current delivery, reader visibility and downstream notification. Use the existing route permission and command confirmation checks for any subsequent recovery.
+
+### Publication support download
+
+Open the selected source and request in Publishing. A verified Online page route may offer a redacted JSON download. Axis repeats the scoped inspection at download time and compares the approved fields. Refresh if the source, permission or receipt changes. The file contains counts and digests for support. It cannot be used for replay. Review comments, actor details, URLs, identifiers and source content stay out of the file.
+
+### Editing content shared between pages
+
+The saved page panel can request a copy for the current page or an edit across all authorized placements. CMS returns the impact count and a selection-bound version. Show the controls only with the saved composition and save operations. Preserve stacked controls on narrow screens and keyboard access. If CMS refuses or the page changed, reopen it and choose again. A copy must be saved before publication. Customize the choice captions through localization. Keep page scope, version and permissions in CMS. Cover both read-only and editable layouts with ContentDesignerSavedPagePanel and contentDesignerClient tests.

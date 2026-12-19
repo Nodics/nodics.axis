@@ -14,6 +14,8 @@ import {
   ListItem,
   ListItemButton,
   ListItemText,
+  TextField,
+  MenuItem,
   Paper,
   Stack,
   Tab,
@@ -36,6 +38,9 @@ import {
   StructuredSimulationInput,
 } from './StructuredRuleEditor';
 import {
+  beginRuleDraft,
+  loadAuthoringChoices,
+  type AuthoringChoice,
   loadRuleDefinition,
   loadRuleDefinitions,
   loadRuleAudit,
@@ -113,6 +118,10 @@ function RulesWorkspace(
     enterpriseCode: props.runtime.enterpriseCode,
     timeoutMs: props.runtime.requestTimeoutMs,
   };
+  const [choices, setChoices] = useState<AuthoringChoice[]>([]);
+  const [provider, setProvider] = useState('');
+  const [draftCode, setDraftCode] = useState('');
+  const [draftName, setDraftName] = useState('');
   const [definitions, setDefinitions] = useState<RuleDefinitionSummary[]>([]);
   const [selected, setSelected] = useState<RuleDefinitionSummary>();
   const [definition, setDefinition] = useState<Draft>({ groups: [] });
@@ -220,7 +229,11 @@ function RulesWorkspace(
     setNotice('');
     const observation = ++epoch.current;
     try {
-      const rows = await loadRuleDefinitions(configuration);
+      const [rows, available] = await Promise.all([
+        loadRuleDefinitions(configuration),
+        loadAuthoringChoices(configuration).catch(() => undefined),
+      ]);
+      if (observation === epoch.current) setChoices(available ?? []);
       if (observation !== epoch.current) return;
       if (!Array.isArray(rows))
         throw new Error(
@@ -356,6 +369,64 @@ function RulesWorkspace(
       }
     }
   };
+  const selectedChoice = choices.find(
+    (c) => c.definition && c.propertyProviderCode === provider,
+  );
+  const bandChoice = choices.find(
+    (c) =>
+      c.bands &&
+      selected?.status === 'DRAFT' &&
+      selected.scoreBandSetCode === selected.code &&
+      selected.propertyProviderCode === c.propertyProviderCode &&
+      selected.consumerModule === c.consumerModule &&
+      selected.policyType === c.policyType &&
+      selected.scopeCode === c.scopeCode &&
+      selected.scopeType === c.scopeType,
+  );
+  const begin = async (choice: AuthoringChoice, createBands: boolean) => {
+    if (dispatch.current || blocked || dirty || bandDirty) return;
+    const code = createBands ? selected?.code : draftCode.trim();
+    if (!code) return;
+    dispatch.current = true;
+    const observation = ++epoch.current;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const created = await beginRuleDraft(
+        configuration,
+        choice,
+        code,
+        createBands ? name(selected?.name, code) : draftName.trim(),
+        createBands,
+      );
+      if (observation !== epoch.current) return;
+      if (!createBands) {
+        setDefinitions((rows) => [...rows, created]);
+        setDraftCode('');
+        setDraftName('');
+        setInput({});
+      }
+      await inspect(code, observation);
+      if (observation === epoch.current)
+        setNotice(
+          t(
+            'rules.blank-draft-saved',
+            'Draft saved. Complete the details before review.',
+          ),
+        );
+    } catch (reason) {
+      if (observation === epoch.current) {
+        setHeld(true);
+        setError(failure(reason));
+      }
+    } finally {
+      if (observation === epoch.current) {
+        dispatch.current = false;
+        setBusy(false);
+      }
+    }
+  };
   const revision = selected?.draftRevision ?? 0;
   const date = (value?: string) =>
     value && Number.isFinite(Date.parse(value))
@@ -454,6 +525,57 @@ function RulesWorkspace(
                   {t('rules.empty', 'No authorized rule definitions.')}
                 </Typography>
               ) : null}
+              {choices.some((c) => c.definition) && (
+                <Stack spacing={1.5} sx={{ my: 2 }}>
+                  <TextField
+                    select
+                    label={t('rules.new-kind', 'Policy for')}
+                    value={selectedChoice?.propertyProviderCode ?? ''}
+                    disabled={blocked || dirty || bandDirty}
+                    onChange={(event) => setProvider(event.target.value)}
+                  >
+                    {choices
+                      .filter((c) => c.definition)
+                      .map((c) => (
+                        <MenuItem
+                          key={c.propertyProviderCode}
+                          value={c.propertyProviderCode}
+                        >
+                          {c.label} · {c.scopeCode}
+                        </MenuItem>
+                      ))}
+                  </TextField>
+                  {selectedChoice && (
+                    <>
+                      <TextField
+                        label={t('rules.new-name', 'Policy name')}
+                        value={draftName}
+                        disabled={blocked}
+                        onChange={(e) => setDraftName(e.target.value)}
+                      />
+                      <TextField
+                        label={t('rules.new-code', 'Policy reference')}
+                        value={draftCode}
+                        disabled={blocked}
+                        onChange={(e) => setDraftCode(e.target.value)}
+                      />
+                      <Button
+                        variant="outlined"
+                        disabled={
+                          blocked ||
+                          dirty ||
+                          bandDirty ||
+                          !draftName.trim() ||
+                          !draftCode.trim()
+                        }
+                        onClick={() => void begin(selectedChoice, false)}
+                      >
+                        {t('rules.new-action', 'Create draft')}
+                      </Button>
+                    </>
+                  )}
+                </Stack>
+              )}
               <List disablePadding>
                 {definitions.map((row) => (
                   <ListItem key={row.code} disablePadding>
@@ -696,6 +818,19 @@ function RulesWorkspace(
                             </Button>
                           ))}
                         </Stack>
+                        {bandChoice &&
+                          !bandSets.some((item) => item.code === selected?.code) &&
+                          !band && (
+                            <Button
+                              disabled={blocked || dirty || bandDirty}
+                              onClick={() => void begin(bandChoice, true)}
+                            >
+                              {t(
+                                'rules.new-bands',
+                                'Create score bands for this draft',
+                              )}
+                            </Button>
+                          )}
                         {!band ? (
                           <Alert severity="info">
                             {t(

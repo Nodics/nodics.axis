@@ -1,28 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  Divider,
-  Paper,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Alert, Box, Chip, Divider, Paper, Stack, Typography } from '@mui/material';
 import { useMemo } from 'react';
-import { Link as RouterLink } from 'react-router';
+import { PublishingShortcut } from './PublishingShortcut';
+import {
+  publicationInbox,
+  publishingDestination,
+} from './publicationInspectionNavigation';
 
 import { WorkspaceHeading } from '../../app/help/WorkspaceHelp';
 import { WorkspaceContainer } from '../../app/shell/ShellPrimitives';
 import {
-  selectModuleConnection,
-  type AxisModuleConnection,
   AxisAuthenticatedBootstrap,
   AxisNavigationItem,
 } from '../../bootstrap/publicBootstrap';
 import type { AxisRuntimeConfig } from '../../runtime/runtimeConfig';
 import {
-  loadProcessOperationsSummary,
+  loadProcessTaskPage,
   type ProcessHumanTask,
 } from '../processWorkflow/api/processDefinitionClient';
 import { DashboardSection } from '../shared/WorkbenchMetricDashboard';
@@ -230,7 +223,7 @@ const publicationSideEffectHooks = Object.freeze([
   Object.freeze({
     title: 'Rollback reindex',
     body: 'Rollback or restore must trigger the same search invalidation path so storefront results return to the selected Online revision.',
-    route: '/publishing/withdrawals',
+    route: '/publishing/withdrawals-rollbacks',
     action: 'Review rollback path',
   }),
   Object.freeze({
@@ -350,7 +343,7 @@ const publishingDiagnosticSignals = Object.freeze([
   Object.freeze({
     title: 'Diagnostic export',
     detail:
-      'Support should be able to export request, manifest, audit, workflow, dependency, and Online state without manual database digging.',
+      'Inspect the published page request. An authorized download includes publication, receipt and audit fingerprints, route and dependency counts and workflow linkage.',
     evidence: 'Export package',
   }),
   Object.freeze({
@@ -546,14 +539,6 @@ const publishingPermissionMatrix = Object.freeze([
     enterpriseAdmin: true,
     viewer: false,
   }),
-  Object.freeze({
-    permission: 'publishing.evidence.export',
-    label: 'Export evidence',
-    creator: false,
-    approver: true,
-    enterpriseAdmin: true,
-    viewer: true,
-  }),
 ]);
 
 const publishingActionVisibilityRules = Object.freeze([
@@ -670,22 +655,23 @@ function taskIsActionable(task: ProcessHumanTask): boolean {
   );
 }
 
-function workflowConnection(
-  bootstrap: AxisAuthenticatedBootstrap,
-): AxisModuleConnection | undefined {
-  return selectModuleConnection(bootstrap, 'workflow', {
-    runtimeRoleCode: 'PROCESS',
-    publicationRole: 'OPERATIONAL',
-  });
-}
-
 export function PublishingDashboardRoutePage({
   accessToken,
   bootstrap,
   routeNavigation,
   runtime,
 }: PublishingDashboardRoutePageProps) {
-  const connections = useMemo(() => activeConnections(bootstrap), [bootstrap]);
+  const actorScope = useMemo(
+    () =>
+      accessToken ? crypto.getRandomValues(new Uint32Array(4)).join('-') : 'anonymous',
+    [accessToken],
+  );
+  const permittedMetrics = publishingMetrics.filter((metric) =>
+    publishingDestination(bootstrap, metric.route),
+  );
+  const connections = activeConnections(bootstrap).filter((connection) =>
+    permittedMetrics.some((metric) => metric.moduleName === connection.moduleName),
+  );
   const configuration = useMemo(
     () => ({
       accessToken,
@@ -694,32 +680,46 @@ export function PublishingDashboardRoutePage({
     }),
     [accessToken, runtime.enterpriseCode, runtime.requestTimeoutMs],
   );
-  const processConnection = useMemo(() => workflowConnection(bootstrap), [bootstrap]);
+  const processConnection = useMemo(() => publicationInbox(bootstrap), [bootstrap]);
   const data = useQuery({
+    enabled: permittedMetrics.length > 0,
     queryKey: [
       'publishing-dashboard',
+      bootstrap.tenantCode,
+      actorScope,
+      permittedMetrics.map((metric) => metric.id),
       runtime.enterpriseCode,
       connectionKey(connections),
     ],
     queryFn: () =>
-      loadWorkbenchMetrics(connections, bootstrap, configuration, publishingMetrics),
+      loadWorkbenchMetrics(connections, bootstrap, configuration, permittedMetrics),
   });
   const processSummary = useQuery({
     enabled: Boolean(processConnection),
     queryKey: [
       'publishing-approval-tasks',
+      actorScope,
+      processConnection?.endpoint,
+      bootstrap.tenantCode,
       runtime.enterpriseCode,
       processConnection?.instanceId ?? 'unavailable',
       processConnection?.state ?? 'unavailable',
     ],
     queryFn: async () => {
       if (!processConnection) return undefined;
-      return loadProcessOperationsSummary(processConnection, configuration);
+      return loadProcessTaskPage(processConnection, configuration, {
+        page: 1,
+        queue: 'actionable',
+      });
     },
   });
-  const metrics = data.data;
+  const metrics = metricsById(data.data, publishingMetrics);
   const readyCount = totalReadyMetrics(metrics);
-  const unavailableCount = (metrics?.length ?? publishingMetrics.length) - readyCount;
+  const unavailableCount = metrics.length - readyCount;
+  const incomplete =
+    processSummary.data &&
+    (processSummary.data.pagination.hasNext ||
+      processSummary.data.tasks.length !== processSummary.data.pagination.total);
   const approvalTasks = Object.freeze(
     (processSummary.data?.tasks ?? []).filter(taskIsActionable),
   );
@@ -804,20 +804,20 @@ export function PublishingDashboardRoutePage({
                   </Typography>
                 </Box>
                 <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
-                  <Button
-                    component={RouterLink}
+                  <PublishingShortcut
+                    bootstrap={bootstrap}
                     to="/setup-accelerators"
                     variant="contained"
                   >
                     Start setup
-                  </Button>
-                  <Button
-                    component={RouterLink}
+                  </PublishingShortcut>
+                  <PublishingShortcut
+                    bootstrap={bootstrap}
                     to="/publishing/requests"
                     variant="outlined"
                   >
                     Inspect requests
-                  </Button>
+                  </PublishingShortcut>
                 </Stack>
               </Stack>
             </Paper>
@@ -827,7 +827,7 @@ export function PublishingDashboardRoutePage({
         <DashboardSection
           description="Operational publishing records used to move approved content from staged authoring toward online delivery."
           loading={data.isPending}
-          metrics={metricsById(metrics, publishingMetrics)}
+          metrics={metrics}
           title="Publishing operations"
         />
 
@@ -1191,9 +1191,8 @@ export function PublishingDashboardRoutePage({
               ))}
             </Box>
             <Alert severity="info">
-              Diagnostic exports and support bundles must be backend-produced and
-              permissioned. Axis defines the operator expectation and links the evidence
-              rooms; it should not scrape sensitive data from the browser.
+              Download redacted evidence from a verified Online page request. The owner
+              checks your access and the original receipt again before download.
             </Alert>
             <Box>
               <Typography variant="h6">Support bundle checklist</Typography>
@@ -1275,14 +1274,14 @@ export function PublishingDashboardRoutePage({
                     <Typography color="text.secondary" variant="body2">
                       {gate.body}
                     </Typography>
-                    <Button
-                      component={RouterLink}
+                    <PublishingShortcut
+                      bootstrap={bootstrap}
                       size="small"
                       to={gate.route}
                       variant="outlined"
                     >
                       {gate.action}
-                    </Button>
+                    </PublishingShortcut>
                   </Stack>
                 </Paper>
               ))}
@@ -1373,14 +1372,14 @@ export function PublishingDashboardRoutePage({
                     <Typography color="text.secondary" variant="body2">
                       {hook.body}
                     </Typography>
-                    <Button
-                      component={RouterLink}
+                    <PublishingShortcut
+                      bootstrap={bootstrap}
                       size="small"
                       to={hook.route}
                       variant="outlined"
                     >
                       {hook.action}
-                    </Button>
+                    </PublishingShortcut>
                   </Stack>
                 </Paper>
               ))}
@@ -1430,14 +1429,14 @@ export function PublishingDashboardRoutePage({
                     <Typography color="text.secondary" variant="body2">
                       {room.body}
                     </Typography>
-                    <Button
-                      component={RouterLink}
+                    <PublishingShortcut
+                      bootstrap={bootstrap}
                       size="small"
                       to={room.route}
                       variant="outlined"
                     >
                       {room.action}
-                    </Button>
+                    </PublishingShortcut>
                   </Stack>
                 </Paper>
               ))}
@@ -1502,22 +1501,22 @@ export function PublishingDashboardRoutePage({
                       {step.evidence}
                     </Typography>
                     <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
-                      <Button
-                        component={RouterLink}
+                      <PublishingShortcut
+                        bootstrap={bootstrap}
                         size="small"
                         to={step.route}
                         variant={index === 0 ? 'contained' : 'outlined'}
                       >
                         {step.action}
-                      </Button>
-                      <Button
-                        component={RouterLink}
+                      </PublishingShortcut>
+                      <PublishingShortcut
+                        bootstrap={bootstrap}
                         size="small"
                         to={step.secondaryRoute}
                         variant="text"
                       >
                         {step.secondaryAction}
-                      </Button>
+                      </PublishingShortcut>
                     </Stack>
                   </Stack>
                 </Paper>
@@ -1595,19 +1594,27 @@ export function PublishingDashboardRoutePage({
               </Paper>
             </Box>
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
-              <Button
-                component={RouterLink}
+              <PublishingShortcut
+                bootstrap={bootstrap}
                 to="/publishing/history"
                 variant="outlined"
               >
                 Start from history
-              </Button>
-              <Button component={RouterLink} to="/publishing/audit" variant="outlined">
+              </PublishingShortcut>
+              <PublishingShortcut
+                bootstrap={bootstrap}
+                to="/publishing/audit"
+                variant="outlined"
+              >
                 Inspect audit trail
-              </Button>
-              <Button component={RouterLink} to="/publishing/status" variant="outlined">
+              </PublishingShortcut>
+              <PublishingShortcut
+                bootstrap={bootstrap}
+                to="/publishing/status"
+                variant="outlined"
+              >
                 Confirm Online state
-              </Button>
+              </PublishingShortcut>
             </Stack>
           </Stack>
         </Paper>
@@ -1626,9 +1633,8 @@ export function PublishingDashboardRoutePage({
               <Box>
                 <Typography variant="h5">Approval tasks</Typography>
                 <Typography color="text.secondary">
-                  Publication approvals are governed Process tasks. Review them here or
-                  open the full task inbox to claim, approve, reject, or inspect
-                  workflow evidence.
+                  Preview up to five publication reviews from the first page of your
+                  inbox. Open the full inbox to review and decide.
                 </Typography>
               </Box>
               <Stack
@@ -1651,7 +1657,7 @@ export function PublishingDashboardRoutePage({
                 />
                 <Chip
                   color={
-                    !processSummary.data || processSummary.isError
+                    !processSummary.data || processSummary.isError || incomplete
                       ? 'default'
                       : approvalTasks.length
                         ? 'warning'
@@ -1662,7 +1668,9 @@ export function PublishingDashboardRoutePage({
                       ? 'Task count unavailable'
                       : !processSummary.data
                         ? 'Checking tasks'
-                        : `${String(approvalTasks.length)} pending`
+                        : incomplete
+                          ? 'Partial task list'
+                          : `${String(approvalTasks.length)} pending`
                   }
                   variant={
                     processSummary.data && approvalTasks.length ? 'filled' : 'outlined'
@@ -1673,8 +1681,8 @@ export function PublishingDashboardRoutePage({
 
             {!processConnection ? (
               <Alert severity="warning">
-                The Process runtime is not available, so Axis cannot show publication
-                approval tasks. Start Process and return to Publishing → Approval Tasks.
+                Approval tasks are unavailable in this workspace. Check your inbox
+                access and the Process connection.
               </Alert>
             ) : processSummary.isError ? (
               <Alert severity="warning">
@@ -1684,11 +1692,13 @@ export function PublishingDashboardRoutePage({
               </Alert>
             ) : !processSummary.data ? (
               <Alert severity="info">Loading publication approval evidence.</Alert>
+            ) : incomplete && approvalTasks.length === 0 ? (
+              <Alert severity="info">
+                No publication reviews on this page. Check the full task inbox for more.
+              </Alert>
             ) : approvalTasks.length === 0 ? (
               <Alert severity="success">
-                No publishing approval tasks are waiting. If Nexus or Agora still show
-                unpublished content, inspect Publishing Requests and Staged-to-Online
-                Status next.
+                No publication reviews are waiting in your inbox.
               </Alert>
             ) : (
               <Stack spacing={1.5}>
@@ -1720,19 +1730,27 @@ export function PublishingDashboardRoutePage({
             )}
 
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
-              <Button component={RouterLink} to="/process/tasks" variant="contained">
+              <PublishingShortcut
+                bootstrap={bootstrap}
+                to="/process/tasks"
+                variant="contained"
+              >
                 Review approval tasks
-              </Button>
-              <Button
-                component={RouterLink}
+              </PublishingShortcut>
+              <PublishingShortcut
+                bootstrap={bootstrap}
                 to="/publishing/requests"
                 variant="outlined"
               >
                 View publishing requests
-              </Button>
-              <Button component={RouterLink} to="/publishing/status" variant="outlined">
+              </PublishingShortcut>
+              <PublishingShortcut
+                bootstrap={bootstrap}
+                to="/publishing/status"
+                variant="outlined"
+              >
                 Check Online status
-              </Button>
+              </PublishingShortcut>
             </Stack>
           </Stack>
         </Paper>

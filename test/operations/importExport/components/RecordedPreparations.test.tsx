@@ -196,6 +196,18 @@ describe('RecordedPreparations', () => {
     await userEvent.click(button);
     expect(button).toBeDisabled();
     fireEvent.click(button);
+    vi.mocked(loadDataReleaseExecutions).mockResolvedValue([
+      {
+        ...execution,
+        status: 'RUNNING',
+        revision: 4,
+        stepStates: ['COMPLETED', 'RUNNING'],
+        nextAction: 'The original import is running.',
+      },
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh preparations' }));
+    expect(await screen.findByText('The original import is running.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Reconcile receipt' })).toBeDisabled();
     expect(installDataReleases).toHaveBeenCalledTimes(1);
     vi.mocked(loadDataReleaseExecutions).mockResolvedValue([
       {
@@ -209,4 +221,27 @@ describe('RecordedPreparations', () => {
     await waitFor(() => expect(screen.getByText(/Acknowledgement lost/)).toBeVisible());
     expect(installDataReleases).toHaveBeenCalledTimes(1);
   });
+});
+
+it('shows a held middle step and unattempted work without posting during refresh', async () => {
+  vi.mocked(loadDataReleaseExecutions).mockResolvedValue([
+    {
+      ...execution,
+      status: 'UNCERTAIN',
+      total: 3,
+      stepStates: ['COMPLETED', 'RUNNING', 'PENDING'],
+      releaseCodes: [...execution.releaseCodes, 'example:third'],
+      expectedReleases: { ...execution.expectedReleases, 'example:third': '0.0.1' },
+    },
+  ]);
+  vi.mocked(installDataReleases).mockClear();
+  mount();
+  await userEvent.click(await screen.findByText('Preparation evidence'));
+  expect(screen.getByText(/example:first · 0.0.1 · Completed/u)).toBeVisible();
+  expect(
+    screen.getByText(/example:second · 0.0.1 · Outcome unconfirmed/u),
+  ).toBeVisible();
+  expect(screen.getByText(/example:third · 0.0.1 · Not started/u)).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Refresh preparations' }));
+  expect(installDataReleases).not.toHaveBeenCalled();
 });

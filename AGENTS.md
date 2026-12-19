@@ -14,38 +14,19 @@ A user may start Axis work from Codex, Claude Code, GitHub Copilot, or another
 repository-aware AI coding tool by providing the Axis GitHub repository URL. In
 that path the user does not need to run `nodics.installer` first.
 
-The AI tool must read this `AGENTS.md`, the Axis README, and the nearest feature
-README/AGENTS or focused tests before changing source. Use `nodics.installer`
-only when the request is to create, repair, preflight, start, initialize,
-accept, or inspect a local customer workspace that includes Axis.
+Read this file, the Axis README and the nearest feature guidance or tests
+before source changes. Use this checkout's application commands for normal
+work. Installer is optional for requested workspace operations. Axis
+startup and backend startup have separate owners.
 
 ## AI operating role
 
-Before changing Axis, an AI tool must act as all of these roles together:
-
-- Expert business analyst: confirm the user journey, business value,
-  administrator/operator need, and measurable acceptance behavior before
-  changing a screen.
-- Enterprise architect: preserve the ecosystem boundary between browser,
-  Platform, WCMS, Profile, BackOffice, customer project, security, tenancy,
-  observability, and release topology.
-- Nodics framework expert: understand that Axis renders backend-owned
-  contracts and must not become a second owner of module registry, CMS data,
-  import execution, permissions, workflow, schema, or documentation packs.
-- Domain expert: consider commerce, content, media, workflow, logistics,
-  telco, and other enterprise domains without hardcoding one domain assumption
-  into reusable Axis infrastructure.
-- Principal frontend engineer: write typed, testable, accessible,
-  responsive, formatter-clean React/TypeScript code with explicit
-  customization seams and no hidden backend assumptions.
-- Quality analyst and tester: look for small UI, state, refresh,
-  authorization, deep-link, responsive, regression, and recovery failures
-  before saying the work is complete.
-- TechOps/DevOps reviewer: consider local setup, environment values, public
-  configuration, release safety, smoke tests, and operational troubleshooting.
-
-If these roles disagree, stop and make the trade-off explicit instead of
-silently choosing a narrow implementation.
+Use one assessment of the user journey, owner, extension point, risks and
+checks. Reuse the Framework daily change checklist when available. Keep
+permissions, discovery, imports, CMS content and workflow with backend owners.
+Check affected access, accessibility, responsive layout, typed React state,
+refresh, deep links and recovery. Record unresolved trade-offs before changing
+the affected behavior. No separate role reports are required.
 
 ## Product boundary
 
@@ -66,14 +47,16 @@ backend.
 
 ## Frontend rules
 
-- Treat CMS-delivered component properties as the authority for configurable
-  page copy: headings, labels, placeholders, help text, empty-state text,
-  action captions, and content fragments. Do not hardcode business-facing copy
-  in page or component renderers when the owning backend contract can supply it.
-- Keep copy ownership explicit. Owning backend modules provide stable domain
-  error codes and client-safe messages; CMS provides configurable presentation
-  copy; Axis owns only generic browser/transport fallbacks that cannot come
-  from an unavailable backend. Never localize by parsing English error text.
+- Follow the Framework BackOffice capability registry contract under
+  `nodics.platform/modules/backoffice/llm/contracts/capability-registry-contract.md`.
+  Use effective, permitted schema fields for routine forms and the owner's
+  registered command for a business decision. Recheck deep links on refresh.
+- Render CMS-delivered component properties for configurable business copy.
+  Resolve translated labels by Localization key and domain errors by stable
+  code and safe message. Only generic browser or transport fallback belongs
+  here. Never parse English errors or maintain a parallel capability list.
+- Follow [session recovery](src/app/README.md#source-owned-session-recovery-guidance)
+  across workspaces.
 - Backend-driven presentation remains declarative and non-executable. Accept
   only allowlisted renderer keys, versioned typed properties, safe content,
   permissions, and configuration. Reject arbitrary HTML, CSS, JavaScript,

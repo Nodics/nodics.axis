@@ -65,7 +65,10 @@ export function WorkbenchDeleteDialog(props: WorkbenchDeleteDialogProps) {
           {props.impactLoading ? (
             <Alert severity="info">{props.impactLoadingLabel}</Alert>
           ) : null}
-          {props.impact ? (
+          {props.impact &&
+          props.impact.targetCount === 1 &&
+          !props.error &&
+          !props.impactLoading ? (
             <Alert severity={props.impact.blocked ? 'warning' : 'success'}>
               {props.impact.blocked ? props.impactBlockedLabel : props.impactClearLabel}
               {props.impact.relationships
@@ -85,7 +88,11 @@ export function WorkbenchDeleteDialog(props: WorkbenchDeleteDialogProps) {
         <Button
           color="error"
           disabled={
-            props.deleting || props.impactLoading || props.impact?.blocked === true
+            props.deleting ||
+            props.impactLoading ||
+            Boolean(props.error) ||
+            props.impact?.targetCount !== 1 ||
+            props.impact.blocked
           }
           variant="contained"
           onClick={() => void props.onConfirm()}

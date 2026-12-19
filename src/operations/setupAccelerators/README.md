@@ -297,3 +297,9 @@ guide determines its owner-declared prerequisites; the catalogue count is not
 a mandatory deployment checklist. Existing Needs attention states remain visible.
 
 Setup repair and lifecycle submission rechecks the current owner snapshot and exact offered operation. A confirmation opened before a status or actor change cannot dispatch against its old evidence. BackOffice owns the repair eligibility; diagnostics remain visible to readers.
+
+## Read the import checkpoint
+
+Use the shared import progress display for the selected receiver. Completed work and already-current dependencies count toward progress. A running or uncertain step needs the original owner's result. Check the saved result before attempting any later work. Use Recorded preparations in Import for original-operator lookup after reload. Keep publication and deferred stages on their existing separately authorized paths.
+
+An active running intent uses the existing bounded status polling window even when its selected data already appears current. A checkpoint waiting for a decision does not itself trigger polling. The import workbench also permits read-only refresh while a command is pending, with competing writes disabled.

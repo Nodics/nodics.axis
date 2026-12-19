@@ -419,8 +419,8 @@ function PlacementDraft(
       row.slot === slot &&
       row.targetType === selectedTarget?.targetType &&
       row.targetCode === selectedTarget?.targetCode &&
-      row.locale === selected.locale &&
-      row.channel === selected.channel,
+      (!row.locale || !selected.locale || row.locale === selected.locale) &&
+      (!row.channel || !selected.channel || row.channel === selected.channel),
   );
   const tie = competing.some((row) => row.priority === Number(priority));
   const valid =
@@ -495,6 +495,13 @@ function PlacementDraft(
           selected.component}{' '}
         · {selected.pageType} · {format('experience.revision', 'Revision')}{' '}
         {selected.revision}
+        {selected.specificity !== undefined && (
+          <>
+            {' '}
+            · {format('experience.review.specificity', 'Target specificity')}{' '}
+            {selected.specificity}
+          </>
+        )}
       </Typography>
       {!inspection.canEdit ? (
         <Alert severity="info">
@@ -561,7 +568,7 @@ function PlacementDraft(
             onChange={(event) => setPriority(event.target.value)}
             helperText={format(
               'experience.priority-help',
-              'Higher priority appears first for this target and slot.',
+              'More specific placements appear first. Priority orders placements with the same specificity.',
             )}
           />
         </Stack>
@@ -569,12 +576,29 @@ function PlacementDraft(
       {competing.length ? (
         <Alert severity={tie ? 'warning' : 'info'}>
           {format('experience.overlap', 'Other placements share this target and slot:')}{' '}
-          {competing.map((row) => row.code + ' (' + row.priority + ')').join(', ')}.{' '}
+          {competing
+            .map(
+              (row) =>
+                row.code +
+                ' (' +
+                (row.specificity === undefined
+                  ? ''
+                  : format('experience.review.specificity', 'Target specificity') +
+                    ' ' +
+                    row.specificity +
+                    ', ') +
+                format('experience.review.priority', 'Priority') +
+                ' ' +
+                row.priority +
+                ')',
+            )
+            .join(', ')}
+          .{' '}
           {tie
             ? format('experience.tie', 'Choose a distinct priority before saving.')
             : format(
                 'experience.ordered',
-                'The selected priorities define their order.',
+                'Check the order in the preview before publishing.',
               )}
         </Alert>
       ) : null}

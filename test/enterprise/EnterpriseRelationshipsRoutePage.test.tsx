@@ -107,6 +107,7 @@ function renderPage() {
             path="/enterprises/:enterpriseCode"
             element={
               <EnterpriseRelationshipsRoutePage
+                sessionGeneration={1}
                 accessToken="token"
                 bootstrap={{ moduleConnections: {}, navigation: [] } as never}
                 runtime={{ enterpriseCode: 'default', requestTimeoutMs: 1000 } as never}
@@ -155,5 +156,18 @@ describe('Enterprise relationships route', () => {
       'href',
       '/schema-workbench?module=promotion&schema=coupon',
     );
+  });
+
+  it('distinguishes an unavailable owner from a verified empty list', async () => {
+    mockedLoadRelationshipData.mockResolvedValueOnce({
+      ...relationshipData,
+      coupons: [],
+      unavailableSources: ['promotion:coupon'],
+    });
+    renderPage();
+    expect(await screen.findByText(/Only confirmed links are shown/)).toBeVisible();
+    expect(screen.getByText('Unavailable')).toBeVisible();
+    expect(screen.getByText('Welcome Reward')).toBeVisible();
+    expect(screen.queryByText('promotion:coupon')).toBeNull();
   });
 });

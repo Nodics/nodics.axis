@@ -1,4 +1,5 @@
 /** @file Native BackOffice composition lifecycle transport; export reads the authorized snapshot, without a legacy-route fallback. */
+import { envelopeData as workspaceData } from '../../../app/backendWorkspaceClient';
 import type { AxisModuleConnection } from '../../../bootstrap/publicBootstrap';
 
 export interface NavigationCompositionClientConfiguration {
@@ -37,7 +38,9 @@ export interface NavigationCompositionPrecondition {
 /** Reads the current owner revision once; a later decision must carry this observed revision. */
 export async function loadNavigationCompositionAuthoring(
   connection: AxisModuleConnection,
-  configuration: NavigationCompositionClientConfiguration,
+  configuration: NavigationCompositionClientConfiguration & {
+    readonly tenantCode: string;
+  },
 ): Promise<NavigationCompositionAuthoring> {
   const value = await request(
     connection,
@@ -50,6 +53,19 @@ export async function loadNavigationCompositionAuthoring(
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('Navigation lifecycle status is invalid');
   const data = value as Record<string, unknown>;
+  const scope = data.scope;
+  if (
+    !scope ||
+    typeof scope !== 'object' ||
+    !('tenantCode' in scope) ||
+    scope.tenantCode !== configuration.tenantCode ||
+    !('enterpriseCode' in scope) ||
+    scope.enterpriseCode !== configuration.enterpriseCode ||
+    ('projectCode' in scope && scope.projectCode !== configuration.projectCode)
+  )
+    throw new Error(
+      'Navigation lifecycle belongs to a different workspace. Refresh availability.',
+    );
   const checksum = (item: unknown): item is string =>
     typeof item === 'string' && /^[a-f0-9]{64}$/.test(item);
   if (
@@ -102,9 +118,12 @@ function envelopeData(value: unknown, expectedCode: string): unknown {
       'Navigation composition did not return the expected owner acknowledgement. Inspect the owner state before repeating a lifecycle action.',
     );
   }
-  if ('result' in value) return (value as { readonly result: unknown }).result;
-  if ('data' in value) return (value as { readonly data: unknown }).data;
-  throw new Error('Navigation composition response does not contain data');
+  if (!('result' in value) && !('data' in value))
+    throw new Error('Navigation composition response does not contain data');
+  const payload = workspaceData(value);
+  if (payload && typeof payload === 'object' && !Array.isArray(payload))
+    workspaceData(payload);
+  return payload;
 }
 
 async function errorMessage(response: Response): Promise<string> {

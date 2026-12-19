@@ -1,6 +1,9 @@
 /** @file Native navigation snapshot export and one-attempt owner transport regressions. */
 import { describe, expect, it, vi } from 'vitest';
-import { executeNavigationCompositionAction } from '../../src/operations/navigationComposition/api/navigationCompositionClient';
+import {
+  executeNavigationCompositionAction,
+  loadNavigationCompositionAuthoring,
+} from '../../src/operations/navigationComposition/api/navigationCompositionClient';
 import type { AxisModuleConnection } from '../../src/bootstrap/publicBootstrap';
 
 const connection: AxisModuleConnection = {
@@ -146,4 +149,65 @@ it.each([
     ),
   ).rejects.toThrow(/acknowledgement/);
   expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  { failed: true },
+  { acknowledged: false },
+  { success: false },
+  { errors: ['denied'] },
+  { data: { failed: true } },
+])('refuses a failure-shaped snapshot %j', async (patch) => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(Response.json({ code: 'SUC_BOF_00018', data: {}, ...patch }));
+  await expect(
+    executeNavigationCompositionAction(
+      connection,
+      configuration,
+      'export',
+      undefined,
+      fetcher,
+    ),
+  ).rejects.toThrow();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it('checks the signed workspace before authoring becomes available', async () => {
+  const scope = {
+    tenantCode: 'one',
+    enterpriseCode: configuration.enterpriseCode,
+    projectCode: configuration.projectCode,
+  };
+  const data = {
+    version: 0,
+    checksum: 'a'.repeat(64),
+    availableOperations: ['preview'],
+    rollbackCandidates: [],
+  };
+  try {
+    for (const change of [
+      { tenantCode: 'other' },
+      { enterpriseCode: 'other' },
+      { projectCode: 'other' },
+      {},
+    ]) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          Response.json({
+            code: 'SUC_BOF_00016',
+            data: { ...data, scope: { ...scope, ...change } },
+          }),
+        ),
+      );
+      const read = loadNavigationCompositionAuthoring(connection, {
+        ...configuration,
+        tenantCode: 'one',
+      });
+      if (Object.keys(change).length) await expect(read).rejects.toThrow(/workspace/);
+      else await expect(read).resolves.toMatchObject(data);
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

@@ -53,6 +53,7 @@ const bootstrap: AxisAuthenticatedBootstrap = {
         endpoint: 'http://localhost:4330/nodics/process',
         environment: 'kickoffLocal',
         server: 'processServer',
+        runtimeRole: { code: 'PROCESS', publication: 'OPERATIONAL' },
         state: 'UP',
       },
     ],
@@ -397,3 +398,167 @@ it('keeps explicit request selection, refresh and Back/Forward bound to the requ
     fetcher.mock.calls.every(([, init]) => !init?.method || init.method === 'GET'),
   ).toBe(true);
 });
+
+it('shows the selected receipt and page without a second command and clears stale delivery on refresh failure', async () => {
+  const fetcher = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          code: 'SUC_PUB_00000',
+          result: {
+            code,
+            revision: 5,
+            state: 'ONLINE',
+            domain: 'cms',
+            rootType: 'pageRoute',
+            rootCode: 'home',
+            sourceVersion: '0',
+            targetVersion: 'manifest-a',
+            siteCode: 'site-a',
+            deliveryEvidence: {
+              status: 'CONSISTENT',
+              publicationCode: code,
+              rootCode: 'home',
+              sourceVersion: '0',
+              manifestCode: 'manifest-a',
+              receiptCode: 'receipt-a',
+              routes: [
+                {
+                  site: 'site-a',
+                  locale: 'ar',
+                  path: '/home',
+                  pageCode: 'page-a',
+                  channel: 'web',
+                  accessMode: 'PUBLIC',
+                },
+              ],
+            },
+          },
+        }),
+      ),
+    )
+    .mockResolvedValueOnce(new Response('{}', { status: 403 }));
+  show(
+    '/publishing/requests?publicationCode=' +
+      code +
+      '&sourceServer=wcmsStagedServer&sourceEnvironment=kickoffLocal',
+  );
+  expect(await screen.findByText(/receipt-a/)).toBeVisible();
+  expect(
+    screen.getByText(/site-a · \/home · ar · web · PUBLIC · page-a/),
+  ).toBeVisible();
+  expect(fetcher).toHaveBeenCalledOnce();
+  await userEvent.click(screen.getByRole('button', { name: /refresh/i }));
+  expect(
+    await screen.findByText('You do not have access to this publication workspace.'),
+  ).toBeVisible();
+  expect(screen.queryByText(/receipt-a/)).toBeNull();
+});
+
+it.each(['same', 'revoked', 'changed'])(
+  'downloads only fresh, authorized support evidence (%s)',
+  async (outcome) => {
+    const evidence = {
+      contractVersion: 1,
+      revision: 5,
+      deliveryStatus: 'CONSISTENT',
+      publicationDigest: 'a'.repeat(64),
+      receiptDigest: 'b'.repeat(64),
+      auditDigest: 'c'.repeat(64),
+      auditEntries: 1,
+      dependencyCount: 0,
+      routeCount: 1,
+      workflowLinked: false,
+    };
+    const reply = (supportEvidence: unknown) =>
+      new Response(
+        JSON.stringify({
+          code: 'SUC_PUB_00000',
+          result: {
+            code,
+            revision: 5,
+            state: 'ONLINE',
+            domain: 'cms',
+            rootType: 'pageRoute',
+            rootCode: 'home',
+            sourceVersion: '0',
+            targetVersion: 'manifest-a',
+            auditTrail: [{ actor: 'private-actor', reason: 'private-note' }],
+            deliveryEvidence: {
+              status: 'CONSISTENT',
+              publicationCode: code,
+              rootCode: 'home',
+              sourceVersion: '0',
+              manifestCode: 'manifest-a',
+              receiptCode: 'private-receipt',
+              routes: [
+                {
+                  site: 'site',
+                  locale: 'en',
+                  path: '/private-path',
+                  pageCode: 'page',
+                  channel: 'web',
+                  accessMode: 'PUBLIC',
+                },
+              ],
+            },
+            supportEvidence,
+          },
+        }),
+      );
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(reply(evidence))
+      .mockResolvedValueOnce(
+        outcome === 'revoked'
+          ? new Response('{}', { status: 403 })
+          : reply({
+              ...evidence,
+              actor: 'private-input',
+              receiptDigest: (outcome === 'changed' ? 'c' : 'b').repeat(64),
+            }),
+      );
+    const create = vi.fn((blob: Blob) => {
+      expect(blob.type).toContain('application/json');
+      return 'blob:publication';
+    });
+    const revoke = vi.fn();
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+    class TestURL extends URL {
+      static createObjectURL = create;
+      static revokeObjectURL = revoke;
+    }
+    vi.stubGlobal('URL', TestURL);
+    try {
+      show(
+        '/publishing/requests?publicationCode=' +
+          code +
+          '&sourceServer=wcmsStagedServer&sourceEnvironment=kickoffLocal',
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: /download redacted/i }),
+      );
+      if (outcome === 'same') {
+        await waitFor(() => expect(click).toHaveBeenCalledOnce());
+        expect(revoke).toHaveBeenCalledWith('blob:publication');
+        const reader = new FileReader();
+        const loaded = new Promise((resolve) => {
+          reader.onload = () => resolve(reader.result);
+        });
+        reader.readAsText(create.mock.calls[0]![0]);
+        expect(JSON.parse(String(await loaded))).toEqual(evidence);
+      } else {
+        expect(
+          await screen.findByText(/original evidence could not be confirmed/i),
+        ).toBeVisible();
+        expect(create).not.toHaveBeenCalled();
+      }
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);

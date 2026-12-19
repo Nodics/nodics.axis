@@ -181,10 +181,18 @@ export function ContentDesignerSavedPagePanel({
   }, []);
   const read = useMutation({
     retry: false,
-    mutationFn: () => {
-      if (disabled || !operations.includes('getDraftComposition'))
+    mutationFn: (sharedEdit: 'COPY' | 'ALL' | undefined) => {
+      if (
+        disabled ||
+        !operations.includes('getDraftComposition') ||
+        (sharedEdit && !operations.includes('saveDraftComposition'))
+      )
         throw new Error('CMS did not authorize saved page inspection');
-      return loadContentDesignerPage(connection, configuration, selection);
+      return loadContentDesignerPage(
+        connection,
+        configuration,
+        sharedEdit ? { ...selection, sharedEdit } : selection,
+      );
     },
     onSuccess: (value) => {
       if (save.isError || publish.isError) {
@@ -265,6 +273,7 @@ export function ContentDesignerSavedPagePanel({
         disabled ||
         !opened?.editable ||
         !fieldsSupported ||
+        value.sharedEdit === 'COPY' ||
         !operations.includes('submitForPublication') ||
         JSON.stringify(value) !== JSON.stringify(opened.draft) ||
         JSON.stringify(value) !== validated
@@ -559,7 +568,7 @@ export function ContentDesignerSavedPagePanel({
             !operations.includes('getDraftComposition')
           }
           onClick={() => {
-            read.mutate();
+            read.mutate(undefined);
           }}
         >
           {workflowText('cms.ui.open-saved-page', 'Open saved page')}
@@ -670,6 +679,50 @@ export function ContentDesignerSavedPagePanel({
               ? draft.route.path
               : workflowText('cms.ui.no-saved-web-address', 'No saved web address')}
           </Typography>
+          {opened?.additionalPlacements ? (
+            <Alert severity={draft.sharedEdit === 'ALL' ? 'warning' : 'info'}>
+              {draft.sharedEdit === 'ALL'
+                ? workflowText(
+                    'cms.ui.shared-all',
+                    'Saving changes the shared content on all pages that use it.',
+                  )
+                : draft.sharedEdit === 'COPY'
+                  ? workflowText(
+                      'cms.ui.shared-copy',
+                      'Validate and save this page copy before publication.',
+                    )
+                  : workflowText(
+                      'cms.ui.shared-choice',
+                      'Other pages use this content. Choose where edits should apply.',
+                    )}{' '}
+              {workflowText('cms.ui.shared-count', 'Other placements')}{' '}
+              {opened.additionalPlacements}
+              {!draft.sharedEdit &&
+              operations.includes('saveDraftComposition') &&
+              !held ? (
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                  <Button
+                    disabled={disabled || busy || dirty}
+                    onClick={() => read.mutate('COPY')}
+                  >
+                    {workflowText(
+                      'cms.ui.shared-only-here',
+                      'Make a copy for this page',
+                    )}
+                  </Button>
+                  <Button
+                    disabled={disabled || busy || dirty}
+                    onClick={() => read.mutate('ALL')}
+                  >
+                    {workflowText(
+                      'cms.ui.shared-everywhere',
+                      'Edit shared content everywhere',
+                    )}
+                  </Button>
+                </Stack>
+              ) : null}
+            </Alert>
+          ) : null}
           {opened?.issues.map((issue) => (
             <Alert key={issue} severity="info">
               {issue}
@@ -1090,7 +1143,11 @@ export function ContentDesignerSavedPagePanel({
             </Button>
             <Button
               variant="outlined"
-              disabled={!canEdit || !dirty || signature !== validated}
+              disabled={
+                !canEdit ||
+                (!dirty && draft.sharedEdit !== 'COPY') ||
+                signature !== validated
+              }
               onClick={() => save.mutate(draft)}
             >
               {workflowText('cms.ui.save-page-changes', 'Save page changes')}
@@ -1100,6 +1157,7 @@ export function ContentDesignerSavedPagePanel({
                 !editable ||
                 blocked ||
                 dirty ||
+                draft.sharedEdit === 'COPY' ||
                 signature !== validated ||
                 !draft.route ||
                 !operations.includes('submitForPublication') ||

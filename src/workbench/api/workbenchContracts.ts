@@ -976,14 +976,14 @@ export function parseWorkbenchDeleteImpact(value: unknown): WorkbenchDeleteImpac
   const nonNegativeInteger = (candidate: unknown, name: string) => {
     if (
       typeof candidate !== 'number' ||
-      !Number.isInteger(candidate) ||
+      !Number.isSafeInteger(candidate) ||
       candidate < 0
     ) {
       throw new Error(`${name} must be a non-negative integer`);
     }
     return candidate;
   };
-  return Object.freeze({
+  const parsed = Object.freeze({
     targetCount: nonNegativeInteger(
       impact.targetCount,
       'Workbench delete target count',
@@ -1011,4 +1011,9 @@ export function parseWorkbenchDeleteImpact(value: unknown): WorkbenchDeleteImpac
       }),
     ),
   });
+  if (parsed.blocked !== parsed.relationships.some((item) => item.referenceCount > 0))
+    throw new Error(
+      'Deletion impact is inconsistent. Refresh the references before continuing.',
+    );
+  return parsed;
 }

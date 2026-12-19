@@ -1,3 +1,4 @@
+import { publicationInbox } from './publicationInspectionNavigation';
 import { usePublishingGuidanceCopy } from './publishingGuidanceCopy';
 import { useAxisLocalization } from '../../localization/AxisLocalizationContext';
 import {
@@ -15,7 +16,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
 import type { AxisAuthenticatedBootstrap } from '../../bootstrap/publicBootstrap';
 import type { AxisRuntimeConfig } from '../../runtime/runtimeConfig';
@@ -147,21 +148,96 @@ function PublicationInspectionScope({
     retry: false,
   });
   const snapshot = boundSource && lookup ? inspection.data : undefined;
+  const delivery =
+    inspection.isSuccess && !inspection.isFetching
+      ? snapshot?.deliveryEvidence
+      : undefined;
+  const [downloadFailed, setDownloadFailed] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const download = useRef<symbol | undefined>(undefined);
+  useEffect(() => {
+    setDownloadFailed(false);
+    setDownloading(false);
+    return () => {
+      download.current = undefined;
+    };
+  }, [
+    lookup,
+    boundSource,
+    snapshot,
+    commandBusy,
+    inspection.isFetching,
+    actorScope,
+    accessToken,
+  ]);
+
+  /** Check authorization again after the user requests a file, including the original delivery receipt. */
+  async function downloadSupport() {
+    if (
+      !boundSource ||
+      !snapshot?.supportEvidence ||
+      !delivery ||
+      inspection.isFetching ||
+      commandBusy ||
+      download.current
+    )
+      return;
+    const operation = Symbol();
+    download.current = operation;
+    setDownloadFailed(false);
+    setDownloading(true);
+    try {
+      const current = await inspectPublication(
+        boundSource,
+        {
+          accessToken,
+          enterpriseCode: runtime.enterpriseCode,
+          timeoutMs: runtime.requestTimeoutMs,
+        },
+        snapshot.code,
+      );
+      if (download.current !== operation) return;
+      const evidence = current.supportEvidence;
+      if (
+        !evidence ||
+        JSON.stringify(evidence) !== JSON.stringify(snapshot.supportEvidence)
+      )
+        throw new Error('Publication evidence changed');
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(evidence, null, 2)], { type: 'application/json' }),
+      );
+      try {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download =
+          'publication-' +
+          evidence.publicationDigest.slice(0, 12) +
+          '-r' +
+          evidence.revision +
+          '.json';
+        link.click();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      if (download.current === operation) setDownloadFailed(true);
+    } finally {
+      if (download.current === operation) {
+        download.current = undefined;
+        setDownloading(false);
+      }
+    }
+  }
   const workingArticlePath =
     snapshot && boundSource
       ? editorialWorkingArticlePath(bootstrap, boundSource, snapshot)
       : undefined;
-  const canReview = bootstrap.navigation.some(
-    (item) =>
-      item.route === '/process/tasks' &&
-      ['ACTIVE', 'PREVIEW'].includes(item.featureState ?? 'ACTIVE') &&
-      ['UP', 'DEGRADED'].includes(item.availability),
-  );
+  const canReview = Boolean(publicationInbox(bootstrap));
   const workflow = snapshot?.workflowRef;
   const taskPath =
     workflow && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,255}$/.test(workflow)
       ? `/process/tasks?instanceCode=${encodeURIComponent(workflow)}`
-      : '/process/tasks';
+      : undefined;
   return (
     <Paper component="section" variant="outlined" sx={{ p: { xs: 2, md: 3 } }}>
       <Stack spacing={2}>
@@ -314,6 +390,27 @@ function PublicationInspectionScope({
             )}
           </Button>
         ) : null}
+        {delivery && snapshot?.supportEvidence && (
+          <Button
+            disabled={
+              commandBusy || inspection.isFetching || downloading || downloadFailed
+            }
+            onClick={() => void downloadSupport()}
+          >
+            {workflowText(
+              'publishing.ui.download-support',
+              'Download redacted publication evidence',
+            )}
+          </Button>
+        )}
+        {downloadFailed && (
+          <Alert severity="warning">
+            {workflowText(
+              'publishing.ui.download-stale',
+              'The original evidence could not be confirmed. Refresh the request before downloading.',
+            )}
+          </Alert>
+        )}
         {snapshot ? (
           <>
             <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
@@ -383,35 +480,81 @@ function PublicationInspectionScope({
                     )}
               </Alert>
             ) : null}
-            <Alert
-              severity={
-                snapshot.state === 'ONLINE'
-                  ? 'success'
-                  : snapshot.state === 'FAILED'
-                    ? 'warning'
-                    : 'info'
-              }
-            >
-              {snapshot.state === 'ONLINE'
-                ? workflowText(
-                    'publishing.ui.this-request-completed-publication-check-the-working-record-and-website-',
-                    'This request completed publication. Check the working record and website for current delivery before closing the task.',
-                  )
-                : snapshot.state === 'PENDING_APPROVAL'
+            {!snapshot.deliveryEvidence && (
+              <Alert
+                severity={
+                  snapshot.state === 'ONLINE'
+                    ? 'success'
+                    : snapshot.state === 'FAILED'
+                      ? 'warning'
+                      : 'info'
+                }
+              >
+                {snapshot.state === 'ONLINE'
                   ? workflowText(
-                      'publishing.ui.this-version-is-waiting-for-an-approval-decision-it-has-not-moved-online',
-                      'This version is waiting for an approval decision. It has not moved Online.',
+                      'publishing.ui.this-request-completed-publication-check-the-working-record-and-website-',
+                      'This request completed publication. Check the working record and website for current delivery before closing the task.',
                     )
-                  : snapshot.state === 'FAILED'
+                  : snapshot.state === 'PENDING_APPROVAL'
                     ? workflowText(
-                        'publishing.ui.this-publication-reports-a-failure-confirm-its-target-state-and-workflow',
-                        'This publication reports a failure. Confirm its target state and workflow history before retrying.',
+                        'publishing.ui.this-version-is-waiting-for-an-approval-decision-it-has-not-moved-online',
+                        'This version is waiting for an approval decision. It has not moved Online.',
+                      )
+                    : snapshot.state === 'FAILED'
+                      ? workflowText(
+                          'publishing.ui.this-publication-reports-a-failure-confirm-its-target-state-and-workflow',
+                          'This publication reports a failure. Confirm its target state and workflow history before retrying.',
+                        )
+                      : workflowText(
+                          'publishing.ui.this-is-the-current-owner-confirmed-publication-state-review-its-history',
+                          'This is the current owner-confirmed publication state. Review its history before taking another action.',
+                        )}
+              </Alert>
+            )}
+            {delivery?.status === 'CONSISTENT' ? (
+              <Stack spacing={1} sx={{ overflowWrap: 'anywhere' }}>
+                <Typography component="h3" variant="h6">
+                  {workflowText('publishing.ui.active-route', 'Active Online page')}
+                </Typography>
+                <Typography>
+                  {workflowText('publishing.ui.manifest', 'Manifest')} ·{' '}
+                  {delivery.manifestCode}
+                </Typography>
+                <Typography>
+                  {workflowText('publishing.ui.receipt', 'Deployment receipt')} ·{' '}
+                  {delivery.receiptCode}
+                </Typography>
+                {delivery.routes.map((route) => (
+                  <Typography key={JSON.stringify(route)}>
+                    {route.site} · {route.path} · {route.locale} · {route.channel} ·{' '}
+                    {route.accessMode} · {route.pageCode}
+                  </Typography>
+                ))}
+                <Typography variant="body2">
+                  {workflowText(
+                    'publishing.ui.page-check',
+                    'CMS confirmed the page version. Check the page as the intended reader to confirm visibility.',
+                  )}
+                </Typography>
+              </Stack>
+            ) : delivery ? (
+              <Alert severity="warning">
+                {delivery.status === 'POINTER_DRIFT'
+                  ? workflowText(
+                      'publishing.ui.route-drift',
+                      'This route no longer points to the published version in every language.',
+                    )
+                  : delivery.status === 'EVIDENCE_GAP'
+                    ? workflowText(
+                        'publishing.ui.route-incomplete',
+                        'Deployment records are incomplete. Check publication history before recovery.',
                       )
                     : workflowText(
-                        'publishing.ui.this-is-the-current-owner-confirmed-publication-state-review-its-history',
-                        'This is the current owner-confirmed publication state. Review its history before taking another action.',
+                        'publishing.ui.route-unverified',
+                        'Current delivery could not be confirmed. Refresh the request to check again.',
                       )}
-            </Alert>
+              </Alert>
+            ) : null}
             {boundSource && lookup ? (
               <PublicationCommandPanel
                 key={`${actorScope}:${lookup.source}:${lookup.code}`}
@@ -425,6 +568,7 @@ function PublicationInspectionScope({
                 actions={bootstrap.navigation
                   .filter(
                     (item) =>
+                      item.moduleName === 'publish' &&
                       item.route === '/publishing/requests' &&
                       (item.featureState ?? 'ACTIVE') === 'ACTIVE' &&
                       ['UP', 'DEGRADED'].includes(item.availability),
@@ -447,7 +591,7 @@ function PublicationInspectionScope({
                 )}
               </Button>
             ) : null}
-            {canReview && workflow ? (
+            {canReview && taskPath ? (
               <Button component={RouterLink} to={taskPath} variant="outlined">
                 {workflowText(
                   'publishing.ui.review-this-workflow',

@@ -1,5 +1,7 @@
 # Process Workflow
 
+In a draft, choose **Action** as the step type and select a Workflow action. The private definitions view supplies the available references for the current author and receiver. The draft saves the selected module and operation. An incomplete historical action must be replaced before saving. Published graphs display their recorded actions.
+
 The task queue reads one Process-owned actionable page, not a merged set of
 fixed per-status requests. The client omits page size and status-policy lists,
 validates `pagination` metadata, and renders previous/next controls and matching
@@ -359,3 +361,33 @@ second actor/source store. The route suite covers private draft/cache retirement
 for actor, tenant, Workflow endpoint/publication and BackOffice changes, equivalent
 DTO/degraded stability, GET-only refresh, existing pins, tasks and record history.
 Native session/role/unknown-command acceptance remains a separate gate.
+
+### Reopening an exhausted incident
+
+In Recovery incidents, enter a reason and choose **Requeue incident**. The
+command carries the incident, observed attempt and prior cycle count. Refresh
+after a conflict. If a cycle already opened at attempt zero, use **Retry action**
+to resume it. Process verifies Enterprise ownership and the original decision.
+
+Administrators can allow or suspend new recovery cycles for everyone on the
+current Process receiver in the signed tenant. The separate action requires a
+reason and the displayed state revision. It cannot reverse permanent revocation
+or override a deployment denial. Employee retry permission alone is insufficient.
+
+## Workflow access
+
+Open the operations view as a Workflow administrator. Under **Workflow access**
+choose a published review version to control service starts, or an Enterprise
+to control dispatch on its behalf. Inspect the status, give the reason and
+choose **Allow this access** or **Suspend this access**. The page reloads the
+saved decision. An unavailable decision requires checking the current receiver,
+published owner contribution and signed access before another attempt.
+
+Each change applies to one choice on this receiver. Granting service access
+does not approve a review or run a schedule. Suspending dispatch prevents an
+outstanding unclaimed action from using its old authorization. Previously
+completed decisions retain their original evidence.
+
+## Continue a waiting step
+
+Open the instance detail. Process exposes a continuation only to the original Enterprise with current retry and receipt permissions and command recording enabled. Recheck an early timer with the refresh control. Continue sends the exact occurrence through the existing retry operation. An uncertain outcome offers inspection of the original receipt. The session retains the key only in memory. Changing sessions discards it. Reloading a page never resends a continuation. Extend the existing Process client and keep the actor, receiver and status checks. Verify processTriggerCommandClient and ProcessWorkflowRoutePage after edits.

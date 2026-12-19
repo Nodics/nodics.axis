@@ -41,6 +41,7 @@ import {
 } from '../../bootstrap/publicBootstrap';
 import type { AxisRuntimeConfig } from '../../runtime/runtimeConfig';
 import { connectionKey } from '../shared/workbenchMetricDashboardModel';
+import { CustomerUploadAccess } from './components/CustomerUploadAccess';
 import { selectMediaAuthoringConnection } from './mediaAuthoringAuthority';
 import {
   createWorkbenchRecord,
@@ -837,8 +838,9 @@ function MediaSetEntriesPanel(props: {
         <Chip label={`${sortedEntries.length} entries`} size="small" />
       </Stack>
       <Alert severity="info">
-        nMedia owns variant membership, ordering, primary selection, and fallback
-        metadata. Product and CMS modules decide where a media set is used.
+        Choose the format already saved on each file. Adding a variant does not resize
+        or convert the image. For another size or format, upload that file first and
+        then add it to the set.
       </Alert>
 
       {!props.schema ? (
@@ -3479,6 +3481,16 @@ function MediaManagementWorkspace(
               );
             })}
           </Grid>
+        ) : null}
+
+        {currentItem.id === 'media' &&
+        connection?.runtimeRole?.publication === 'STAGED' ? (
+          <CustomerUploadAccess
+            bootstrap={props.bootstrap}
+            accessToken={props.accessToken}
+            enterpriseCode={props.runtime.enterpriseCode}
+            timeoutMs={props.runtime.requestTimeoutMs}
+          />
         ) : null}
 
         {currentItem.id === 'media' ? (

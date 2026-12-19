@@ -82,6 +82,7 @@ import { ModuleHealthRoutePage } from '../operations/moduleHealth/ModuleHealthRo
 import { SystemIntegrationsDashboardRoutePage } from '../operations/systemIntegrations/SystemIntegrationsDashboardRoutePage';
 import { CronDashboardRoutePage } from '../operations/cron/CronDashboardRoutePage';
 import { ContentDashboardRoutePage } from '../operations/contentExperience/ContentDashboardRoutePage';
+import { publishingDestination } from '../operations/contentExperience/publicationInspectionNavigation';
 import { PublishingDashboardRoutePage } from '../operations/contentExperience/PublishingDashboardRoutePage';
 import { PublishingRouteGuidancePage } from '../operations/contentExperience/PublishingRouteGuidancePage';
 import { DocumentationManagementRoutePage } from '../operations/documentationManagement/DocumentationManagementRoutePage';
@@ -92,6 +93,12 @@ import { MediaManagementDashboardRoutePage } from '../operations/mediaManagement
 import { MediaManagementRoutePage } from '../operations/mediaManagement/MediaManagementRoutePage';
 import { ProcessWorkflowRoutePage } from '../operations/processWorkflow/ProcessWorkflowRoutePage';
 import { ProductSellabilityWorkspace } from '../operations/productManagement/ProductSellabilityWorkspace';
+import { OwnerReviewPage } from '../operations/ownerReview/OwnerReviewPage';
+import { DelegationsRoutePage } from '../operations/delegations/DelegationsRoutePage';
+import { LocalAccessRoutePage } from '../operations/localAccess/LocalAccessRoutePage';
+import { CommerceAccessRoutePage } from '../operations/commerceAccess/CommerceAccessRoutePage';
+import { PublishingAccessRoutePage } from '../operations/publishingAccess/PublishingAccessRoutePage';
+import { StoreRolloutRoutePage } from '../operations/storeRollout/StoreRolloutRoutePage';
 import { SalesChannelsRoutePage } from '../operations/salesChannels/SalesChannelsRoutePage';
 import { DiscoveryManagementRoutePage } from '../operations/discovery/DiscoveryManagementRoutePage';
 import { MerchantRedemptionPanel } from '../operations/promotions/MerchantRedemptionPanel';
@@ -1248,10 +1255,14 @@ export function App() {
       (item) => item.route === '/content' && item.group?.id === 'content',
     ) ??
     cmsWorkbenchNavigation;
-  const publishingDashboardNavigation =
-    authenticatedBootstrap?.navigation.find(
-      (item) => item.route === '/publishing' && item.group?.id === 'publishing',
-    ) ?? cmsWorkbenchNavigation;
+  const publishingDashboardNavigation = authenticatedBootstrap?.navigation.find(
+    (item) => item.route === '/publishing' && item.moduleName === 'publish',
+  );
+  const publishingPageNavigation = authenticatedBootstrap?.navigation.find(
+    (item) =>
+      item.route === location.pathname.replace(/\/$/, '') &&
+      item.route.startsWith('/publishing/'),
+  );
   const currentWorkbenchNavigation =
     resolveCurrentWorkbenchNavigation(
       authenticatedBootstrap?.navigation,
@@ -1933,6 +1944,78 @@ export function App() {
                 runtime={runtime}
                 title={navigationItem.backendWorkspace.title || navigationItem.label}
               />
+            ) : navigationItem.backendWorkspace.workspaceCode ===
+              navigationItem.moduleName +
+                '.review.' +
+                navigationItem.backendWorkspace.viewCode ? (
+              <OwnerReviewPage
+                accessToken={session.accessToken}
+                sessionGeneration={session.generation}
+                bootstrap={authenticatedBootstrap}
+                runtime={runtime}
+                navigation={navigationItem}
+              />
+            ) : navigationItem.backendWorkspace.workspaceCode ===
+                navigationItem.moduleName + '.delegations' &&
+              navigationItem.backendWorkspace.viewCode === 'administration' ? (
+              <DelegationsRoutePage
+                accessToken={session.accessToken}
+                sessionGeneration={session.generation}
+                bootstrap={authenticatedBootstrap}
+                runtime={runtime}
+                navigation={navigationItem}
+              />
+            ) : [
+                'loyaltyWallet',
+                'wasteCore',
+                'customerReview',
+                'customerFeedback',
+                'commsSchema',
+              ].includes(navigationItem.moduleName) &&
+              navigationItem.backendWorkspace.workspaceCode ===
+                navigationItem.moduleName + '.localAccess' ? (
+              <LocalAccessRoutePage
+                accessToken={session.accessToken}
+                sessionGeneration={session.generation}
+                bootstrap={authenticatedBootstrap}
+                runtime={runtime}
+                navigation={navigationItem}
+              />
+            ) : ['store', 'product', 'digitalCore'].includes(
+                navigationItem.moduleName,
+              ) &&
+              navigationItem.backendWorkspace.workspaceCode ===
+                navigationItem.moduleName + '.ownerAccess' &&
+              navigationItem.backendWorkspace.viewCode === 'administration' ? (
+              <CommerceAccessRoutePage
+                accessToken={session.accessToken}
+                sessionGeneration={session.generation}
+                bootstrap={authenticatedBootstrap}
+                runtime={runtime}
+                navigation={navigationItem}
+              />
+            ) : navigationItem.moduleName === 'publish' &&
+              navigationItem.backendWorkspace.workspaceCode ===
+                'publish.enterpriseAccess' &&
+              navigationItem.backendWorkspace.viewCode === 'administration' ? (
+              <PublishingAccessRoutePage
+                accessToken={session.accessToken}
+                sessionGeneration={session.generation}
+                bootstrap={authenticatedBootstrap}
+                runtime={runtime}
+                navigation={navigationItem}
+              />
+            ) : navigationItem.moduleName === 'publish' &&
+              navigationItem.backendWorkspace.workspaceCode ===
+                'publish.storeRollout' &&
+              navigationItem.backendWorkspace.viewCode === 'administration' ? (
+              <StoreRolloutRoutePage
+                accessToken={session.accessToken}
+                sessionGeneration={session.generation}
+                bootstrap={authenticatedBootstrap}
+                runtime={runtime}
+                navigation={navigationItem}
+              />
             ) : navigationItem.moduleName === 'store' &&
               navigationItem.backendWorkspace.workspaceCode === 'store.salesChannels' &&
               navigationItem.backendWorkspace.viewCode === 'administration' ? (
@@ -2168,7 +2251,10 @@ export function App() {
   const publishingDashboardElement =
     session && !locked && authenticatedBootstrap && publishingDashboardNavigation
       ? authenticatedShell(
-          ['UP', 'DEGRADED'].includes(publishingDashboardNavigation.availability) ? (
+          publishingDestination(
+            authenticatedBootstrap,
+            publishingDashboardNavigation.route,
+          ) ? (
             <PublishingDashboardRoutePage
               accessToken={session.accessToken}
               bootstrap={authenticatedBootstrap}
@@ -2181,18 +2267,21 @@ export function App() {
         )
       : sessionFallback;
   const publishingRouteGuidanceElement =
-    session && !locked && authenticatedBootstrap && publishingDashboardNavigation
+    session && !locked && authenticatedBootstrap && publishingPageNavigation
       ? authenticatedShell(
-          ['UP', 'DEGRADED'].includes(publishingDashboardNavigation.availability) ? (
+          publishingDestination(
+            authenticatedBootstrap,
+            publishingPageNavigation.route,
+          ) ? (
             <PublishingRouteGuidancePage
               accessToken={session.accessToken}
               bootstrap={authenticatedBootstrap}
               path={location.pathname}
-              routeNavigation={publishingDashboardNavigation}
+              routeNavigation={publishingPageNavigation}
               runtime={runtime}
             />
           ) : (
-            <ModuleWorkspacePlaceholder item={publishingDashboardNavigation} />
+            <ModuleWorkspacePlaceholder item={publishingPageNavigation} />
           ),
         )
       : sessionFallback;
@@ -2651,6 +2740,7 @@ export function App() {
     session && !locked && authenticatedBootstrap && enterpriseRelationshipsNavigation
       ? authenticatedShell(
           <EnterpriseRelationshipsRoutePage
+            sessionGeneration={session.generation}
             accessToken={session.accessToken}
             bootstrap={authenticatedBootstrap}
             runtime={runtime}

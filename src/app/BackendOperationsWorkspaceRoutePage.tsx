@@ -48,6 +48,7 @@ import type {
   EnterpriseCreationCheckpointContext,
 } from '../operations/enterprise/enterpriseCreationCheckpoint';
 import {
+  enterpriseNomination,
   isEnterpriseCreationAcknowledgement,
   isDefiniteEnterpriseCreationRefusal,
 } from '../operations/enterprise/enterpriseCreationCheckpoint';
@@ -978,6 +979,8 @@ function FormSection({
       const message = fieldValidationMessage(field, values[field.name]);
       if (message) errors[field.name] = message;
     });
+    const nomination = enterpriseNomination(section, connection, values);
+    if (nomination?.error && !errors.adminEmail) errors.adminEmail = nomination.error;
     setFieldErrors(errors);
     const firstInvalid = fields.find((field) => errors[field.name]);
     if (firstInvalid) {
@@ -1008,7 +1011,7 @@ function FormSection({
       const response = await executeEndpoint(
         runtime,
         section.endpoint,
-        values,
+        nomination?.model ?? values,
         accessToken,
         connection,
         sessionGeneration,

@@ -1,3 +1,4 @@
+import { publishingDestination } from '../operations/contentExperience/publicationInspectionNavigation';
 import { useOperationalReadinessObservation } from '../bootstrap/useOperationalReadinessObservation';
 import type { CmsComponentContract } from '../cms/cmsContract';
 import { dashboardText, renderDashboardSections } from './dashboardComposition';
@@ -145,28 +146,6 @@ interface ReadinessRecoveryLaneModel {
   readonly businessImpact: string;
   readonly nextAction: string;
 }
-
-const readyStartupValidation: AxisStartupValidationReport = Object.freeze({
-  state: 'READY',
-  checkedAt: new Date(0).toISOString(),
-  source: 'backoffice.operationalReadiness',
-  summary: Object.freeze({
-    total: 0,
-    errors: 0,
-    warnings: 0,
-    info: 0,
-    dismissible: 0,
-    acknowledged: 0,
-  }),
-  bootstrapChecks: Object.freeze({
-    total: 0,
-    ready: 0,
-    missing: 0,
-    needsAttention: 0,
-    checks: Object.freeze([]),
-  }),
-  findings: Object.freeze([]),
-});
 
 function isCmsDocumentationSource(
   source: AxisDocumentationSource,
@@ -347,6 +326,57 @@ function readinessSection(
   return bootstrap.operationalReadiness?.sections.find(
     (section) => section.key === key,
   );
+}
+
+/** Present BackOffice observations without treating registration as proof of access or configuration. */
+function runtimeEvidence(
+  section: AxisOperationalReadinessSection | undefined,
+): ActionCardModel['detailRows'] {
+  const report = section?.summary.configurationPropagation;
+  if (!report || typeof report !== 'object') return [];
+  const rows: ActionCardModel['detailRows'][number][] = [];
+  const identifier = (value: unknown): value is string =>
+    typeof value === 'string' && /^[A-Za-z0-9_.:-]+$/u.test(value);
+  const add = (label: string, state: unknown) => {
+    if (!identifier(state)) return;
+    rows.push({
+      label,
+      value: state.replaceAll('_', ' '),
+      severity:
+        state === 'CURRENT'
+          ? 'success'
+          : ['UNOBSERVED', 'RESPONDED', 'NOT_CONFIGURED'].includes(state)
+            ? 'info'
+            : 'warning',
+    });
+  };
+  if ('nodes' in report && Array.isArray(report.nodes)) {
+    for (const node of report.nodes as unknown[]) {
+      if (
+        node &&
+        typeof node === 'object' &&
+        'instanceId' in node &&
+        'state' in node &&
+        identifier(node.instanceId)
+      )
+        add(node.instanceId, node.state);
+    }
+  }
+  if ('connections' in report && Array.isArray(report.connections)) {
+    for (const pair of report.connections as unknown[]) {
+      if (
+        pair &&
+        typeof pair === 'object' &&
+        'source' in pair &&
+        'target' in pair &&
+        'state' in pair &&
+        identifier(pair.source) &&
+        identifier(pair.target)
+      )
+        add(`${pair.source} → ${pair.target}`, pair.state);
+    }
+  }
+  return rows;
 }
 
 function readinessSeverity(status: string | undefined): ActionCardModel['severity'] {
@@ -1380,8 +1410,7 @@ function AxisTechnicalDashboardContent({
   const registeredModuleActionCount =
     registeredModules.filter(moduleNeedsAction).length;
   const moduleActionCount = availableModuleActionCount + registeredModuleActionCount;
-  const startupValidationReported = Boolean(bootstrap.startupValidation);
-  const startupValidation = bootstrap.startupValidation ?? readyStartupValidation;
+  const startupValidation = bootstrap.startupValidation;
   const operationalReadiness = bootstrap.operationalReadiness;
   const importReadiness = readinessSection(bootstrap, 'imports');
   const publishingReadiness = readinessSection(bootstrap, 'publishing');
@@ -1412,14 +1441,16 @@ function AxisTechnicalDashboardContent({
     (release) => release.dataType === 'sample',
   );
   const dataActionCount = releases.filter(dataReleaseNeedsAction).length;
-  const startupActionCount = startupValidationNeedsAction(startupValidation)
-    ? startupValidation.summary.total
-    : 0;
-  const startupErrorCount = startupValidation.summary.errors;
-  const startupWarningCount = startupValidation.summary.warnings;
-  const startupBootstrapMissingCount = startupValidation.bootstrapChecks.missing;
+  const startupActionCount = !startupValidation
+    ? 1
+    : startupValidationNeedsAction(startupValidation)
+      ? Math.max(1, startupValidation.summary.total)
+      : 0;
+  const startupErrorCount = startupValidation?.summary.errors ?? 0;
+  const startupWarningCount = startupValidation?.summary.warnings ?? 0;
+  const startupBootstrapMissingCount = startupValidation?.bootstrapChecks.missing ?? 0;
   const startupBootstrapAttentionCount =
-    startupValidation.bootstrapChecks.needsAttention;
+    startupValidation?.bootstrapChecks.needsAttention ?? 0;
   const approvalCount = allPublicationStatuses.filter(publicationNeedsApproval).length;
   const publicationActionCount =
     allPublicationStatuses.filter(publicationNeedsAction).length;
@@ -1473,7 +1504,9 @@ function AxisTechnicalDashboardContent({
     (connection) =>
       connection.state === 'UNAVAILABLE' || connection.state === 'UNKNOWN',
   );
+  const communication = readinessSection(bootstrap, 'runtimeCommunication');
   const runtimeCommunicationActionCount =
+    readinessSectionActionCount(communication) +
     degradedConnections.length +
     unavailableConnections.length +
     (backofficeConnection ? 0 : 1);
@@ -1507,10 +1540,10 @@ function AxisTechnicalDashboardContent({
   ).length;
   const sourceControlActionCount =
     (configurationWorkspaceAvailable ? 0 : 1) + (discoveryWorkspaceCount > 0 ? 0 : 1);
-  const primaryStartupBootstrapCheck = startupValidation.bootstrapChecks.checks.find(
+  const primaryStartupBootstrapCheck = startupValidation?.bootstrapChecks.checks.find(
     (check) => check.state === 'MISSING' || check.state === 'NEEDS_ATTENTION',
   );
-  const primaryStartupFinding = startupValidation.findings[0];
+  const primaryStartupFinding = startupValidation?.findings[0];
   const startupPrimaryMeta = primaryStartupBootstrapCheck
     ? `${primaryStartupBootstrapCheck.owner}: ${primaryStartupBootstrapCheck.message}`
     : primaryStartupFinding
@@ -1552,106 +1585,118 @@ function AxisTechnicalDashboardContent({
     applicationStatusQueries.find((query) => query.error)?.error ??
     documentationStatusQueries.find((query) => query.error)?.error;
   const actionCards: readonly ActionCardModel[] = [
-    startupActionCount > 0
+    !startupValidation
       ? {
           id: 'startup',
-          title: 'Review startup configuration',
+          title: 'Startup checks unavailable',
           description:
-            'Server bootstrap detected configuration values or policies that need operator review before this environment is treated as ready.',
-          icon: 'settings',
-          route: startupValidationRoute(bootstrap),
-          primaryAction: 'Open Runtime Configuration',
-          severity: startupErrorCount > 0 ? 'error' : 'warning',
-          count: startupActionCount,
-          meta: startupPrimaryMeta,
-          detailRows: [
-            {
-              label: 'Bootstrap prerequisites',
-              value:
-                startupBootstrapMissingCount > 0
-                  ? `${String(startupBootstrapMissingCount)} missing`
-                  : startupBootstrapAttentionCount > 0
-                    ? `${String(startupBootstrapAttentionCount)} needs attention`
-                    : `${String(startupValidation.bootstrapChecks.ready)} ready`,
-              severity:
-                startupBootstrapMissingCount > 0
-                  ? 'error'
-                  : startupBootstrapAttentionCount > 0
-                    ? 'warning'
-                    : 'success',
-            },
-            {
-              label: 'Blocking errors',
-              value: String(startupErrorCount),
-              severity: startupErrorCount > 0 ? 'error' : 'success',
-            },
-            {
-              label: 'Warnings',
-              value: String(startupWarningCount),
-              severity: startupWarningCount > 0 ? 'warning' : 'success',
-            },
-            {
-              label: 'Dismissible with audit',
-              value: String(startupValidation.summary.dismissible),
-              severity: startupValidation.summary.dismissible > 0 ? 'warning' : 'info',
-            },
-            {
-              label: 'Acknowledged by backend',
-              value: String(startupValidation.summary.acknowledged),
-              severity: startupValidation.summary.acknowledged > 0 ? 'info' : 'success',
-            },
-            ...(startupRepairLabel
-              ? [
-                  {
-                    label: 'Repair guidance',
-                    value: startupRepairLabel,
-                    severity: primaryStartupFinding?.repair?.available
-                      ? 'info'
-                      : 'warning',
-                  } as const,
-                ]
-              : []),
-          ],
-        }
-      : {
-          id: 'startup',
-          title: 'Startup checks are clear',
-          description:
-            'BackOffice did not report startup configuration blockers for this operator workspace.',
+            'No startup report was supplied for this workspace. Check the runtime before continuing.',
           icon: 'settings',
           route: startupValidationRoute(bootstrap),
           primaryAction: 'Review Configuration',
-          severity: 'success',
-          meta: startupValidationReported
-            ? `Checked ${new Date(startupValidation.checkedAt).toLocaleString()}`
-            : undefined,
-          detailRows: [
-            {
-              label: 'Bootstrap prerequisites',
-              value:
-                startupValidation.bootstrapChecks.total > 0
-                  ? `${String(startupValidation.bootstrapChecks.ready)} ready`
-                  : 'Not reported',
-              severity:
-                startupValidation.bootstrapChecks.total > 0 ? 'success' : 'info',
-            },
-            {
-              label: 'Blocking errors',
-              value: '0',
-              severity: 'success',
-            },
-            {
-              label: 'Warnings',
-              value: '0',
-              severity: 'success',
-            },
-            {
-              label: 'Source',
-              value: startupValidation.source,
-              severity: 'info',
-            },
-          ],
-        },
+          severity: 'warning',
+          detailRows: [],
+        }
+      : startupActionCount > 0
+        ? {
+            id: 'startup',
+            title: 'Review startup configuration',
+            description:
+              'Server bootstrap detected configuration values or policies that need operator review before this environment is treated as ready.',
+            icon: 'settings',
+            route: startupValidationRoute(bootstrap),
+            primaryAction: 'Open Runtime Configuration',
+            severity: startupErrorCount > 0 ? 'error' : 'warning',
+            count: startupActionCount,
+            meta: startupPrimaryMeta,
+            detailRows: [
+              {
+                label: 'Bootstrap prerequisites',
+                value:
+                  startupBootstrapMissingCount > 0
+                    ? `${String(startupBootstrapMissingCount)} missing`
+                    : startupBootstrapAttentionCount > 0
+                      ? `${String(startupBootstrapAttentionCount)} needs attention`
+                      : `${String(startupValidation.bootstrapChecks.ready)} ready`,
+                severity:
+                  startupBootstrapMissingCount > 0
+                    ? 'error'
+                    : startupBootstrapAttentionCount > 0
+                      ? 'warning'
+                      : 'success',
+              },
+              {
+                label: 'Blocking errors',
+                value: String(startupErrorCount),
+                severity: startupErrorCount > 0 ? 'error' : 'success',
+              },
+              {
+                label: 'Warnings',
+                value: String(startupWarningCount),
+                severity: startupWarningCount > 0 ? 'warning' : 'success',
+              },
+              {
+                label: 'Dismissible with audit',
+                value: String(startupValidation.summary.dismissible),
+                severity:
+                  startupValidation.summary.dismissible > 0 ? 'warning' : 'info',
+              },
+              {
+                label: 'Acknowledged by backend',
+                value: String(startupValidation.summary.acknowledged),
+                severity:
+                  startupValidation.summary.acknowledged > 0 ? 'info' : 'success',
+              },
+              ...(startupRepairLabel
+                ? [
+                    {
+                      label: 'Repair guidance',
+                      value: startupRepairLabel,
+                      severity: primaryStartupFinding?.repair?.available
+                        ? 'info'
+                        : 'warning',
+                    } as const,
+                  ]
+                : []),
+            ],
+          }
+        : {
+            id: 'startup',
+            title: 'Startup checks are clear',
+            description:
+              'BackOffice did not report startup configuration blockers for this operator workspace.',
+            icon: 'settings',
+            route: startupValidationRoute(bootstrap),
+            primaryAction: 'Review Configuration',
+            severity: 'success',
+            meta: `Checked ${new Date(startupValidation.checkedAt).toLocaleString()}`,
+            detailRows: [
+              {
+                label: 'Bootstrap prerequisites',
+                value:
+                  startupValidation.bootstrapChecks.total > 0
+                    ? `${String(startupValidation.bootstrapChecks.ready)} ready`
+                    : 'Not reported',
+                severity:
+                  startupValidation.bootstrapChecks.total > 0 ? 'success' : 'info',
+              },
+              {
+                label: 'Blocking errors',
+                value: '0',
+                severity: 'success',
+              },
+              {
+                label: 'Warnings',
+                value: '0',
+                severity: 'success',
+              },
+              {
+                label: 'Source',
+                value: startupValidation.source,
+                severity: 'info',
+              },
+            ],
+          },
     ...(operationalReadiness
       ? [
           {
@@ -2085,19 +2130,20 @@ function AxisTechnicalDashboardContent({
       title:
         runtimeCommunicationActionCount > 0
           ? 'Runtime communication needs attention'
-          : 'Runtime communication is healthy',
+          : (communication?.title ?? 'Runtime communication'),
       description:
-        'Runtime-to-runtime health is based on backend module leases, observed servers, and runtime roles, not static project server lists.',
+        communication?.nextAction ?? 'Runtime communication has not been verified.',
       icon: 'health',
       route: '/registry',
       primaryAction: 'Review Runtime Registry',
-      severity: runtimeCommunicationActionCount > 0 ? 'warning' : 'success',
+      severity: runtimeCommunicationActionCount > 0 ? 'warning' : 'info',
       count:
         runtimeCommunicationActionCount > 0
           ? runtimeCommunicationActionCount
           : undefined,
       meta: `${String(liveConnections.length)} live runtime module connection${liveConnections.length === 1 ? '' : 's'}`,
       detailRows: [
+        ...runtimeEvidence(communication),
         {
           label: 'Live connections',
           value: String(liveConnections.length),
@@ -2201,23 +2247,36 @@ function AxisTechnicalDashboardContent({
         },
         {
           label: 'Post-reset bootstrap',
-          value:
-            startupValidation.bootstrapChecks.missing > 0
-              ? `${String(startupValidation.bootstrapChecks.missing)} missing`
-              : `${String(startupValidation.bootstrapChecks.ready)} ready`,
+          value: !startupValidation
+            ? 'Unavailable'
+            : startupBootstrapMissingCount
+              ? `${String(startupBootstrapMissingCount)} missing`
+              : startupBootstrapAttentionCount
+                ? `${String(startupBootstrapAttentionCount)} need review`
+                : `${String(startupValidation.bootstrapChecks.ready)} ready`,
           severity:
-            startupValidation.bootstrapChecks.missing > 0 ? 'warning' : 'success',
+            !startupValidation ||
+            startupBootstrapMissingCount ||
+            startupBootstrapAttentionCount
+              ? 'warning'
+              : 'success',
         },
         {
           label: 'CLI evidence',
           value: 'project:post-reset-readiness --live --json',
-          severity: startupValidation.state === 'READY' ? 'success' : 'info',
+          severity:
+            startupValidation && !startupValidationNeedsAction(startupValidation)
+              ? 'success'
+              : 'info',
         },
       ],
     },
   ];
 
   // Full-report observation suppresses profile queries: those absent rows cannot imply zero work or READY.
+  const unavailablePublishingAction = (card: ActionCardModel) =>
+    (card.id === 'publishing' || card.route === '/publishing') &&
+    !publishingDestination(bootstrap, card.route);
   const observedCards = observation.active
     ? actionCards
         .filter((card) => !['setup', 'docs-parity'].includes(card.id))
@@ -3087,6 +3146,7 @@ function AxisTechnicalDashboardContent({
                             color="inherit"
                             size="small"
                             endIcon={<ShellIcon name="chevron-right" />}
+                            disabled={unavailablePublishingAction(card)}
                             onClick={() => void navigate(card.route)}
                           >
                             {card.primaryAction}
@@ -3107,6 +3167,7 @@ function AxisTechnicalDashboardContent({
                           color="inherit"
                           size="small"
                           endIcon={<ShellIcon name="chevron-right" />}
+                          disabled={unavailablePublishingAction(card)}
                           onClick={() => void navigate(card.route)}
                         >
                           {card.primaryAction}

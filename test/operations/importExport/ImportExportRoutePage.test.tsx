@@ -635,6 +635,8 @@ describe('ImportExportRoutePage', () => {
       const dependency = {
         ...pending,
         releaseCode: 'reference:base',
+        lastRunId: 'reference-run',
+        installedChecksum: 'b'.repeat(64),
         moduleName: 'reference',
         displayName: 'Reference baseline',
         checksum: 'b'.repeat(64),
@@ -656,6 +658,10 @@ describe('ImportExportRoutePage', () => {
                 selection: {
                   contractVersion: 1,
                   requestedReleaseCodes: ['cronjob:core'],
+                  dependencies: [
+                    { releaseCode: dependency.releaseCode, requires: [] },
+                    { releaseCode: 'cronjob:core', requires: [dependency.releaseCode] },
+                  ],
                   prerequisites: [
                     {
                       releaseCode: dependency.releaseCode,
@@ -695,6 +701,11 @@ describe('ImportExportRoutePage', () => {
             : '2 core data release(s) installed or updated.',
         ),
       ).toBeVisible();
+      fireEvent.click(screen.getByText(/Release details ·/));
+      expect(screen.getByText('Requires reference:base')).toBeVisible();
+      expect(screen.getByText('Inspect run reference-run')).toBeVisible();
+      expect(screen.getByText(/Owner · reference ·/)).toBeVisible();
+      expect(screen.getByText('Installed checksum · ' + 'b'.repeat(64))).toBeVisible();
       const posts = fetcher.mock.calls.filter(
         ([, options]) => options?.method === 'POST',
       );
@@ -1272,6 +1283,146 @@ describe('ImportExportRoutePage', () => {
     window.history.replaceState({}, '', '/');
   });
 
+  it('shows the owner explanation and matching versions when an installed release is newer', async () => {
+    const release = {
+      ...currentRelease,
+      dataType: 'init',
+      displayName: 'Enterprise roles',
+      installedVersion: '0.0.3',
+      version: '0.0.0',
+      status: 'DOWNGRADE_AVAILABLE',
+      readiness: {
+        capabilityCode: 'enterpriseRoles',
+        displayName: 'Enterprise roles',
+        owningModule: 'profile',
+        capabilityType: 'DATA',
+        group: 'Identity',
+        businessStatus: 'NEEDS_ATTENTION',
+        technicalStatus: 'DOWNGRADE_AVAILABLE',
+        nextAction: 'Review installed version',
+        blockers: [
+          {
+            code: 'VERSION_MISMATCH',
+            owner: 'profile',
+            severity: 'BLOCKED',
+            message: 'The installed release version is newer than the source release.',
+            action: 'Review installed version',
+          },
+        ],
+      },
+    };
+    const profile = {
+      profileCode: 'onboarding',
+      label: 'Enterprise onboarding',
+      description: 'Prepare roles',
+      completionMessage: 'Roles ready',
+      status: 'BLOCKED',
+      blocked: true,
+      allowedActions: ['validate', 'install'],
+      steps: [{ order: 1, dataType: 'init', releases: [release] }],
+    };
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input) =>
+        Promise.resolve(
+          jsonResponse(
+            fetchInputUrl(input) ===
+              'http://localhost:4312/nodics/import/v0/initialization-profiles'
+              ? [profile]
+              : [],
+          ),
+        ),
+      );
+    renderPage();
+    expect(await screen.findByText('Enterprise roles')).toBeVisible();
+    expect(screen.getByText('Installed 0.0.3 · Available 0.0.0')).toBeVisible();
+    expect(screen.getByText(/installed release version is newer/)).toBeVisible();
+    expect(screen.getByText('Review installed version')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Validate plan' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Validate and initialize' }),
+    ).toBeDisabled();
+    expect(screen.queryByText('Roles ready')).toBeNull();
+    expect(fetcher.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(
+      false,
+    );
+  });
+
+  it.each(['response', 'readback', 'unfinished release'] as const)(
+    'withholds guided completion when the %s conflicts with the reviewed plan',
+    async (scenario) => {
+      const profile = {
+        profileCode: 'reviewedPlan',
+        label: 'Reviewed plan',
+        description: 'Prepare business data',
+        completionMessage: 'Business data ready',
+        status: 'ACTION_REQUIRED',
+        blocked: false,
+        allowedActions: ['validate', 'install'],
+      };
+      const observed = (phase: 'before' | 'response' | 'readback') => ({
+        ...profile,
+        status: phase === 'before' ? 'ACTION_REQUIRED' : 'CURRENT',
+        steps: [
+          {
+            order: 1,
+            dataType: 'core',
+            releases: [
+              {
+                ...currentRelease,
+                releaseCode: 'cronjob:core',
+                checksum: phase === scenario ? 'b'.repeat(64) : currentRelease.checksum,
+                status:
+                  phase === 'before' ||
+                  (scenario === 'unfinished release' && phase === 'readback')
+                    ? 'NOT_INSTALLED'
+                    : 'CURRENT',
+              },
+            ],
+          },
+        ],
+      });
+      let posted = false;
+      const fetcher = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation((input, options) => {
+          if (options?.method === 'POST') {
+            posted = true;
+            return Promise.resolve(
+              jsonResponse({
+                profileCode: profile.profileCode,
+                mode: 'INSTALL',
+                profile: observed('response'),
+              }),
+            );
+          }
+          return Promise.resolve(
+            jsonResponse(
+              fetchInputUrl(input) ===
+                'http://localhost:4312/nodics/import/v0/initialization-profiles'
+                ? [observed(posted ? 'readback' : 'before')]
+                : [],
+            ),
+          );
+        });
+      renderPage();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Validate and initialize' }),
+      );
+      expect(
+        await screen.findByText(
+          scenario === 'response'
+            ? /setup response does not match/
+            : /Refreshed setup status is unverified/,
+        ),
+      ).toBeVisible();
+      expect(screen.queryByText('Business data ready')).toBeNull();
+      expect(
+        fetcher.mock.calls.filter(([, options]) => options?.method === 'POST'),
+      ).toHaveLength(1);
+    },
+  );
+
   it('shows guided setup as read-only when the owner omits action eligibility', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
       Promise.resolve(
@@ -1575,6 +1726,7 @@ describe('ImportExportRoutePage', () => {
             releases: [
               {
                 ...currentRelease,
+                dataType: 'init',
                 status: 'NOT_INSTALLED',
                 installedVersion: undefined,
               },

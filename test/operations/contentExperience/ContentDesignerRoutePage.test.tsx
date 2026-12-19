@@ -105,6 +105,27 @@ const bootstrap: AxisAuthenticatedBootstrap = {
   environments: ['kickoffLocal'],
   moduleCatalog: {},
   moduleConnections: {
+    publish: [
+      {
+        moduleName: 'publish',
+        instanceId: 'publish-staged',
+        server: 'wcmsStagedServer',
+        environment: 'kickoffLocal',
+        state: 'UP',
+        endpoint: 'http://localhost:4312/nodics/publish',
+      },
+    ],
+    workflow: [
+      {
+        moduleName: 'workflow',
+        instanceId: 'workflow',
+        server: 'processServer',
+        environment: 'kickoffLocal',
+        state: 'UP',
+        endpoint: 'http://localhost:4330/nodics/process',
+        runtimeRole: { code: 'PROCESS', publication: 'OPERATIONAL' },
+      },
+    ],
     catalog: [
       {
         moduleName: 'catalog',

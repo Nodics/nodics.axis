@@ -42,6 +42,7 @@ export async function invokeOperationalOwner<T>(
   method?: 'GET' | 'POST' | 'PATCH',
   options: {
     readonly idempotencyKey?: string;
+    readonly correlate?: boolean;
     readonly signal?: AbortSignal | undefined;
   } = {},
 ): Promise<T> {
@@ -74,6 +75,7 @@ export async function invokeOperationalOwner<T>(
         Authorization: `Bearer ${configuration.accessToken}`,
         'Content-Type': 'application/json',
         'x-enterprise-code': configuration.enterpriseCode,
+        ...(options.correlate ? { 'X-Correlation-Id': crypto.randomUUID() } : {}),
         ...(options.idempotencyKey
           ? { 'Idempotency-Key': options.idempotencyKey }
           : {}),

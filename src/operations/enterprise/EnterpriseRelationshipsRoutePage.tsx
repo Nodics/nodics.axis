@@ -34,6 +34,7 @@ import {
 
 interface EnterpriseRelationshipsRoutePageProps {
   readonly accessToken: string;
+  readonly sessionGeneration: number;
   readonly bootstrap: AxisAuthenticatedBootstrap;
   readonly runtime: AxisRuntimeConfig;
 }
@@ -142,13 +143,21 @@ const linkedColumns: readonly AxisDataListingColumn<EnterpriseLinkedRecord>[] =
     },
   ]);
 
-function Metric({ label, value }: { readonly label: string; readonly value: number }) {
+function Metric({
+  label,
+  value,
+}: {
+  readonly label: string;
+  readonly value: number | undefined;
+}) {
   return (
     <Paper variant="outlined" sx={{ p: dashboardCardPadding }}>
       <Typography color="text.secondary" variant="body2">
         {label}
       </Typography>
-      <Typography variant="h5">{value.toString()}</Typography>
+      <Typography variant="h5">
+        {value === undefined ? 'Unavailable' : value.toString()}
+      </Typography>
     </Paper>
   );
 }
@@ -170,6 +179,7 @@ export function EnterpriseRelationshipsRoutePage(
     enabled: enterpriseCode.trim().length > 0,
     queryKey: [
       'enterprise-relationships',
+      props.sessionGeneration,
       props.runtime.enterpriseCode,
       enterpriseCode,
     ],
@@ -182,6 +192,11 @@ export function EnterpriseRelationshipsRoutePage(
     ...(relationshipQuery.data?.promotions ?? emptyLinkedRecords),
     ...(relationshipQuery.data?.coupons ?? emptyLinkedRecords),
   ]);
+  const missing = relationshipQuery.data?.unavailableSources;
+  const centresMissing =
+    !missing || missing.some((source) => source.startsWith('waste'));
+  const promotionsMissing = !missing || missing.includes('promotion:promotion');
+  const couponsMissing = !missing || missing.includes('promotion:coupon');
   const enterpriseLabel =
     enterpriseName(relationshipQuery.data?.enterprise) ||
     enterpriseCode ||
@@ -229,8 +244,8 @@ export function EnterpriseRelationshipsRoutePage(
         ) : null}
         {relationshipQuery.data?.unavailableSources.length ? (
           <Alert severity="info">
-            Unavailable relationship sources:{' '}
-            {relationshipQuery.data.unavailableSources.join(', ')}
+            Some records could not be loaded. Only confirmed links are shown. Refresh
+            the page to check again.
           </Alert>
         ) : null}
         {relationshipQuery.data?.projection.mode === 'AXIS_AGGREGATION' ? (
@@ -245,21 +260,37 @@ export function EnterpriseRelationshipsRoutePage(
             gridTemplateColumns: { xs: '1fr', md: 'repeat(4, minmax(0, 1fr))' },
           }}
         >
-          <Metric label="Collection centres" value={collectionCentres.length} />
+          <Metric
+            label="Collection centres"
+            value={centresMissing ? undefined : collectionCentres.length}
+          />
           <Metric
             label="Promotions"
-            value={relationshipQuery.data?.promotions.length ?? 0}
+            value={
+              promotionsMissing ? undefined : relationshipQuery.data?.promotions.length
+            }
           />
-          <Metric label="Coupons" value={relationshipQuery.data?.coupons.length ?? 0} />
+          <Metric
+            label="Coupons"
+            value={couponsMissing ? undefined : relationshipQuery.data?.coupons.length}
+          />
           <Metric
             label="Enterprise records"
-            value={relationshipQuery.data?.sourceCounts.enterprises ?? 0}
+            value={
+              missing?.includes('profile:enterprise')
+                ? undefined
+                : relationshipQuery.data?.sourceCounts.enterprises
+            }
           />
         </Box>
         <AxisDataListing
           ariaLabel="Enterprise collection centres"
           columns={collectionColumns}
-          emptyMessage="No collection centres are linked to this enterprise."
+          emptyMessage={
+            centresMissing
+              ? 'The full list could not be confirmed.'
+              : 'No collection centres are linked to this enterprise.'
+          }
           exportFileName={`${enterpriseCode}-collection-centres`}
           getRowKey={(record) => record.code}
           maxBodyHeight={360}
@@ -288,7 +319,11 @@ export function EnterpriseRelationshipsRoutePage(
         <AxisDataListing
           ariaLabel="Enterprise commerce relationships"
           columns={linkedColumns}
-          emptyMessage="No promotion or coupon records are linked to this enterprise."
+          emptyMessage={
+            promotionsMissing || couponsMissing
+              ? 'The full list could not be confirmed.'
+              : 'No promotion or coupon records are linked to this enterprise.'
+          }
           exportFileName={`${enterpriseCode}-commerce-relationships`}
           getRowKey={(record) => `${record.source}:${record.code}`}
           maxBodyHeight={320}

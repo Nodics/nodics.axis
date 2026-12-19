@@ -2,6 +2,7 @@ import { webcrypto } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createProcessTriggerCommandIntent,
+  processWaitCommand,
   executeProcessTriggerCommand,
   inspectProcessTriggerCommandReceipt,
 } from '../../../src/operations/processWorkflow/api/processTriggerCommandClient';
@@ -367,4 +368,78 @@ describe('Native Process trigger commands and original receipts', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect((fetcher.mock.calls[0]?.[0] as URL).pathname).toContain('/receipt/query');
   });
+});
+
+it('only queries the receipt after a mismatched wait acknowledgement', async () => {
+  const intent = { instanceCode: 'job-1', waitCode: 'wait-1', idempotencyKey: 'key-1' };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          code: 'SUC_PROCESS_00000',
+          data: { instance: { code: 'job-1', status: 'COMPLETED' }, waitCode: 'other' },
+        }),
+      ),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: 'SUC_PROCESS_00009', data: completed })),
+    );
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    await expect(
+      processWaitCommand(connection, configuration, 'default', intent, false),
+    ).rejects.toThrow();
+    await expect(
+      processWaitCommand(connection, configuration, 'default', intent, true),
+    ).rejects.toThrow();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const [url, options] = fetcher.mock.calls[1]!;
+    if (!(url instanceof URL) || typeof options?.body !== 'string')
+      throw new Error('Missing receipt query');
+    expect(url.pathname).toContain('/instances/job-1/commands/retry/receipt/query');
+    expect(JSON.parse(options.body)).toEqual({
+      command: { waitCode: 'wait-1' },
+      idempotencyKey: 'key-1',
+    });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('accepts only the original occurrence in a completed operator receipt', async () => {
+  const intent = { instanceCode: 'job-1', waitCode: 'wait-1', idempotencyKey: 'key-1' };
+  const saved = {
+    tenantCode: 'local',
+    enterpriseCode: 'default',
+    principalCode: 'operator',
+    moduleName: 'workflow',
+    operation: 'instance.retry',
+    contractVersion: 1,
+    state: 'COMPLETED',
+    argumentsDigest: '7412c6cbf0d2d70a75484a59981635d3b6adf7e189c83b8b78eb5cd6a64b6b2e',
+    resultIdentity: 'job-1',
+    commandCode:
+      'command-94a19ecf71f4ed8d73e0835aa9fc74899a6b0a9940f71f0f64c5db48c73b01c6',
+    resultDigest: '18c3df850f8d162b075dddefdfd71ba60d74f569cf1e42abdfd9cb3f7cea7031',
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(response(saved, 'SUC_PROCESS_00009'))
+      .mockResolvedValueOnce(response(saved, 'SUC_PROCESS_00009')),
+  );
+  await expect(
+    processWaitCommand(connection, configuration, 'local', intent, true),
+  ).resolves.toBe(true);
+  await expect(
+    processWaitCommand(
+      connection,
+      configuration,
+      'local',
+      { ...intent, waitCode: 'wait-2' },
+      true,
+    ),
+  ).rejects.toThrow();
 });

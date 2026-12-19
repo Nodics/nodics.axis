@@ -1,3 +1,4 @@
+import { PreparationProgress } from './PreparationProgress';
 import { useId, useRef } from 'react';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, LinearProgress, Stack, Typography } from '@mui/material';
@@ -64,6 +65,14 @@ export function RecordedPreparations(props: {
         receipt.planHash !== execution.planHash ||
         receipt.dataType !== execution.dataType ||
         receipt.revision < execution.revision ||
+        receipt.completed < execution.completed ||
+        (execution.stepStates !== undefined &&
+          (!receipt.stepStates ||
+            execution.stepStates.some(
+              (state, index) =>
+                (state === 'COMPLETED' || state === 'SKIPPED') &&
+                receipt.stepStates?.[index] !== state,
+            ))) ||
         receipt.releaseCodes.length !== execution.releaseCodes.length ||
         execution.releaseCodes.some(
           (code, index) =>
@@ -141,7 +150,7 @@ export function RecordedPreparations(props: {
         </Alert>
       ) : null}
       <Button
-        disabled={operation.isPending || reads.some((read) => read.isFetching)}
+        disabled={reads.some((read) => read.isFetching)}
         onClick={() => {
           void queryClient.invalidateQueries({ queryKey: queryRoot });
         }}
@@ -186,11 +195,7 @@ export function RecordedPreparations(props: {
                       >
                         Receipt: {execution.code}
                       </Typography>
-                      {execution.releaseCodes.map((code) => (
-                        <Typography key={code} variant="body2">
-                          {code} · {execution.expectedReleases[code]}
-                        </Typography>
-                      ))}
+                      <PreparationProgress execution={execution} />
                     </Box>
                     {execution.canContinue && execution.ownerRecovery ? (
                       <Box>

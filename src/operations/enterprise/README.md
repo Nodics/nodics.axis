@@ -120,7 +120,7 @@ coverage lives in `test/app/employeeLoginJourney.test.tsx`.
 Enterprise creation keeps one bounded App-lifetime checkpoint across verified
 same-context screen lock/unlock. The admitted Profile connection, tenant/source
 enterprise, project, authentication lineage and exact form contract scope it.
-Only `code`, `name`, `adminEmail`, `superEnterprise`, `roleCodes`, `active` and
+Only `code`, `name`, `adminEmail`, the existing `contacts` reference, `superEnterprise`, `roleCodes`, `active` and
 the transport `idempotencyKey` are eligible; changed/extra field contracts do not
 enable generic payload retention. Passwords, OTPs, raw responses and tokens never
 enter this checkpoint or any storage. Fresh login, logout, session expiry and
@@ -424,3 +424,25 @@ sessions, empty history, historical/current closed attempts, completion races,
 conflicts, timeouts and stale-context responses, keyboard/dialog focus, narrow
 layouts and fresh owner readback after each command. No browser test, backend
 activation, data import, email send or release was performed by this source batch.
+
+## Relationship counts
+
+Axis uses the signed session generation and the selected Enterprise for each view.
+It follows the existing Profile, Promotion and Waste pages before counting matches.
+An incomplete, changing or inaccessible source is marked unavailable. Its records
+do not contribute to counts. Other owners remain visible when their own reads succeed.
+The owner APIs still control access. This read has no authority to edit relationships.
+
+## Choosing the initial administrator
+
+On the Profile creation form, enter the administrator email. If the business
+already has an email contact in Profile, you can instead enter its contact
+code from Contact details. Use one option. Axis keeps the code in the same
+bounded in-memory draft and sends it as a native contact reference. It never
+loads the directory or stores the resolved email for this choice. Profile
+decides whether the contact is valid. The nominated person still completes
+enrolment. Earlier email-only descriptors remain supported.
+
+## Continuation evidence
+
+The status counts the two Profile effects. Inspect a held step before acting. Keep the reviewed placement, administrator and confirmation revision across the independent readback. The UI never repeats Create or sends another invitation on an uncertain outcome.

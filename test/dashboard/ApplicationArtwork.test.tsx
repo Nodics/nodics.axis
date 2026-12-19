@@ -112,6 +112,22 @@ describe('Owner-provided application artwork', () => {
       expect(parseApplicationVisual({ ...visual, mediaCode })).toBeUndefined();
     },
   );
+  it('does not remount a revoked image when returning to the original Enterprise', async () => {
+    const page = render(<ApplicationArtwork media={media} visual={visual} />);
+    await screen.findByRole('img', { name: visual.alt });
+    vi.mocked(loadApplicationArtwork).mockRejectedValue(new Error('denied'));
+    page.rerender(
+      <ApplicationArtwork
+        media={{ ...media, enterpriseCode: 'other' }}
+        visual={visual}
+      />,
+    );
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:test-1');
+    page.rerender(<ApplicationArtwork media={media} visual={visual} />);
+    await waitFor(() => expect(loadApplicationArtwork).toHaveBeenCalledTimes(3));
+    expect(screen.getByRole('img', { name: 'Nodics' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: visual.alt })).toBeNull();
+  });
   it('does not request an unavailable or different runtime', () => {
     render(
       <ApplicationArtwork

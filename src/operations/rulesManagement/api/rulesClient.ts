@@ -409,3 +409,90 @@ export function publishScoreBandDraft(
     expectedDraftRevision,
   });
 }
+
+/** The active consumer supplies policy semantics. Only the signed Enterprise is selectable. */
+export interface AuthoringChoice {
+  readonly propertyProviderCode: string;
+  readonly consumerModule: string;
+  readonly policyType: string;
+  readonly label: string;
+  readonly scopeType: 'ENTERPRISE';
+  readonly scopeCode: string;
+  readonly bandOutcome?: string;
+  readonly definition: boolean;
+  readonly bands: boolean;
+}
+
+export async function loadAuthoringChoices(configuration: RulesClientConfiguration) {
+  const choices = await invoke<AuthoringChoice[]>(
+    configuration,
+    owner,
+    '/definitions?authoringChoices=true',
+  );
+  if (
+    !Array.isArray(choices) ||
+    choices.some(
+      (c) =>
+        !c ||
+        c.scopeType !== 'ENTERPRISE' ||
+        c.scopeCode !== configuration.enterpriseCode ||
+        ![c.propertyProviderCode, c.policyType, c.consumerModule, c.label].every(
+          (value) => typeof value === 'string' && value.trim(),
+        ) ||
+        typeof c.definition !== 'boolean' ||
+        typeof c.bands !== 'boolean',
+    ) ||
+    new Set(choices.map((c) => c.propertyProviderCode)).size !== choices.length
+  )
+    throw Error('Refresh available policies.');
+  return choices;
+}
+
+/** Refresh admission immediately before one insert. Never submit a score or publication decision here. */
+export async function beginRuleDraft(
+  configuration: RulesClientConfiguration,
+  choice: AuthoringChoice,
+  code: string,
+  name: string,
+  bands: boolean,
+) {
+  const current = (await loadAuthoringChoices(configuration)).find(
+    (c) => c.propertyProviderCode === choice.propertyProviderCode,
+  );
+  if (
+    !current ||
+    !(bands ? current.bands : current.definition) ||
+    current.policyType !== choice.policyType ||
+    current.consumerModule !== choice.consumerModule ||
+    current.bandOutcome !== choice.bandOutcome ||
+    current.scopeCode !== choice.scopeCode
+  )
+    throw Error('The available choices changed. Refresh the workspace.');
+  const created = await invoke<RuleDefinitionSummary & { outcomeType?: string }>(
+    configuration,
+    owner,
+    bands ? '/band-sets' : '/definitions',
+    {
+      code,
+      name,
+      draftProvider: current.propertyProviderCode,
+      scopeCode: current.scopeCode,
+      policyType: current.policyType,
+    },
+  );
+  if (
+    created.code !== code ||
+    created.consumerModule !== choice.consumerModule ||
+    created.status !== 'DRAFT' ||
+    created.draftRevision !== 1 ||
+    created.currentVersion !== 0 ||
+    (bands
+      ? created.outcomeType !== current.bandOutcome
+      : created.scopeCode !== choice.scopeCode ||
+        created.scopeType !== 'ENTERPRISE' ||
+        created.policyType !== choice.policyType ||
+        created.propertyProviderCode !== choice.propertyProviderCode)
+  )
+    throw Error('Refresh to inspect the saved draft.');
+  return created;
+}

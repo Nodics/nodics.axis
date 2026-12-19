@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Box } from '@mui/material';
 import type { ApplicationVisual } from '../operations/setupAccelerators/api/applicationVisual';
 import { loadApplicationArtwork } from '../operations/setupAccelerators/api/applicationArtworkClient';
@@ -37,17 +37,8 @@ export function ApplicationArtwork({
   const runtimeRole = visual?.runtimeRole;
   const alt = visual?.alt;
   const applicationActive = visual?.active === true;
-  const [loaded, setLoaded] = useState<{ source: string; url: string }>();
-  const [failedSource, setFailedSource] = useState<string>();
-  const source = JSON.stringify([
-    connection,
-    mediaCode,
-    runtimeRole,
-    accessToken,
-    enterpriseCode,
-    applicationActive,
-  ]);
-  useEffect(() => {
+  // Opaque identity retires a revoked URL even if the previous employee returns.
+  const request = useMemo(() => {
     if (
       !applicationActive ||
       !connection ||
@@ -59,13 +50,37 @@ export function ApplicationArtwork({
       !alt
     )
       return;
+    return {
+      source: Symbol('application artwork'),
+      connection,
+      visual: { mediaCode, runtimeRole, alt, active: applicationActive },
+      accessToken,
+      enterpriseCode,
+      timeoutMs,
+    };
+  }, [
+    connection,
+    mediaCode,
+    runtimeRole,
+    accessToken,
+    enterpriseCode,
+    applicationActive,
+    timeoutMs,
+    alt,
+  ]);
+  const [loaded, setLoaded] = useState<{ source: symbol; url: string }>();
+  const [failedSource, setFailedSource] = useState<string>();
+  useEffect(() => {
+    if (!request) return;
+    const { source, timeoutMs, connection, visual, accessToken, enterpriseCode } =
+      request;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     let active = true;
     let objectUrl: string | undefined;
     void loadApplicationArtwork({
       connection,
-      visual: { mediaCode, runtimeRole, alt, active: applicationActive },
+      visual,
       accessToken,
       enterpriseCode,
       signal: controller.signal,
@@ -85,18 +100,8 @@ export function ApplicationArtwork({
       clearTimeout(timeout);
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [
-    connection,
-    accessToken,
-    enterpriseCode,
-    timeoutMs,
-    mediaCode,
-    runtimeRole,
-    alt,
-    source,
-    applicationActive,
-  ]);
-  const imageUrl = loaded?.source === source ? loaded.url : undefined;
+  }, [request]);
+  const imageUrl = loaded && loaded.source === request?.source ? loaded.url : undefined;
   const showImage = visual && imageUrl && failedSource !== imageUrl;
   return (
     <Box

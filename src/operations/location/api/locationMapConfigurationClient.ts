@@ -85,6 +85,7 @@ export interface LocationMapRenderDescriptor {
 }
 
 export interface LocationMapConfiguration {
+  readonly canSave?: boolean;
   readonly configurationScope?: string;
   readonly providerScope?: string;
   readonly contractVersion?: number | undefined;
@@ -232,6 +233,7 @@ function parseLocationMapConfiguration(value: unknown): LocationMapConfiguration
       ? (record.defaultCenter as Record<string, unknown>)
       : {};
   const configuration = {
+    canSave: record.canSave === true,
     contractVersion: finiteNumber(record.contractVersion, 1),
     revision: finiteNumber(record.revision, 0),
     refreshIntervalMs: Math.max(

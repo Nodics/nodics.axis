@@ -246,3 +246,69 @@ describe('enterpriseRelationshipsClient', () => {
     ]);
   });
 });
+
+it('counts later matches once and separates a denied or unstable source from a verified zero', async () => {
+  const bootstrap = {
+    moduleConnections: Object.fromEntries(
+      ['profile', 'promotion'].map((moduleName) => [
+        moduleName,
+        [
+          {
+            moduleName,
+            instanceId: moduleName + '-main',
+            endpoint: 'https://localhost',
+            state: 'UP',
+          },
+        ],
+      ]),
+    ),
+  } as never;
+  const read = () =>
+    loadEnterpriseRelationshipData(
+      bootstrap,
+      { accessToken: 'session', enterpriseCode: 'default', timeoutMs: 1000 },
+      'selected',
+    );
+  mockedLoadCollectionCentreWorkspaceData.mockRejectedValue(new Error('access denied'));
+  mockedLoadWorkbenchSchemas.mockResolvedValue([
+    schema('profile', 'enterprise'),
+    schema('promotion', 'promotion'),
+    schema('promotion', 'coupon'),
+  ]);
+  let repeat = false;
+  mockedLoadWorkbenchRecords.mockImplementation(
+    (_connection, model, _configuration, query) => {
+      if (model.schemaName === 'coupon')
+        return Promise.reject(new Error('not available'));
+      const row =
+        query.pageNumber === 1 || repeat
+          ? { code: 'other', enterpriseRef: 'other' }
+          : model.schemaName === 'enterprise'
+            ? { code: 'selected' }
+            : {
+                code: 'match',
+                issuerEnterpriseRef: { code: 'selected' },
+                vendorEnterpriseRef: { code: 'other' },
+              };
+      return Promise.resolve({
+        ...page([row]),
+        pageNumber: query.pageNumber,
+        pageSize: 1,
+        totalCount: 2,
+      });
+    },
+  );
+  const result = await read();
+  expect(result.enterprise?.code).toBe('selected');
+  expect(result.promotions.map((item) => [item.code, item.relationship])).toEqual([
+    ['match', 'Issuer'],
+  ]);
+  expect(result.unavailableSources).toEqual([
+    'wasteApi:wasteCollectionCentreSearch',
+    'promotion:coupon',
+  ]);
+  repeat = true;
+  const changed = await read();
+  expect(changed.promotions).toEqual([]);
+  expect(changed.unavailableSources).toContain('promotion:promotion');
+});

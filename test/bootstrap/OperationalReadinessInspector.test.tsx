@@ -157,6 +157,22 @@ it('retires a late observation when closed and does not expose it in another act
     screen.queryByText('Restore the Process owner before approval.'),
   ).not.toBeInTheDocument();
 });
+it('keeps recovery visible without presenting a failed receipt or its stale build as proof', async () => {
+  vi.mocked(loadOperationalReadiness).mockResolvedValue({
+    ...report,
+    state: 'NOT_READY',
+    summary: {
+      latestSnapshot: { durable: false, state: 'UNAVAILABLE', evidenceCode: 'stale' },
+    },
+  });
+  mount();
+  fireEvent.click(screen.getByRole('button', { name: presentation.openLabel }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(presentation.errorMessage);
+  expect(screen.getByText('Restore the Process owner before approval.')).toBeVisible();
+  expect(screen.queryByText(presentation.receiptLabel)).not.toBeInTheDocument();
+  expect(screen.queryByText('stale')).not.toBeInTheDocument();
+});
+
 it('does not invent an inspector without owner presentation', () => {
   const view = mount();
   view.rerender(

@@ -430,15 +430,12 @@ revocation and already-absent-session acknowledgement.
 
 ## Source-owned session recovery guidance
 
-`backofficeAxisPolicy.sessionRecoveryPresentation` supplies bounded inert
-`lockedMessage` and `expiredMessage` text through the effective Axis policy. The
-Framework defaults distinguish saved records and explicit checkpoints from
-unretained edits, and explain that an already submitted action may complete.
-Axis must hide protected data during lock/expiry, retain only the admitted return
-context and never replay a write after reauthentication. The presentation is
-resolved from layered source configuration, not copied into persisted policy
-updates. Older policy snapshots may omit it; malformed supplied text fails closed.
-Later layers may customize wording without changing authentication authority.
+Follow the Framework BackOffice contract, section “Source-owned session
+recovery guidance” in `nodics.platform/modules/backoffice/llm/contracts/backoffice-governance-contracts.md`.
+Render the effective `backofficeAxisPolicy.sessionRecoveryPresentation`.
+Hide private state while locked. Recheck the return route with the fresh
+bootstrap and inspect pending commands through their owners. Never replay
+a write on sign-in. See [screen lock checks](../../test/app/screenLockReturnJourney.test.tsx).
 
 ## Business and composition context
 

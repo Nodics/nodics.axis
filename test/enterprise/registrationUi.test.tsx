@@ -3,6 +3,8 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { AxisLocalizationBoundary } from '../../src/localization/AxisLocalizationContext';
+import type { AxisLocalizationState } from '../../src/localization/localizationContracts';
 import { EmployeeRegistrationRoutePage } from '../../src/operations/enterprise/registration/EmployeeRegistrationRoutePage';
 import {
   runtime,
@@ -43,6 +45,7 @@ function mount(
   recovery = false,
   registrationWorkspace: RegistrationWorkspace | Response = workspace,
   requestTimeoutMs = runtime.requestTimeoutMs,
+  localization?: AxisLocalizationState,
 ) {
   const commands: { action: string; body: Record<string, string> }[] = [];
   const fetcher = vi.fn<typeof fetch>(async (input, init) => {
@@ -78,7 +81,7 @@ function mount(
     });
   });
   vi.stubGlobal('fetch', fetcher);
-  const view = render(
+  const page = (
     <MemoryRouter initialEntries={['/enterprise-access/register']}>
       <Routes>
         <Route
@@ -93,7 +96,14 @@ function mount(
         />
         <Route path="/login" element={<LocationProbe />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
+  );
+  const view = render(
+    localization ? (
+      <AxisLocalizationBoundary value={localization}>{page}</AxisLocalizationBoundary>
+    ) : (
+      page
+    ),
   );
   return { commands, fetcher, view, user: userEvent.setup() };
 }
@@ -411,6 +421,70 @@ describe('Invited registration rendered journey', () => {
       ).toBeVisible();
       expect(screen.queryByLabelText(/^Password/)).toBeNull();
       expect(commands).toHaveLength(2);
+    },
+  );
+  it.each([false, true])(
+    'uses scoped Profile wording without translating paths or customized copy (recovery=%s)',
+    async (recovery) => {
+      const prefix = recovery
+        ? 'profile.employee-recovery.'
+        : 'profile.employee-registration.';
+      const messages: Record<string, string> = {
+        [prefix + 'emaillabel.source']: 'Email',
+        [prefix + 'emaillabel']: 'البريد الإلكتروني',
+        [prefix + 'emailhelp.source']: 'A different tenant label',
+        [prefix + 'emailhelp']: 'Incorrect help',
+        [prefix + 'sendlabel.source']: 'Send code',
+        [prefix + 'sendlabel']: 'إرسال الرمز',
+        [prefix + 'noinvitationmessage.source']: 'No invitation',
+        [prefix + 'noinvitationmessage']: recovery
+          ? 'الاسترداد غير متاح'
+          : 'لا توجد دعوة',
+        [prefix + 'signinlabel.source']: 'Sign in',
+        [prefix + 'signinlabel']: 'تسجيل الدخول',
+        [prefix + 'signinpath.source']: '/login',
+        [prefix + 'signinpath']: '/unexpected',
+      };
+      const localization: AxisLocalizationState = {
+        locale: 'ar',
+        direction: 'rtl',
+        supportedLocales: ['en', 'ar'],
+        stale: false,
+        setLocale: vi.fn(),
+        format: (key, fallback) => messages[key] ?? fallback,
+        formatError: (_, fallback) => fallback,
+      };
+      const { user, commands } = mount(
+        (action) =>
+          action === 'start'
+            ? { ...progress, continuation }
+            : {
+                ...progress,
+                stage: recovery ? 'ACCOUNT_UNAVAILABLE' : 'NO_INVITATION',
+                codeState: 'VERIFIED',
+              },
+        recovery,
+        workspace,
+        runtime.requestTimeoutMs,
+        localization,
+      );
+      await user.type(
+        await screen.findByRole('textbox', { name: 'البريد الإلكتروني' }),
+        'alex@example.test',
+      );
+      expect(screen.getByText('Invited email')).toBeVisible();
+      expect(screen.queryByText('Incorrect help')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'إرسال الرمز' }));
+      await screen.findByRole('textbox', { name: 'Code' });
+      await verify(user);
+      expect(
+        await screen.findByText(recovery ? 'الاسترداد غير متاح' : 'لا توجد دعوة'),
+      ).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'تسجيل الدخول' }));
+      expect(JSON.parse(screen.getByTestId('destination').textContent || '{}')).toEqual(
+        { path: '/login', state: null },
+      );
+      expect(commands.map((command) => command.action)).toEqual(['start', 'verify']);
     },
   );
   it.each([false, true])(

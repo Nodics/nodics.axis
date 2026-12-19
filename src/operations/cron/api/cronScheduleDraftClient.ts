@@ -72,6 +72,7 @@ export function selectSourceScheduleTargets(
   );
 }
 export interface ScheduleDraftCapability {
+  readonly approvalScope?: Readonly<{ node: string; digest: string }>;
   readonly lifecycle?: ScheduleLifecycleCapability;
   readonly targets: readonly ScheduleDraftTarget[];
   readonly presentation: Readonly<
@@ -169,6 +170,14 @@ export function parseScheduleDraftCapability(
   return {
     targets,
     presentation,
+    ...(data.approvalScope === undefined
+      ? {}
+      : {
+          approvalScope: {
+            node: code(record(data.approvalScope).node),
+            digest: digest(record(data.approvalScope).digest),
+          },
+        }),
     ...(data.lifecycle === undefined
       ? {}
       : { lifecycle: parseLifecycleCapability(data.lifecycle) }),
@@ -398,4 +407,61 @@ export async function scheduleDraftRequest(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     ...(signal ? { signal } : {}),
   });
+}
+
+export interface TargetProposal {
+  code: string;
+  label: string;
+  triggerCode: string;
+  expression: string;
+}
+
+/** Insert a single immutable approval once. After an uncertain response only inspect the exact target. */
+export async function confirmScheduleTarget(
+  connection: AxisModuleConnection,
+  configuration: CronJobClientConfiguration,
+  scope: NonNullable<ScheduleDraftCapability['approvalScope']>,
+  input: TargetProposal,
+  inspectOnly: boolean,
+  signal: AbortSignal,
+) {
+  const request = async (action: 'approve' | 'inspect', body: unknown) => {
+    const envelope = record(
+      await cronRequest(connection, '/schedules/targets/' + action, configuration, {
+        method: 'POST',
+        body: JSON.stringify(body),
+        signal,
+      }),
+    );
+    const data = record(envelope.data);
+    if (
+      envelope.code !== 'SUC_JOB_00000' ||
+      data.targetCode !== input.code ||
+      data.outcome !== 'APPROVED'
+    )
+      throw new Error('Unconfirmed schedule target');
+    return data;
+  };
+  if (!inspectOnly)
+    await request('approve', {
+      code: input.code,
+      label: input.label,
+      triggerCode: input.triggerCode,
+      expressions: [input.expression],
+      confirmed: true,
+      expectedScopeDigest: scope.digest,
+    });
+  const row = record((await request('inspect', { code: input.code })).target);
+  if (
+    row.code !== input.code ||
+    row.label !== input.label ||
+    row.triggerCode !== input.triggerCode ||
+    row.runOnNode !== scope.node ||
+    !Array.isArray(row.expressions) ||
+    row.expressions.length !== 1 ||
+    row.expressions[0] !== input.expression ||
+    row.sourceBinding !== undefined ||
+    Object.keys(record(row.context)).length
+  )
+    throw new Error('Schedule target changed');
 }

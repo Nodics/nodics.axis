@@ -35,10 +35,12 @@ import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
 import { axisTokens } from '../../app/axisTheme';
 import { WorkspaceHeading } from '../../app/help/WorkspaceHelp';
 import { ShellIcon } from '../../app/shell/ShellIcon';
+import { contextDisplayName } from '../../app/shell/contextDisplayName';
 import { WorkspaceContainer } from '../../app/shell/ShellPrimitives';
 import {
   selectModuleConnection,
   type AxisAuthenticatedBootstrap,
+  type AxisModuleConnection,
   type AxisDocumentationSource,
   type AxisNavigationItem,
 } from '../../bootstrap/publicBootstrap';
@@ -60,10 +62,16 @@ import {
   loadPublishedProcessScheduleVersions,
   loadProcessOperationsSummary,
   loadProcessDefinitions,
+  loadProcessDesignerActions,
   prepareNextProcessDraft,
   ProcessHttpError,
   publishProcessDraft,
   retryProcessInstance,
+  processDelegation,
+  processDelegationOptions,
+  type WorkflowTarget,
+  processRequeueAdmission,
+  type RequeueAdmission,
   startProcessInstance,
   updateProcessDraft,
   validateProcessDraft,
@@ -91,6 +99,8 @@ import {
   createProcessTriggerCommandIntent,
   executeProcessTriggerCommand,
   inspectProcessTriggerCommandReceipt,
+  processWaitCommand,
+  type ProcessWaitIntent,
   type ProcessTriggerCommandIntent,
 } from './api/processTriggerCommandClient';
 import {
@@ -726,7 +736,153 @@ function RuntimeInstanceList({
   );
 }
 
+/** Keeps service starts and cross-Enterprise delivery independent from incident retries. */
+function WorkflowAccess({
+  connection,
+  configuration,
+  definitions,
+  privateScope,
+}: {
+  readonly connection: AxisModuleConnection;
+  readonly configuration: ProcessDefinitionClientConfiguration;
+  readonly definitions: readonly ProcessDefinition[];
+  readonly privateScope: string;
+}) {
+  const { format: text } = useAxisLocalization();
+  const choices = useQuery({
+    queryKey: ['workflow-delegation-options', privateScope],
+    retry: false,
+    queryFn: () => processDelegationOptions(connection, configuration),
+  });
+  const [selection, setSelection] = useState('');
+  const [reason, setReason] = useState('');
+  const targets: { target: WorkflowTarget; label: string }[] = [];
+  for (const item of definitions) {
+    if (item.status === 'PUBLISHED' && item.currentVersion > 0)
+      targets.push({
+        target: { scope: 'ownedStarts', code: item.code, version: item.currentVersion },
+        label:
+          text('process.ui.service-start', 'Start a review') +
+          ' · ' +
+          item.name +
+          ' · ' +
+          String(item.currentVersion),
+      });
+  }
+  for (const code of choices.data ?? [])
+    targets.push({
+      target: { scope: 'remoteActionEnterprises', code },
+      label: text('process.ui.business-dispatch', 'Send actions for') + ' · ' + code,
+    });
+  const target = targets.find(
+    (item) => JSON.stringify(item.target) === selection,
+  )?.target;
+  const access = useQuery({
+    enabled: Boolean(target && choices.isSuccess),
+    queryKey: ['workflow-delegation', privateScope, selection],
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: () => {
+      if (!target) throw new Error('Select a workflow or Enterprise.');
+      return processDelegation(connection, configuration, target);
+    },
+  });
+  const change = useMutation({
+    retry: false,
+    mutationFn: () => {
+      if (!target || !access.data || !access.isSuccess || access.isFetching)
+        throw new Error('Check access first.');
+      return processDelegation(connection, configuration, target, {
+        enabled: !access.data.enabled,
+        expectedRevision: access.data.revision,
+        expectedCode: access.data.expectedCode,
+        reason: reason.trim(),
+      });
+    },
+    onSettled: async () => {
+      setReason('');
+      await access.refetch();
+    },
+  });
+  if (!choices.isSuccess) return null;
+  return (
+    <Paper sx={{ p: 2 }}>
+      <Stack spacing={1}>
+        <Typography variant="h6">
+          {text('process.ui.delegations', 'Workflow access')}
+        </Typography>
+        <Typography>
+          {text(
+            'process.ui.delegations-scope',
+            'Allow a service to start one published review, or allow this server to send actions for one Enterprise. Each decision applies separately.',
+          )}
+        </Typography>
+        <TextField
+          select
+          label={text('process.ui.delegation-selection', 'Review or Enterprise')}
+          value={target ? selection : ''}
+          disabled={change.isPending}
+          onChange={(event) => {
+            setReason('');
+            change.reset();
+            setSelection(event.target.value);
+          }}
+        >
+          {targets.map((item) => (
+            <MenuItem
+              key={JSON.stringify(item.target)}
+              value={JSON.stringify(item.target)}
+            >
+              {item.label}
+            </MenuItem>
+          ))}
+        </TextField>
+        {target && (access.isError || change.isError) && (
+          <Alert severity="warning">
+            {text(
+              'process.ui.delegation-error',
+              'This decision could not be confirmed. Check the selection and current access before trying again.',
+            )}
+          </Alert>
+        )}
+        {target && access.isSuccess && !access.isFetching && (
+          <>
+            <Typography>
+              {access.data.enabled
+                ? text('process.ui.allowed', 'Currently allowed')
+                : text('process.ui.stopped', 'Currently disabled')}
+            </Typography>
+            <TextField
+              label={text(
+                'process.ui.delegation-reason',
+                'Reason for changing workflow access',
+              )}
+              value={reason}
+              disabled={change.isPending}
+              onChange={(event) => setReason(event.target.value)}
+            />
+            <Button
+              disabled={
+                change.isPending || !reason.trim() || reason.trim().length > 1000
+              }
+              onClick={() => change.mutate()}
+            >
+              {access.data.enabled
+                ? text('process.ui.delegation-stop', 'Suspend this access')
+                : text('process.ui.delegation-enable', 'Allow this access')}
+            </Button>
+          </>
+        )}
+      </Stack>
+    </Paper>
+  );
+}
+
 function RecoveryIncidentQueue({
+  admission,
+  onAdmissionChange,
+  admissionError,
   disabled,
   hasEvidence = true,
   incidents,
@@ -737,9 +893,14 @@ function RecoveryIncidentQueue({
   readonly hasEvidence?: boolean;
   readonly incidents: readonly ProcessIncident[];
   readonly onCompensate: (instanceCode: string) => void;
-  readonly onRetry: (incident: ProcessIncident) => void;
+  readonly admission: RequeueAdmission | undefined;
+  readonly admissionError: boolean;
+  readonly onAdmissionChange: (reason: string) => void;
+  readonly onRetry: (incident: ProcessIncident, reason?: string) => void;
 }) {
   const { format: workflowText } = useAxisLocalization();
+  const [reason, setReason] = useState<Record<string, string>>({});
+  const [changeReason, setChangeReason] = useState('');
   const actionable = incidents.filter((incident) =>
     ['OPEN', 'DEAD_LETTER'].includes(incident.status),
   );
@@ -772,6 +933,52 @@ function RecoveryIncidentQueue({
             'Retry failed workflow actions or invoke their registered domain compensation. Process records the recovery; the business module owns state reversal.',
           )}
         </Typography>
+        {admission?.mayManage && (
+          <Stack spacing={1}>
+            <Typography>
+              {workflowText(
+                'process.ui.recovery-scope',
+                'This setting applies to all operators sharing this tenant on this Process server. It affects new recovery cycles only.',
+              )}
+            </Typography>
+            <TextField
+              label={workflowText(
+                'process.ui.recovery-change',
+                'Reason for changing availability',
+              )}
+              value={changeReason}
+              onChange={(event) => setChangeReason(event.target.value)}
+            />
+            <Button
+              variant="outlined"
+              disabled={
+                disabled || !changeReason.trim() || changeReason.trim().length > 1000
+              }
+              onClick={() => {
+                onAdmissionChange(changeReason.trim());
+                setChangeReason('');
+              }}
+            >
+              {admission.enabled
+                ? workflowText(
+                    'process.ui.suspend-recovery',
+                    'Suspend new recovery cycles',
+                  )
+                : workflowText(
+                    'process.ui.enable-recovery',
+                    'Allow new recovery cycles',
+                  )}
+            </Button>
+          </Stack>
+        )}
+        {admissionError && (
+          <Alert severity="warning">
+            {workflowText(
+              'process.ui.recovery-refresh',
+              'Recovery availability could not be confirmed. Refresh before trying again.',
+            )}
+          </Alert>
+        )}
         {actionable.length === 0 ? (
           hasEvidence ? (
             <Alert severity="success">
@@ -820,15 +1027,59 @@ function RecoveryIncidentQueue({
                     />
                   </Stack>
                   <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
-                    <Button
-                      disabled={
-                        disabled || incident.attempt >= incident.maximumAttempts
-                      }
-                      onClick={() => onRetry(incident)}
-                      variant="contained"
-                    >
-                      {workflowText('process.ui.retry-action', 'Retry action')}
-                    </Button>
+                    {incident.status === 'DEAD_LETTER' ? (
+                      admission?.enabled &&
+                      incident.requeueCount < admission.maximumRequeues ? (
+                        <Stack spacing={1}>
+                          <TextField
+                            label={workflowText(
+                              'process.ui.requeue-reason',
+                              'Reason for reopening this incident',
+                            )}
+                            value={reason[incident.code] ?? ''}
+                            onChange={(event) =>
+                              setReason({
+                                ...reason,
+                                [incident.code]: event.target.value,
+                              })
+                            }
+                          />
+                          <Button
+                            variant="contained"
+                            disabled={
+                              disabled ||
+                              !reason[incident.code]?.trim() ||
+                              (reason[incident.code]?.trim().length ?? 0) > 1000
+                            }
+                            onClick={() =>
+                              onRetry(incident, reason[incident.code]?.trim())
+                            }
+                          >
+                            {workflowText(
+                              'process.ui.requeue-incident',
+                              'Requeue incident',
+                            )}
+                          </Button>
+                        </Stack>
+                      ) : (
+                        <Typography>
+                          {workflowText(
+                            'process.ui.requeue-unavailable',
+                            'No new recovery cycle is available for this incident.',
+                          )}
+                        </Typography>
+                      )
+                    ) : (
+                      <Button
+                        disabled={
+                          disabled || incident.attempt >= incident.maximumAttempts
+                        }
+                        onClick={() => onRetry(incident)}
+                        variant="contained"
+                      >
+                        {workflowText('process.ui.retry-action', 'Retry action')}
+                      </Button>
+                    )}
                     <Button
                       color="warning"
                       disabled={disabled || !incident.compensationAvailable}
@@ -1947,12 +2198,18 @@ function TriggerRelationshipView({
   );
 }
 
-function VisualDesignerSkeleton({
+function WorkflowDesigner({
+  connection,
+  configuration,
+  privateScope,
   disabled,
   graph,
   onChange,
   onSave,
 }: {
+  readonly connection: AxisModuleConnection | undefined;
+  readonly configuration: ProcessDefinitionClientConfiguration;
+  readonly privateScope: string;
   readonly disabled: boolean;
   readonly graph: ProcessGraph | undefined;
   readonly onChange: (graph: ProcessGraph) => void;
@@ -1964,11 +2221,27 @@ function VisualDesignerSkeleton({
   const [nodeCode, setNodeCode] = useState('');
   const [nodeName, setNodeName] = useState('');
   const [nodeType, setNodeType] = useState<(typeof designerNodeTypes)[number]>('TASK');
+  const [actionKey, setActionKey] = useState('');
+  const catalogue = useQuery({
+    enabled: Boolean(!disabled && connection && nodeType === 'ACTION'),
+    queryKey: ['process-designer-actions', privateScope],
+    retry: false,
+    queryFn: ({ signal }) => {
+      if (!connection) throw new Error('Workflow is unavailable');
+      return loadProcessDesignerActions(connection, configuration, signal);
+    },
+  });
+  const actions =
+    catalogue.isSuccess && catalogue.fetchStatus === 'idle' ? catalogue.data : [];
+  const selectedAction = actions.find(
+    (action) => JSON.stringify([action.moduleName, action.operation]) === actionKey,
+  );
   const [sourceCode, setSourceCode] = useState('');
   const [targetCode, setTargetCode] = useState('');
 
   const updateGraph = (nextGraph: ProcessGraph) => {
     onChange({
+      ...graph,
       nodes: Object.freeze([...nextGraph.nodes]),
       transitions: Object.freeze([...nextGraph.transitions]),
     });
@@ -1976,20 +2249,25 @@ function VisualDesignerSkeleton({
 
   const addNode = () => {
     const code = normalizeCode(nodeCode);
-    if (!code || nodes.some((node) => node.code === code)) return;
+    if (
+      disabled ||
+      !code ||
+      nodes.some((node) => node.code === code) ||
+      (nodeType === 'ACTION' && !selectedAction)
+    )
+      return;
     const nextNode: ProcessGraphNode = {
       code,
       name: nodeName.trim() || code,
       type: nodeType,
-      ...(nodeType === 'ACTION'
-        ? { action: { moduleName: 'nodics.process', operation: 'noop' } }
-        : {}),
+      ...(nodeType === 'ACTION' && selectedAction ? { action: selectedAction } : {}),
       ...(nodeType === 'TIMER' ? { timer: { delayMs: 0, autoContinue: true } } : {}),
       ...(nodeType === 'SUB_PROCESS'
         ? { subProcessDefinitionCode: 'replaceWithProcessDefinitionCode' }
         : {}),
     };
     updateGraph({ nodes: [...nodes, nextNode], transitions });
+    setActionKey('');
     setNodeCode('');
     setNodeName('');
   };
@@ -2016,6 +2294,12 @@ function VisualDesignerSkeleton({
   };
 
   const designerIssues = [
+    nodes.some((node) => node.type === 'ACTION' && !node.action)
+      ? workflowText(
+          'process.ui.incomplete-workflow-action',
+          'Replace the incomplete workflow action before saving this draft.',
+        )
+      : undefined,
     nodes.length === 0 ? 'Create or select a graph before saving.' : undefined,
     nodes.filter((node) => node.type === 'START').length !== 1
       ? 'A valid workflow needs exactly one START node.'
@@ -2131,6 +2415,12 @@ function VisualDesignerSkeleton({
                 <Stack spacing={1}>
                   <Chip label={node.type} size="small" variant="outlined" />
                   <Typography variant="h6">{node.name ?? node.code}</Typography>
+                  {node.action && (
+                    <Typography variant="body2">
+                      {contextDisplayName(node.action.operation)} (
+                      {contextDisplayName(node.action.moduleName)})
+                    </Typography>
+                  )}
                   <Typography color="text.secondary" variant="caption">
                     {workflowText('process.ui.node-code', 'Node code:')} {node.code}
                   </Typography>
@@ -2202,7 +2492,46 @@ function VisualDesignerSkeleton({
                   </MenuItem>
                 ))}
               </TextField>
-              <Button disabled={disabled || !normalizeCode(nodeCode)} onClick={addNode}>
+              {nodeType === 'ACTION' && !disabled && (
+                <TextField
+                  select
+                  label={workflowText('process.ui.workflow-action', 'Workflow action')}
+                  disabled={!actions.length}
+                  value={selectedAction ? actionKey : ''}
+                  onChange={(event) => setActionKey(event.target.value)}
+                  helperText={
+                    catalogue.isError
+                      ? workflowText(
+                          'process.ui.actions-unavailable',
+                          'Workflow actions are unavailable.',
+                        )
+                      : catalogue.isSuccess && !actions.length
+                        ? workflowText(
+                            'process.ui.no-actions',
+                            'No actions are available for this workflow.',
+                          )
+                        : undefined
+                  }
+                >
+                  {actions.map((action) => {
+                    const key = JSON.stringify([action.moduleName, action.operation]);
+                    return (
+                      <MenuItem key={key} value={key}>
+                        {contextDisplayName(action.operation)} (
+                        {contextDisplayName(action.moduleName)})
+                      </MenuItem>
+                    );
+                  })}
+                </TextField>
+              )}
+              <Button
+                disabled={
+                  disabled ||
+                  !normalizeCode(nodeCode) ||
+                  (nodeType === 'ACTION' && !selectedAction)
+                }
+                onClick={addNode}
+              >
                 {workflowText('process.ui.add-step', 'Add step')}
               </Button>
             </Stack>
@@ -3138,14 +3467,108 @@ function ProcessWorkflowWorkspace({
     onSuccess: invalidate,
   });
 
+  const admission = useQuery({
+    enabled: Boolean(
+      processConnection &&
+      !focusedTasks &&
+      !focusedAuthoring &&
+      !operations.data?.incidentsAccessDenied,
+    ),
+    queryKey: ['process-requeue-admission', privateScope, processConnection?.endpoint],
+    retry: false,
+    queryFn: async () => {
+      if (!processConnection) throw new Error('Process API is unavailable');
+      return processRequeueAdmission(processConnection, configuration);
+    },
+  });
+  const changeAdmission = useMutation({
+    retry: false,
+    mutationFn: async (reason: string) => {
+      if (
+        !processConnection ||
+        !admission.data?.mayManage ||
+        !admission.isSuccess ||
+        admission.isFetching
+      )
+        throw new Error('Refresh recovery availability.');
+      return processRequeueAdmission(processConnection, configuration, {
+        enabled: !admission.data.enabled,
+        expectedRevision: admission.data.revision,
+        reason,
+      });
+    },
+    onSettled: async () => {
+      await admission.refetch();
+    },
+  });
+
+  const [waitIntent, setWaitIntent] = useState<ProcessWaitIntent>();
+  const waitPending = useRef(false);
+  const continueWait = useMutation({
+    retry: false,
+    mutationFn: async (intent: ProcessWaitIntent) => {
+      if (!processConnection) throw new Error('Process unavailable');
+      return processWaitCommand(
+        processConnection,
+        configuration,
+        bootstrap.tenantCode,
+        intent,
+        Boolean(waitIntent),
+      );
+    },
+    onSuccess: async (confirmed, intent) => {
+      setWaitIntent(confirmed ? undefined : intent);
+      if (confirmed) await invalidate();
+    },
+    onError: (_error, intent) => setWaitIntent(intent),
+    onSettled: () => {
+      waitPending.current = false;
+    },
+  });
+  const submitWait = () => {
+    const current = instanceDetail.data?.instance;
+    if (
+      waitPending.current ||
+      !current ||
+      current.code !== selectedInstanceCode ||
+      (waitIntent
+        ? waitIntent.instanceCode !== current.code
+        : !current.continuation?.ready)
+    )
+      return;
+    const intent =
+      waitIntent ??
+      Object.freeze({
+        instanceCode: current.code,
+        waitCode: current.continuation!.code,
+        idempotencyKey: 'axis-wait-' + crypto.randomUUID(),
+      });
+    waitPending.current = true;
+    continueWait.mutate(intent);
+  };
+
   const retryInstance = useMutation({
-    mutationFn: async (incident: ProcessIncident) => {
+    retry: false,
+    mutationFn: async ({
+      incident,
+      reason,
+    }: {
+      incident: ProcessIncident;
+      reason?: string | undefined;
+    }) => {
       if (!processConnection) throw new Error('Process API is unavailable');
       return retryProcessInstance(
         processConnection,
         configuration,
         incident.instanceCode,
         incident.attempt,
+        reason
+          ? {
+              incidentCode: incident.code,
+              expectedRequeueCount: incident.requeueCount,
+              reason,
+            }
+          : undefined,
       );
     },
     onSuccess: invalidate,
@@ -3493,6 +3916,7 @@ function ProcessWorkflowWorkspace({
     completeTask.isPending ||
     cancelTask.isPending ||
     cancelInstance.isPending ||
+    continueWait.isPending ||
     retryInstance.isPending ||
     compensateInstance.isPending ||
     createTrigger.isPending ||
@@ -3645,6 +4069,47 @@ function ProcessWorkflowWorkspace({
                 {workflowText('process.ui.node', '· node')}{' '}
                 {instanceDetail.data.instance.currentNode ?? 'unknown'}
               </Typography>
+              {waitIntent &&
+              waitIntent.instanceCode === instanceDetail.data.instance.code ? (
+                <Alert severity="warning">
+                  {workflowText(
+                    'process.ui.wait-unknown',
+                    'The last continuation is unconfirmed. Check its receipt before taking another action.',
+                  )}
+                  <Button disabled={busy} onClick={submitWait}>
+                    {workflowText('process.ui.wait-inspect', 'Check original receipt')}
+                  </Button>
+                </Alert>
+              ) : !waitIntent && instanceDetail.data.instance.continuation ? (
+                <Stack spacing={1}>
+                  {instanceDetail.data.instance.continuation.dueAt && (
+                    <Typography>
+                      {workflowText('process.ui.wait-until', 'Scheduled for')}{' '}
+                      {new Date(
+                        instanceDetail.data.instance.continuation.dueAt,
+                      ).toLocaleString()}
+                    </Typography>
+                  )}
+                  {instanceDetail.data.instance.continuation.ready ? (
+                    <Button
+                      disabled={busy || instanceDetail.isFetching}
+                      onClick={submitWait}
+                    >
+                      {workflowText('process.ui.wait-continue', 'Continue this step')}
+                    </Button>
+                  ) : (
+                    <Button
+                      disabled={busy || instanceDetail.isFetching}
+                      onClick={() => void instanceDetail.refetch()}
+                    >
+                      {workflowText(
+                        'process.ui.wait-refresh',
+                        'Check whether the step is due',
+                      )}
+                    </Button>
+                  )}
+                </Stack>
+              ) : null}
             </Paper>
             <Typography component="h3" variant="h6">
               {workflowText('process.ui.tasks', 'Tasks')}
@@ -3913,6 +4378,14 @@ function ProcessWorkflowWorkspace({
               onSelect={selectInstance}
               selectedCode={selectedInstanceCode}
             />
+            {processConnection && (
+              <WorkflowAccess
+                connection={processConnection}
+                configuration={configuration}
+                definitions={definitions.data ?? []}
+                privateScope={privateScope}
+              />
+            )}
             {!operations.data?.incidentsAccessDenied && (
               <RecoveryIncidentQueue
                 hasEvidence={operations.data !== undefined}
@@ -3924,7 +4397,18 @@ function ProcessWorkflowWorkspace({
                 }
                 incidents={operations.data?.incidents ?? []}
                 onCompensate={(instanceCode) => compensateInstance.mutate(instanceCode)}
-                onRetry={(incident) => retryInstance.mutate(incident)}
+                admission={
+                  admission.isSuccess &&
+                  !admission.isFetching &&
+                  !changeAdmission.isPending
+                    ? admission.data
+                    : undefined
+                }
+                admissionError={admission.isError || changeAdmission.isError}
+                onAdmissionChange={(reason) => changeAdmission.mutate(reason)}
+                onRetry={(incident, reason) =>
+                  retryInstance.mutate({ incident, reason })
+                }
               />
             )}
           </Box>
@@ -4330,6 +4814,14 @@ function ProcessWorkflowWorkspace({
               />
             </Box>
 
+            {processConnection && (
+              <WorkflowAccess
+                connection={processConnection}
+                configuration={configuration}
+                definitions={definitions.data ?? []}
+                privateScope={privateScope}
+              />
+            )}
             {!operations.data?.incidentsAccessDenied && (
               <RecoveryIncidentQueue
                 hasEvidence={operations.data !== undefined}
@@ -4341,7 +4833,18 @@ function ProcessWorkflowWorkspace({
                 }
                 incidents={operations.data?.incidents ?? []}
                 onCompensate={(instanceCode) => compensateInstance.mutate(instanceCode)}
-                onRetry={(incident) => retryInstance.mutate(incident)}
+                admission={
+                  admission.isSuccess &&
+                  !admission.isFetching &&
+                  !changeAdmission.isPending
+                    ? admission.data
+                    : undefined
+                }
+                admissionError={admission.isError || changeAdmission.isError}
+                onAdmissionChange={(reason) => changeAdmission.mutate(reason)}
+                onRetry={(incident, reason) =>
+                  retryInstance.mutate({ incident, reason })
+                }
               />
             )}
           </>
@@ -4679,7 +5182,11 @@ function ProcessWorkflowWorkspace({
                     )}
                   </Button>
                 ) : (
-                  <VisualDesignerSkeleton
+                  <WorkflowDesigner
+                    key={selectedDefinition?.code}
+                    connection={processConnection}
+                    configuration={configuration}
+                    privateScope={privateScope}
                     disabled={busy || !selectedIsDraft}
                     graph={designerGraph}
                     onChange={(graph) =>

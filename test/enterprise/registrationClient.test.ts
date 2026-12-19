@@ -152,7 +152,35 @@ describe('Separate application and password recovery contracts', () => {
     expiresAt: '2099-01-01T00:30:00Z',
   };
   it('requires explicit recovery discovery and rejects registration states there', () => {
-    const recovery = { ...workspace, renderer: 'axis.employee-recovery' };
+    const recovery = {
+      ...workspace,
+      renderer: 'axis.employee-recovery',
+      presentation: {
+        ...workspace.presentation,
+        confirmationUnavailableMessage: 'Check your mailbox',
+      },
+    };
+    expect(
+      parseRegistrationWorkspace(recovery, 'recovery').presentation
+        .confirmationUnavailableMessage,
+    ).toBe('Check your mailbox');
+    expect(
+      parseRegistrationProgress(
+        {
+          ...progress,
+          stage: 'COMPLETE',
+          signInEnterpriseCode: 'business-a',
+          notificationStatus: 'UNAVAILABLE',
+        },
+        'recovery',
+      ).confirmationUnavailable,
+    ).toBe(true);
+    expect(
+      parseRegistrationProgress(
+        { ...progress, notificationStatus: 'UNAVAILABLE' },
+        'recovery',
+      ).confirmationUnavailable,
+    ).toBeUndefined();
     expect(() => parseRegistrationWorkspace(recovery)).toThrow();
     expect(parseRegistrationWorkspace(recovery, 'recovery').renderer).toBe(
       'axis.employee-recovery',

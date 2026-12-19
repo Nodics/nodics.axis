@@ -231,3 +231,28 @@ it retires prior discovery. It grants no permission. Generic schema browsing and
 legacy undeclared navigation retain their existing behavior. Extend this contract
 in the Framework owner contribution; test selection and refusal in
 `WorkbenchRoutePage.test.ts` and parsing in `publicBootstrap.test.ts`.
+
+### Single-record deletion
+
+The signed owner must return one unblocked target for the current record,
+schema, receiver and employee context. Missing, failed or pending reference
+checks keep confirmation unavailable. Dismissing a review abandons its result.
+A late response cannot reopen it. If the write fails, inspect owner state and
+open a fresh review before any further action. The server still enforces
+permissions, dependencies and revision checks at deletion.
+
+### Matching writes to owner evidence
+
+Workbench requires an unambiguous successful envelope. On update, compare
+the returned primary value with the submitted value after protected fields
+are removed, or with the original selection when the key is unchanged.
+A contradictory match count cannot confirm the save.
+
+Reference integrity computes the blocked flag from positive reference counts.
+A contradictory preview requires a fresh read. Confirm a single deletion only
+when the generated remove response reports exactly one affected record through
+`deletedCount` or `n`. Bulk removal returns that same response inside the
+schema utility envelope. Compare it with the number of distinct submitted
+identities. If evidence is missing, contradictory or partial, inspect the
+selected records before issuing another command. Keep the original operation
+key for owner recovery. A transport error never initiates another write.

@@ -115,20 +115,21 @@ export function OperationalReadinessInspector(props: {
                     </time>
                   </Typography>
                 </Stack>
-                <Box component="details" sx={{ overflowWrap: 'anywhere' }}>
-                  <summary>{copy.receiptLabel}</summary>
-                  <Typography variant="body2">
-                    {typeof receipt?.evidenceCode === 'string'
-                      ? receipt.evidenceCode
-                      : report.source}
-                  </Typography>
-                  {typeof build?.inputDigest === 'string' ? (
-                    <Typography variant="body2">
-                      {copy.buildLabel}: {build.inputDigest}
-                    </Typography>
-                  ) : null}
-                  <Typography variant="body2">{copy.historicalMessage}</Typography>
-                </Box>
+                {receipt?.durable === true &&
+                typeof receipt.evidenceCode === 'string' ? (
+                  <Box component="details" sx={{ overflowWrap: 'anywhere' }}>
+                    <summary>{copy.receiptLabel}</summary>
+                    <Typography variant="body2">{receipt.evidenceCode}</Typography>
+                    {typeof build?.inputDigest === 'string' ? (
+                      <Typography variant="body2">
+                        {copy.buildLabel}: {build.inputDigest}
+                      </Typography>
+                    ) : null}
+                    <Typography variant="body2">{copy.historicalMessage}</Typography>
+                  </Box>
+                ) : receipt?.durable === false ? (
+                  <Alert severity="error">{copy.errorMessage}</Alert>
+                ) : null}
                 {report.sections.map((section) => (
                   <Box
                     key={section.key}
@@ -167,7 +168,9 @@ export function OperationalReadinessInspector(props: {
                           {section.blockers.map((blocker, index) => (
                             <li key={index}>
                               <Typography>{blocker.message}</Typography>
-                              <Typography variant="body2">{blocker.action}</Typography>
+                              <Typography variant="body2">
+                                {blocker.suggestedAction || blocker.action}
+                              </Typography>
                               <Typography variant="caption">{blocker.code}</Typography>
                             </li>
                           ))}

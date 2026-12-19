@@ -502,6 +502,21 @@ describe('saved Designer business editing', () => {
     expect(calls.save).toHaveBeenCalledTimes(1);
   });
 
+  it('opens a separate copy only on an explicit scoped read', async () => {
+    const value = { ...saved(), additionalPlacements: 2, editable: false };
+    const calls = setup(value);
+    await open();
+    calls.read.mockResolvedValueOnce({
+      ...value,
+      editable: true,
+      draft: { ...value.draft, sharedEdit: 'COPY' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Make a copy for this page' }));
+    expect(await screen.findByText(/Validate and save this page copy/)).toBeVisible();
+    expect(calls.read.mock.calls.at(-1)?.[2].sharedEdit).toBe('COPY');
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+
   it('keeps View and unsupported owner layouts read-only without publication authority', async () => {
     const value = {
       ...saved(),

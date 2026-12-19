@@ -231,6 +231,36 @@ export async function inspectProcessTriggerCommandReceipt(
     },
   );
   const receipt = ownerData(raw, 'SUC_PROCESS_00010');
+  await verifyReceipt(
+    receipt,
+    configuration,
+    tenantCode,
+    'trigger.' + intent.kind,
+    intent.triggerCode,
+    intent.idempotencyKey,
+    { triggerCode: intent.triggerCode, body },
+  );
+  return Object.freeze({
+    state: receipt.state === 'COMPLETED' ? 'COMPLETED' : 'OUTCOME_UNKNOWN',
+    triggerCode: intent.triggerCode,
+    ...(receipt.state === 'COMPLETED' &&
+    intent.kind === 'execute' &&
+    isCode(body.instanceCode)
+      ? { instanceCode: body.instanceCode }
+      : {}),
+  });
+}
+
+/** Validate the native scope, command, input and result before reporting completion. */
+async function verifyReceipt(
+  receipt: Record<string, unknown>,
+  configuration: ProcessDefinitionClientConfiguration,
+  tenantCode: string,
+  operation: string,
+  identity: string,
+  key: string,
+  input: Record<string, unknown>,
+) {
   const fields = [
     'contractVersion',
     'tenantCode',
@@ -249,12 +279,12 @@ export async function inspectProcessTriggerCommandReceipt(
     receipt.tenantCode !== tenantCode ||
     receipt.enterpriseCode !== configuration.enterpriseCode ||
     receipt.moduleName !== 'workflow' ||
-    receipt.operation !== `trigger.${intent.kind}` ||
-    !['COMPLETED', 'OUTCOME_UNKNOWN'].includes(String(receipt.state)) ||
+    receipt.operation !== operation ||
+    (receipt.state !== 'COMPLETED' && receipt.state !== 'OUTCOME_UNKNOWN') ||
     typeof receipt.principalCode !== 'string' ||
     !/^[A-Za-z0-9][A-Za-z0-9._:@+-]{0,191}$/.test(receipt.principalCode)
   )
-    throw new Error('Original trigger command evidence is unconfirmed');
+    throw new Error('Original command evidence is unconfirmed');
   // The native API binds principal to the current authenticated caller. Axis does
   // not decode credentials or infer an employee identity from presentation data.
   const scope = {
@@ -262,26 +292,73 @@ export async function inspectProcessTriggerCommandReceipt(
     enterpriseCode: configuration.enterpriseCode,
     principalCode: receipt.principalCode,
     moduleName: 'workflow',
-    operation: `trigger.${intent.kind}`,
+    operation: operation,
   };
-  const argumentsDigest = await fingerprint({ triggerCode: intent.triggerCode, body });
+  const argumentsDigest = await fingerprint(input);
   if (
     receipt.argumentsDigest !== argumentsDigest ||
-    receipt.commandCode !==
-      `command-${await fingerprint({ scope, key: intent.idempotencyKey })}` ||
+    receipt.commandCode !== `command-${await fingerprint({ scope, key: key })}` ||
     (receipt.state === 'COMPLETED' &&
-      (receipt.resultIdentity !== intent.triggerCode ||
+      (receipt.resultIdentity !== identity ||
         receipt.resultDigest !==
-          (await fingerprint({ argumentsDigest, resultIdentity: intent.triggerCode }))))
+          (await fingerprint({ argumentsDigest, resultIdentity: identity }))))
   )
-    throw new Error('Original trigger command evidence is unconfirmed');
-  return Object.freeze({
-    state: receipt.state,
-    triggerCode: intent.triggerCode,
-    ...(receipt.state === 'COMPLETED' &&
-    intent.kind === 'execute' &&
-    isCode(body.instanceCode)
-      ? { instanceCode: body.instanceCode }
-      : {}),
-  }) as ProcessTriggerCommandReceipt;
+    throw new Error('Original command evidence is unconfirmed');
+}
+
+/** Private original request for one occurrence. */
+export interface ProcessWaitIntent {
+  readonly instanceCode: string;
+  readonly waitCode: string;
+  readonly idempotencyKey: string;
+}
+
+/** Continue one admitted occurrence or inspect its original receipt without replay. */
+export async function processWaitCommand(
+  connection: AxisModuleConnection,
+  configuration: ProcessDefinitionClientConfiguration,
+  tenant: string,
+  intent: ProcessWaitIntent,
+  inspect: boolean,
+) {
+  const { instanceCode, waitCode, idempotencyKey } = intent;
+  if (!isCode(instanceCode) || !isCode(waitCode) || !isCode(idempotencyKey))
+    throw new Error('Invalid wait command');
+  const body = { waitCode };
+  const path = '/instances/' + encodeURIComponent(instanceCode);
+  if (inspect) {
+    const receipt = ownerData(
+      await request(connection, path + '/commands/retry/receipt/query', configuration, {
+        method: 'POST',
+        body: JSON.stringify({ command: body, idempotencyKey }),
+      }),
+      'SUC_PROCESS_00009',
+    );
+    await verifyReceipt(
+      receipt,
+      configuration,
+      tenant,
+      'instance.retry',
+      instanceCode,
+      idempotencyKey,
+      { instanceCode, body },
+    );
+    return receipt.state === 'COMPLETED';
+  }
+  const response = ownerData(
+    await request(connection, path + '/retry', configuration, {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify(body),
+    }),
+    'SUC_PROCESS_00000',
+  );
+  const instance = ownerRecord(response.instance);
+  if (
+    response.waitCode !== waitCode ||
+    instance.code !== instanceCode ||
+    !['WAITING', 'COMPLETED', 'FAILED'].includes(String(instance.status))
+  )
+    throw new Error('Unconfirmed wait command');
+  return true;
 }

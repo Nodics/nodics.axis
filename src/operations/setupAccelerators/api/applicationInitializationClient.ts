@@ -1497,8 +1497,11 @@ function parsePreparationExecutions(
   return Object.freeze(
     value.map((item) => {
       const source = record(item, 'Recorded setup preparation');
+      const receipt = parseDataReleaseExecution(item);
+      if (source.steps !== undefined && !receipt.stepStates)
+        throw new Error('The recorded progress does not match the preparation.');
       return Object.freeze({
-        ...parseDataReleaseExecution(item),
+        ...receipt,
         targetServer: receiptIdentifier(source.targetServer),
       });
     }),

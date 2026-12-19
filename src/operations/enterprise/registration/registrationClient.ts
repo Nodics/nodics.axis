@@ -56,7 +56,7 @@ export interface RegistrationWorkspace {
   readonly applications?: ApplicationWorkspace;
   readonly presentation: Readonly<
     Record<RegistrationCopyKey, string> &
-      Partial<Record<ExistingAccountCopyKey, string>>
+      Partial<Record<ExistingAccountCopyKey | 'confirmationUnavailableMessage', string>>
   >;
   readonly constraints: {
     readonly maximumNameLength: number;
@@ -73,6 +73,7 @@ export interface RegistrationProgress {
   readonly resendAt: string;
   readonly expiresAt: string;
   readonly deliveryStatus: string;
+  readonly confirmationUnavailable?: true;
   readonly notice?: 'INVALID_CODE' | 'CODE_UNAVAILABLE';
   readonly selectedAssignment?: string;
   readonly signInEnterpriseCode?: string;
@@ -313,9 +314,14 @@ export function parseRegistrationWorkspace(
       actions.map((key) => [key, registrationPath(endpoints[key])]),
     ) as RegistrationWorkspace['endpoints'],
     presentation: Object.fromEntries(
-      [...requiredCopy, ...(data.contractVersion === 2 ? existingAccountCopy : [])].map(
-        (key) => [key, text(presentation[key])],
-      ),
+      [
+        ...requiredCopy,
+        ...(data.contractVersion === 2 ? existingAccountCopy : []),
+        ...(journey === 'recovery' &&
+        presentation.confirmationUnavailableMessage !== undefined
+          ? ['confirmationUnavailableMessage']
+          : []),
+      ].map((key) => [key, text(presentation[key])]),
     ) as RegistrationWorkspace['presentation'],
     constraints: {
       maximumNameLength: maxName,
@@ -502,6 +508,11 @@ export function parseRegistrationProgress(
     email: text(data.email, 320),
     codeState: text(data.codeState, 32),
     deliveryStatus: text(data.deliveryStatus, 32),
+    ...(journey === 'recovery' &&
+    data.stage === 'COMPLETE' &&
+    data.notificationStatus === 'UNAVAILABLE'
+      ? { confirmationUnavailable: true as const }
+      : {}),
     resendAt: text(data.resendAt),
     expiresAt: text(data.expiresAt),
     ...(data.continuation === undefined

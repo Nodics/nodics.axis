@@ -110,16 +110,77 @@ describe('native navigation action evidence', () => {
     ).toThrow();
   });
   it('keeps approval separate from publication and rejects mismatched lifecycle acknowledgements', () => {
+    const observed = {
+      version: 0,
+      checksum: 'a'.repeat(64),
+      availableOperations: ['approve'],
+      rollbackCandidates: [],
+      draft: {
+        draftId: 'nav-draft-1',
+        checksum: 'b'.repeat(64),
+        lifecycleState: 'SUBMITTED',
+      },
+    };
     const receipt = {
+      draftId: 'nav-draft-1',
       version: 1,
       checksum: 'b'.repeat(64),
       lifecycleState: 'APPROVED',
     };
-    expect(navigationCompositionOutcome('approve', receipt, scope).message).toContain(
-      'Publication is a separate action.',
-    );
-    expect(() => navigationCompositionOutcome('publish', receipt, scope)).toThrow(
-      /Inspect the owner/,
-    );
+    expect(
+      navigationCompositionOutcome('approve', receipt, scope, observed).message,
+    ).toContain('Publication is a separate action.');
+    for (const change of [
+      { draftId: 'nav-draft-2' },
+      { version: 0 },
+      { version: 2 },
+      { checksum: 'c'.repeat(64) },
+    ]) {
+      expect(() =>
+        navigationCompositionOutcome(
+          'approve',
+          { ...receipt, ...change },
+          scope,
+          observed,
+        ),
+      ).toThrow(/Inspect the owner/);
+    }
+    expect(() =>
+      navigationCompositionOutcome('publish', receipt, scope, observed),
+    ).toThrow(/Inspect the owner/);
   });
+});
+
+it('requires the observed historical checksum or a confirmed return to current defaults', () => {
+  const observed = {
+    version: 4,
+    checksum: 'a'.repeat(64),
+    availableOperations: ['rollback'],
+    rollbackCandidates: [{ checksum: 'b'.repeat(64) }],
+  };
+  const result = {
+    version: 5,
+    checksum: 'c'.repeat(64),
+    lifecycleState: 'PUBLISHED',
+    rolledBackAt: '2026-12-18T00:00:00Z',
+  };
+  expect(() =>
+    navigationCompositionOutcome('rollback', result, scope, observed),
+  ).toThrow(/Inspect the owner/);
+  expect(
+    navigationCompositionOutcome(
+      'rollback',
+      { ...result, checksum: 'b'.repeat(64) },
+      scope,
+      observed,
+    ).severity,
+  ).toBe('success');
+  expect(
+    navigationCompositionOutcome(
+      'rollback',
+      { ...result, source: 'MODULE_DEFAULTS' },
+      scope,
+      observed,
+    ).severity,
+  ).toBe('success');
 });

@@ -162,6 +162,7 @@ function locationMapWorkbenchBootstrap(
 }
 
 interface LocationMapSetupFormProps {
+  readonly canSave: boolean;
   readonly accessToken: string;
   readonly bootstrap: AxisAuthenticatedBootstrap;
   readonly initialConfiguration: LocationMapConfigurationDraft;
@@ -215,6 +216,7 @@ function LocationMapSetupForm(props: LocationMapSetupFormProps) {
     !draft.publicAccessToken.trim().startsWith(selectedTokenPrefix);
   const zoomInvalid = draft.minimumZoom > draft.maximumZoom;
   const saveDisabled =
+    !props.canSave ||
     tokenInvalid ||
     activeRequiresToken ||
     zoomInvalid ||
@@ -647,6 +649,11 @@ function LocationMapSetupForm(props: LocationMapSetupFormProps) {
             >
               Open map
             </Button>
+            {!props.canSave && (
+              <Typography role="status">
+                Saving is unavailable for this session.
+              </Typography>
+            )}
             <Button
               disabled={saveDisabled}
               startIcon={<ShellIcon fontSize="small" name="settings" />}
@@ -680,6 +687,7 @@ export function LocationMapConfigurationRoutePage(
   const setupQuery = useQuery({
     queryKey: [
       'location-map-configuration',
+      props.employeeId,
       props.bootstrap.tenantCode,
       props.runtime.enterpriseCode,
       surface,
@@ -780,6 +788,11 @@ export function LocationMapConfigurationRoutePage(
           key={surface + setupConfiguration.code}
           accessToken={props.accessToken}
           bootstrap={props.bootstrap}
+          canSave={
+            setupQuery.data?.canSave === true &&
+            !setupQuery.isError &&
+            !setupQuery.isFetching
+          }
           initialConfiguration={setupConfiguration}
           providerOptions={setupQuery.data?.providerOptions ?? []}
           runtime={props.runtime}

@@ -281,6 +281,132 @@ describe('ProcessWorkflowRoutePage', () => {
     ).mockResolvedValue(authorizedCommands);
   });
 
+  it('requeues the exact exhausted incident with an employee reason and keeps administration separate', async () => {
+    const commands: unknown[] = [];
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = requestUrl(input);
+      if (url.includes('/operations/requeue-admission'))
+        return jsonResponse({
+          enabled: true,
+          revision: 2,
+          maximumRequeues: 2,
+          mayManage: false,
+        });
+      if (url.includes('/incidents'))
+        return jsonResponse([
+          {
+            code: 'incident-1',
+            instanceCode: 'instance-1',
+            nodeCode: 'review',
+            status: 'DEAD_LETTER',
+            attempt: 3,
+            maximumAttempts: 3,
+            requeueCount: 1,
+          },
+        ]);
+      if (url.includes('/instances/instance-1/retry')) {
+        commands.push(JSON.parse(await new Response(init?.body).text()));
+        return jsonResponse({});
+      }
+      return jsonResponse([]);
+    });
+    renderPage();
+    const action = await screen.findByRole('button', { name: 'Requeue incident' });
+    expect(action).toBeDisabled();
+    expect(screen.queryByText('Suspend new recovery cycles')).not.toBeInTheDocument();
+    await user.type(
+      screen.getByLabelText('Reason for reopening this incident'),
+      'Owner restored',
+    );
+    await user.click(action);
+    await waitFor(() =>
+      expect(commands).toEqual([
+        {
+          expectedAttempt: 3,
+          requeueDeadLetter: true,
+          incidentCode: 'incident-1',
+          expectedRequeueCount: 1,
+          reason: 'Owner restored',
+        },
+      ]),
+    );
+  });
+
+  it('checks the selected Enterprise before changing its Workflow access', async () => {
+    const commands: unknown[] = [];
+    const user = userEvent.setup();
+    const target = { scope: 'remoteActionEnterprises', code: 'enterprise-b' };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = requestUrl(input);
+      if (url.endsWith('/operations/delegations'))
+        return jsonResponse({ enterprises: ['enterprise-b'] });
+      if (url.includes('/operations/delegations/')) {
+        commands.push(JSON.parse(await new Response(init?.body).text()));
+        return jsonResponse({
+          ...target,
+          expectedCode: 'operation-1',
+          revision: commands.length > 1 ? 1 : 0,
+          enabled: commands.length > 1,
+        });
+      }
+      return jsonResponse([]);
+    });
+    renderPage();
+    await user.click(await screen.findByLabelText('Review or Enterprise'));
+    await user.click(await screen.findByRole('option', { name: /enterprise-b/ }));
+    const allow = await screen.findByRole('button', { name: 'Allow this access' });
+    expect(allow).toBeDisabled();
+    await user.type(
+      screen.getByLabelText('Reason for changing workflow access'),
+      'Owner confirmed',
+    );
+    await user.click(allow);
+    await screen.findByRole('button', { name: 'Suspend this access' });
+    expect(commands).toEqual([
+      target,
+      {
+        ...target,
+        expectedCode: 'operation-1',
+        expectedRevision: 0,
+        enabled: true,
+        reason: 'Owner confirmed',
+      },
+      target,
+    ]);
+  });
+
+  it('changes only the observed recovery control revision as an administrator', async () => {
+    const commands: unknown[] = [];
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (!requestUrl(input).includes('/operations/requeue-admission'))
+        return jsonResponse([]);
+      if (init?.method === 'POST')
+        commands.push(JSON.parse(await new Response(init.body).text()));
+      return jsonResponse({
+        enabled: !commands.length,
+        revision: 2 + commands.length,
+        maximumRequeues: 1,
+        mayManage: true,
+      });
+    });
+    renderPage();
+    const action = await screen.findByRole('button', {
+      name: 'Suspend new recovery cycles',
+    });
+    expect(action).toBeDisabled();
+    await user.type(
+      screen.getByLabelText('Reason for changing availability'),
+      'Maintenance',
+    );
+    await user.click(action);
+    await screen.findByRole('button', { name: 'Allow new recovery cycles' });
+    expect(commands).toEqual([
+      { enabled: false, expectedRevision: 2, reason: 'Maintenance' },
+    ]);
+  });
+
   it('withholds only the denied trigger action without inferring authority from an active record', async () => {
     vi.mocked(
       commandCapabilitiesClient.loadProcessCommandCapabilities,
@@ -1063,6 +1189,188 @@ describe('ProcessWorkflowRoutePage', () => {
       fetcher.mock.calls.filter(([, init]) => init?.method === 'PATCH'),
     ).toHaveLength(1);
   });
+  it.each(['available', 'denied', 'published'])(
+    'selects only owner-declared workflow actions when %s',
+    async (state) => {
+      const definition = {
+        code: 'author-workflow',
+        name: 'Author workflow',
+        status: state === 'published' ? 'PUBLISHED' : 'DRAFT',
+        currentVersion: 1,
+        draftRevision: 1,
+        graph: {
+          metadata: { revision: 2 },
+          nodes: [
+            { code: 'start', type: 'START' },
+            {
+              code: 'review',
+              type: 'TASK',
+              assignee: 'reviewers',
+              candidateGroups: ['businessReviewers'],
+              policy: { actorPolicy: { permission: 'process.task.complete' } },
+            },
+            {
+              code: 'pause',
+              type: 'TIMER',
+              timer: { delayMs: 1000, autoContinue: false },
+            },
+            {
+              code: 'previousAction',
+              type: 'ACTION',
+              action: {
+                moduleName: 'existing',
+                operation: 'deliver',
+                settings: { maximumAttempts: 2 },
+              },
+              compensation: { moduleName: 'existing', operation: 'restore' },
+            },
+            { code: 'end', type: 'END' },
+          ],
+          transitions: [
+            {
+              code: 'reviewFirst',
+              source: 'start',
+              target: 'review',
+              ownerEvidence: 'admission',
+            },
+            {
+              code: 'wait',
+              source: 'review',
+              target: 'pause',
+              condition: { approved: true },
+            },
+            {
+              code: 'deliver',
+              source: 'pause',
+              target: 'previousAction',
+              default: false,
+            },
+            { code: 'done', source: 'previousAction', target: 'end' },
+          ],
+        },
+      };
+      const reference = {
+        moduleName: 'pricing',
+        operation: 'applyPublicationDecision',
+      };
+      const fetcher = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation((input, init) => {
+          const url = new URL(requestUrl(input));
+          if (url.searchParams.get('view') === 'designerActions')
+            return Promise.resolve(
+              state === 'denied'
+                ? new Response('{}', { status: 403 })
+                : jsonResponse({
+                    actions: [
+                      reference,
+                      { moduleName: 'nodics.process', operation: 'noop' },
+                    ],
+                  }),
+            );
+          if (init?.method === 'PATCH')
+            return Promise.resolve(jsonResponse(definition));
+          return Promise.resolve(
+            jsonResponse(url.pathname.endsWith('/definitions') ? [definition] : []),
+          );
+        });
+      renderPage('/process/designer');
+      await screen.findByText('Author workflow');
+      const stepType = screen.getByRole('combobox', { name: 'Step type' });
+      if (state === 'published') {
+        expect(stepType).toHaveAttribute('aria-disabled', 'true');
+        expect(
+          fetcher.mock.calls.filter(([input]) =>
+            requestUrl(input).includes('view=designerActions'),
+          ),
+        ).toHaveLength(0);
+        return;
+      }
+      await userEvent.type(
+        screen.getByRole('textbox', { name: 'Step code' }),
+        'applyDecision',
+      );
+      await userEvent.click(stepType);
+      await userEvent.click(screen.getByRole('option', { name: 'ACTION' }));
+      const add = screen.getByRole('button', { name: 'Add step' });
+      expect(add).toBeDisabled();
+      if (state === 'denied') {
+        await screen.findByText('Workflow actions are unavailable.');
+        expect(add).toBeDisabled();
+        return;
+      }
+      const choose = screen.getByRole('combobox', { name: 'Workflow action' });
+      await waitFor(() => expect(choose).not.toHaveAttribute('aria-disabled', 'true'));
+      await userEvent.click(choose);
+      await userEvent.click(
+        screen.getByRole('option', { name: /Apply Publication Decision/ }),
+      );
+      await userEvent.click(add);
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Save designer draft' }),
+      );
+      await waitFor(() =>
+        expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(
+          true,
+        ),
+      );
+      const write = fetcher.mock.calls.find(
+        ([, init]) => init?.method === 'PATCH',
+      )?.[1];
+      if (typeof write?.body !== 'string') throw new Error('Expected JSON draft body');
+      const saved = JSON.parse(write.body) as { graph?: unknown };
+      expect(saved.graph).toEqual({
+        ...definition.graph,
+        nodes: [
+          ...definition.graph.nodes,
+          {
+            code: 'applyDecision',
+            name: 'applyDecision',
+            type: 'ACTION',
+            action: reference,
+          },
+        ],
+      });
+    },
+  );
+  it('keeps an incomplete historical action visible for repair without inventing a replacement', async () => {
+    const definition = {
+      code: 'broken-action',
+      name: 'Older workflow',
+      status: 'DRAFT',
+      currentVersion: 0,
+      draftRevision: 1,
+      graph: {
+        nodes: [
+          { code: 'start', type: 'START' },
+          { code: 'old', type: 'ACTION', action: { moduleName: 'pricing' } },
+          { code: 'end', type: 'END' },
+        ],
+        transitions: [],
+      },
+    };
+    const fetcher = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input) =>
+        Promise.resolve(
+          jsonResponse(
+            new URL(requestUrl(input)).pathname.endsWith('/definitions')
+              ? [definition]
+              : [],
+          ),
+        ),
+      );
+    renderPage('/process/designer');
+    await screen.findByText('Older workflow');
+    await screen.findByText(
+      'Replace the incomplete workflow action before saving this draft.',
+    );
+    expect(screen.getByRole('button', { name: 'Save designer draft' })).toBeDisabled();
+    expect(screen.queryByText(/Noop/)).toBeNull();
+    expect(fetcher.mock.calls.some(([, init]) => init && init.method === 'PATCH')).toBe(
+      false,
+    );
+  });
   it.each(['DRAFT', 'PUBLISHED'])(
     'shows actual connections and keeps %s graph edits within draft save',
     async (status) => {
@@ -1158,9 +1466,7 @@ describe('ProcessWorkflowRoutePage', () => {
         const saved = JSON.parse(body) as { graph?: unknown };
         expect(saved.graph).toEqual({
           nodes: graph.nodes,
-          transitions: graph.transitions
-            .slice(0, 2)
-            .map((transition) => ({ ...transition, default: false })),
+          transitions: graph.transitions.slice(0, 2),
         });
       }
       expect(

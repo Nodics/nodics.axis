@@ -111,6 +111,61 @@ export function initializationProfileKey(profile: InitializationProfile): string
   );
 }
 
+/** An owner summary cannot certify a missing, blocked or still-pending release. */
+export function initializationProfileCurrent(profile: InitializationProfile): boolean {
+  const releases = profile.steps.flatMap((step) => step.releases);
+  return (
+    profile.status === 'CURRENT' &&
+    !profile.blocked &&
+    releases.length > 0 &&
+    releases.every(
+      (release) =>
+        release.status === 'CURRENT' &&
+        (!release.installedVersion || release.installedVersion === release.version),
+    )
+  );
+}
+
+/** Match the reviewed owner plan across the command and its independent readback. */
+export function sameInitializationPlan(
+  expected: InitializationProfile,
+  observed: InitializationProfile,
+): boolean {
+  return (
+    initializationProfileKey(expected) === initializationProfileKey(observed) &&
+    expected.steps.length === observed.steps.length &&
+    expected.steps.every((step, index) => {
+      const current = observed.steps[index];
+      if (
+        !current ||
+        step.order !== current.order ||
+        step.dataType !== current.dataType ||
+        current.releases.length !== step.releases.length
+      )
+        return false;
+      const members = new Map(
+        current.releases.map((release) => [ownerReleaseKey(release), release]),
+      );
+      if (members.size !== step.releases.length) return false;
+      return step.releases.every((release) => {
+        const key = ownerReleaseKey(release);
+        const match = members.get(key);
+        members.delete(key);
+        return (
+          !!match &&
+          release.moduleName === match.moduleName &&
+          release.canonicalIdentity === match.canonicalIdentity &&
+          release.destinationRole === match.destinationRole &&
+          release.dataType === step.dataType &&
+          match.dataType === step.dataType &&
+          release.version === match.version &&
+          release.checksum === match.checksum
+        );
+      });
+    })
+  );
+}
+
 export function compareModuleIndex(
   left: string | undefined,
   right: string | undefined,

@@ -492,6 +492,19 @@ describe('DataReleaseWorkbench', () => {
             ...dryRun,
             outcomes: Array.from({ length: 9 }, (_, index) => ({
               ...dryRun.outcomes[0]!,
+              ...(index === 1
+                ? {
+                    recordPreview: {
+                      version: '0.0.0',
+                      checksum: 'a'.repeat(64),
+                      total: 3,
+                      create: 1,
+                      update: 0,
+                      skip: 1,
+                      error: 1,
+                    },
+                  }
+                : {}),
               releaseCode: `content-${index}`,
               displayName: index === 0 ? 'Circa content' : `Incoming release ${index}`,
             })),
@@ -528,6 +541,8 @@ describe('DataReleaseWorkbench', () => {
     expect(screen.getAllByText('Circa content').length).toBeGreaterThan(0);
     expect(screen.getByText('Publication follow-up required')).toBeInTheDocument();
     expect(screen.getAllByText('To WCMS_ONLINE')).toHaveLength(7);
+    expect(screen.getByText(/Create 1 · Update 0 · Keep 1 · Errors 1/u)).toBeVisible();
+    expect(screen.getAllByText(/Record estimates are unavailable/u)).toHaveLength(8);
     expect(screen.getByText('Incoming release 8')).toBeVisible();
     expect(screen.getByText('Publication follow-up 6')).toBeVisible();
   });

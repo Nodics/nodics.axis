@@ -42,7 +42,7 @@ type View = 'list' | 'detail' | 'name' | 'sources' | 'review';
 type Choice = { models: readonly KnowledgeModel[] } | { failedAt: number };
 type Choices = Readonly<Record<string, Choice>>;
 type BaseAction = 'saving' | 'preparing' | 'checking' | 'changing';
-type Confirmation = 'activate' | 'deactivate' | 'retire' | 'leave';
+type Confirmation = 'restore' | 'activate' | 'deactivate' | 'retire' | 'leave';
 
 const areaKey = ({ moduleName, publication }: Area) =>
   JSON.stringify([moduleName, publication]);
@@ -345,6 +345,12 @@ export function KnowledgeBasesPanel({
       return;
     }
     if (!record || !confirmation) return;
+    if (confirmation === 'restore') {
+      void execute('saving', async () => {
+        finish(await client.restore(record), copy.saved);
+      });
+      return;
+    }
     void execute('changing', async () => {
       finish(
         confirmation === 'retire'
@@ -548,6 +554,11 @@ export function KnowledgeBasesPanel({
                   {record.state === 'DRAFT' || record.hasDraftChanges
                     ? copy.reviewSaved
                     : copy.edit}
+                </Button>
+              )}
+              {canEdit && !dirty && record.previousApprovedRevision != null && (
+                <Button disabled={blocked} onClick={() => setConfirmation('restore')}>
+                  {copy.restore}
                 </Button>
               )}
               {data.canManage && hasPriorApproval && (
@@ -834,18 +845,7 @@ export function KnowledgeBasesPanel({
           <Typography sx={{ fontWeight: 600 }}>
             {confirmation === 'leave' ? draft.name : record?.draft.name}
           </Typography>
-          <Typography>
-            {confirmation &&
-              copy[
-                confirmation === 'leave'
-                  ? 'leaveGuide'
-                  : confirmation === 'retire'
-                    ? 'retireGuide'
-                    : confirmation === 'activate'
-                      ? 'activateGuide'
-                      : 'deactivateGuide'
-              ]}
-          </Typography>
+          <Typography>{confirmation && copy[`${confirmation}Guide`]} </Typography>
         </DialogContent>
         <DialogActions>
           <Button disabled={!!busy} onClick={() => setConfirmation(undefined)}>

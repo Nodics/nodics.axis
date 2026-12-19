@@ -1,7 +1,39 @@
 import type { AxisModuleConnection } from '../../../bootstrap/publicBootstrap';
 import type { ContentDesignerClientConfiguration } from './contentDesignerClient';
 
+type RouteEvidence = Readonly<{
+  site: string;
+  path: string;
+  locale: string;
+  channel: string;
+  accessMode: string;
+  pageCode: string;
+}>;
+type DeliveryEvidence =
+  | Readonly<{
+      status: 'CONSISTENT';
+      manifestCode: string;
+      receiptCode: string;
+      routes: readonly RouteEvidence[];
+    }>
+  | Readonly<{ status: 'POINTER_DRIFT' | 'EVIDENCE_GAP' | 'UNVERIFIED' }>;
+
+type SupportEvidence = Readonly<{
+  contractVersion: 1;
+  deliveryStatus: 'CONSISTENT';
+  revision: number;
+  publicationDigest: string;
+  receiptDigest: string;
+  auditDigest: string;
+  auditEntries: number;
+  dependencyCount: number;
+  routeCount: number;
+  workflowLinked: boolean;
+}>;
+
 export interface PublicationInspection {
+  readonly supportEvidence?: SupportEvidence;
+  readonly deliveryEvidence?: DeliveryEvidence;
   readonly code: string;
   readonly state: string;
   readonly revision: number;
@@ -61,6 +93,65 @@ function affirmative(value: Record<string, unknown>): boolean {
     (value.errors !== undefined &&
       (!Array.isArray(value.errors) || value.errors.length > 0))
   );
+}
+function deliveryEvidence(
+  source: Record<string, unknown>,
+): DeliveryEvidence | undefined {
+  if (
+    source.domain !== 'cms' ||
+    source.rootType !== 'pageRoute' ||
+    source.state !== 'ONLINE'
+  )
+    return undefined;
+  const unavailable = { status: 'UNVERIFIED' } as const;
+  const value = source.deliveryEvidence;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return unavailable;
+  const detail = record(value);
+  if (!affirmative(detail)) return unavailable;
+  if (detail.status === 'POINTER_DRIFT' || detail.status === 'EVIDENCE_GAP')
+    return { status: detail.status };
+  const identifier = (field: unknown): field is string =>
+    typeof field === 'string' && Boolean(text(field)) && field.trim() === field;
+  if (
+    detail.status !== 'CONSISTENT' ||
+    detail.publicationCode !== source.code ||
+    !identifier(detail.rootCode) ||
+    detail.rootCode !== source.rootCode ||
+    !text(detail.sourceVersion) ||
+    detail.sourceVersion !== source.sourceVersion ||
+    !identifier(detail.manifestCode) ||
+    detail.manifestCode !== source.targetVersion ||
+    !identifier(detail.receiptCode) ||
+    !Array.isArray(detail.routes) ||
+    !detail.routes.length
+  )
+    return unavailable;
+  const routes: RouteEvidence[] = [];
+  const seen = new Set<string>();
+  for (const raw of detail.routes) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return unavailable;
+    const { site, path, locale, channel, accessMode, pageCode } = record(raw);
+    const key = JSON.stringify([site, path, locale, channel, accessMode]);
+    if (
+      !identifier(site) ||
+      !identifier(path) ||
+      !identifier(locale) ||
+      !identifier(channel) ||
+      !identifier(accessMode) ||
+      !identifier(pageCode) ||
+      seen.has(key) ||
+      (source.siteCode !== undefined && site !== source.siteCode)
+    )
+      return unavailable;
+    seen.add(key);
+    routes.push({ site, path, locale, channel, accessMode, pageCode });
+  }
+  return {
+    status: 'CONSISTENT',
+    manifestCode: detail.manifestCode,
+    receiptCode: detail.receiptCode,
+    routes,
+  };
 }
 /** Read-only native lifecycle inspection. Owner identity, revision and response evidence stay exact. */
 export async function inspectPublication(
@@ -123,6 +214,51 @@ export async function inspectPublication(
   } finally {
     globalThis.clearTimeout(timer);
   }
+}
+
+// Copy only the redacted owner projection. Never serialize the inspection or route details.
+function parseSupportEvidence(
+  source: Record<string, unknown>,
+  delivery: DeliveryEvidence | undefined,
+): SupportEvidence | undefined {
+  if (
+    delivery?.status !== 'CONSISTENT' ||
+    !source.supportEvidence ||
+    typeof source.supportEvidence !== 'object' ||
+    Array.isArray(source.supportEvidence)
+  )
+    return;
+  const item = record(source.supportEvidence);
+  const digest = (value: unknown): value is string =>
+    typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+  if (
+    item.contractVersion !== 1 ||
+    item.deliveryStatus !== delivery.status ||
+    item.revision !== source.revision ||
+    item.routeCount !== delivery.routes.length ||
+    !Array.isArray(source.auditTrail) ||
+    !source.auditTrail.length ||
+    item.auditEntries !== source.auditTrail.length ||
+    item.dependencyCount !==
+      (Array.isArray(source.dependencies) ? source.dependencies.length : 0) ||
+    item.workflowLinked !== Boolean(text(source.workflowRef)) ||
+    !digest(item.publicationDigest) ||
+    !digest(item.receiptDigest) ||
+    !digest(item.auditDigest)
+  )
+    return;
+  return Object.freeze({
+    contractVersion: 1,
+    deliveryStatus: delivery.status,
+    revision: Number(source.revision),
+    publicationDigest: item.publicationDigest,
+    receiptDigest: item.receiptDigest,
+    auditDigest: item.auditDigest,
+    auditEntries: source.auditTrail.length,
+    dependencyCount: Number(item.dependencyCount),
+    routeCount: delivery.routes.length,
+    workflowLinked: Boolean(item.workflowLinked),
+  });
 }
 
 /** Parses the same exact owner evidence for read and explicit command acknowledgement. */
@@ -206,6 +342,8 @@ export function parsePublicationInspection(
       }),
     );
   }
+  const delivery = deliveryEvidence(source);
+  const supportEvidence = parseSupportEvidence(source, delivery);
   const operations = source.operatorOperations;
   const validation = source.validation;
   const prerequisitesPassed =
@@ -243,10 +381,14 @@ export function parsePublicationInspection(
     state: source.state,
     revision: Number(source.revision),
     ...(typeof prerequisitesPassed === 'boolean' ? { prerequisitesPassed } : {}),
+    ...(delivery ? { deliveryEvidence: delivery } : {}),
+    ...(supportEvidence ? { supportEvidence } : {}),
     ...(operations
       ? {
           operatorOperations: Object.freeze(
-            operations.map((item: unknown) => String(item)),
+            delivery && delivery.status !== 'CONSISTENT'
+              ? []
+              : operations.map((item: unknown) => String(item)),
           ) as NonNullable<PublicationInspection['operatorOperations']>,
         }
       : {}),

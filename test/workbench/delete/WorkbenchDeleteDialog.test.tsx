@@ -16,6 +16,7 @@ describe('WorkbenchDeleteDialog', () => {
         deletingLabel="Deleting"
         enterpriseCode="electronics"
         enterpriseLabel="Enterprise"
+        impact={{ targetCount: 1, blocked: false, relationships: [] }}
         identity="DXB-OFFICE"
         open
         schemaLabel="Address"
@@ -33,6 +34,50 @@ describe('WorkbenchDeleteDialog', () => {
     expect(screen.getByText('Enterprise: electronics')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Delete record' }));
     expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { impact: undefined },
+    { impact: { targetCount: 0, blocked: false, relationships: [] } },
+    { impact: { targetCount: 2, blocked: false, relationships: [] } },
+    { impact: { targetCount: 1, blocked: true, relationships: [] } },
+    {
+      impact: { targetCount: 1, blocked: false, relationships: [] },
+      error: 'Could not confirm deletion',
+    },
+    {
+      impact: { targetCount: 1, blocked: false, relationships: [] },
+      impactLoading: true,
+    },
+  ])('holds confirmation without a single verified owner target %j', (state) => {
+    const confirm = vi.fn();
+    render(
+      <WorkbenchDeleteDialog
+        {...state}
+        cancelLabel="Cancel"
+        confirmLabel="Delete record"
+        deleting={false}
+        deletingLabel="Deleting"
+        enterpriseCode="default"
+        enterpriseLabel="Enterprise"
+        identity="DXB-OFFICE"
+        open
+        schemaLabel="Address"
+        tenantCode="default"
+        tenantLabel="Tenant"
+        title="Delete this record?"
+        warning="This action cannot be undone."
+        impactClearLabel="Safe to remove"
+        onCancel={vi.fn()}
+        onConfirm={confirm}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Delete record' });
+    expect(button).toBeDisabled();
+    button.click();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.queryByText('Safe to remove')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
 
   it('prevents duplicate confirmation while deletion is pending', () => {

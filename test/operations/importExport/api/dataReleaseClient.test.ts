@@ -13,6 +13,7 @@ import {
   loadImportHistoryForMediaCode,
   downloadDataExportMedia,
   preflightDataReleases,
+  runInitializationProfile,
   uploadImportMedia,
   validateMediaImport,
 } from '../../../../src/operations/importExport/api/dataReleaseClient';
@@ -188,6 +189,21 @@ describe('data release client', () => {
   });
 
   it.each([
+    ...[
+      [],
+      [{ releaseCode: 'profile:core', requires: ['profile:core'] }],
+      [{ releaseCode: 'foreign:core', requires: [] }],
+      [{ releaseCode: 'profile:core', requires: ['foreign:base'] }],
+      [
+        { releaseCode: 'profile:core', requires: [] },
+        { releaseCode: 'profile:core', requires: [] },
+      ],
+    ].map((dependencies) => ({
+      contractVersion: 1,
+      requestedReleaseCodes: ['profile:core'],
+      prerequisites: [],
+      dependencies,
+    })),
     { contractVersion: 2, requestedReleaseCodes: ['profile:core'], prerequisites: [] },
     { contractVersion: 1, requestedReleaseCodes: [], prerequisites: [] },
     {
@@ -434,6 +450,181 @@ describe('data release client', () => {
       ).rejects.toThrow('Data operation actions are incompatible');
     },
   );
+
+  it.each(['guided', 'release'])(
+    'respects a blocked owner prerequisite in a %s preview',
+    async (mode) => {
+      const validation = {
+        validationOnly: true,
+        importExecuted: false,
+        ready: false,
+        reason: 'Prepare the Store before its delivery terms.',
+      };
+      const step = {
+        dataType: 'core',
+        tenant: 'default',
+        releases: [release],
+        validation,
+      };
+      const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+        response({
+          data:
+            mode === 'guided'
+              ? { mode: 'VALIDATE', profileCode: 'commerce', results: [step] }
+              : step,
+        }),
+      );
+      const operation =
+        mode === 'guided'
+          ? runInitializationProfile(
+              connection,
+              configuration,
+              'commerce',
+              'validate',
+              fetcher,
+            )
+          : preflightDataReleases(
+              connection,
+              configuration,
+              {
+                dataType: 'core',
+                modules: ['profile'],
+                expectedReleases: { profile: release.version },
+              },
+              fetcher,
+            );
+      await expect(operation).rejects.toThrow(validation.reason);
+      expect(fetcher).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    { importExecuted: true },
+    { validationOnly: false },
+    { tenant: 'different' },
+    { dataType: 'sample' },
+    { totalReleases: 2 },
+    { executableReleases: 1 },
+  ])(
+    'rejects contradictory preview evidence %j without issuing a second request',
+    async (conflict) => {
+      const dryRun = {
+        mode: 'VALIDATE',
+        validationOnly: true,
+        importExecuted: false,
+        dataType: 'core',
+        tenant: 'default',
+        totalReleases: 0,
+        executableReleases: 0,
+        alreadyCurrent: 0,
+        blockedReleases: 0,
+        summary: { install: 0, update: 0, retry: 0, skip: 0, blocked: 0, wait: 0 },
+        outcomes: [],
+        ...conflict,
+      };
+      const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+        response({
+          data: { dataType: 'core', tenant: 'default', releases: [], dryRun },
+        }),
+      );
+      await expect(
+        preflightDataReleases(
+          connection,
+          configuration,
+          {
+            dataType: 'core',
+            modules: ['profile'],
+            expectedReleases: { profile: release.version },
+          },
+          fetcher,
+        ),
+      ).rejects.toThrow(/preview/);
+      expect(fetcher).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('accepts only aggregate record estimates for the exact version, checksum and executable action', async () => {
+    const item = {
+      ...release,
+      dataType: 'init',
+      releaseCode: 'profile:enterpriseRoles',
+      status: 'NOT_INSTALLED',
+    };
+    const counts = {
+      version: item.version,
+      checksum: item.checksum,
+      create: 1,
+      update: 0,
+      skip: 2,
+      error: 0,
+      total: 3,
+    };
+    const check = (override: Record<string, unknown>, moduleName = 'profile') =>
+      preflightDataReleases(
+        connection,
+        configuration,
+        {
+          dataType: 'init',
+          modules: ['profile'],
+          expectedReleases: { profile: item.version },
+        },
+        () =>
+          Promise.resolve(
+            response({
+              data: {
+                dataType: 'init',
+                tenant: 'default',
+                releases: [item],
+                dryRun: {
+                  mode: 'VALIDATE',
+                  validationOnly: true,
+                  importExecuted: false,
+                  dataType: 'init',
+                  tenant: 'default',
+                  totalReleases: 1,
+                  executableReleases: 1,
+                  alreadyCurrent: 0,
+                  blockedReleases: 0,
+                  summary: {
+                    install: 1,
+                    update: 0,
+                    retry: 0,
+                    skip: 0,
+                    blocked: 0,
+                    wait: 0,
+                  },
+                  outcomes: [
+                    {
+                      releaseCode: item.releaseCode,
+                      displayName: item.displayName,
+                      moduleName,
+                      status: item.status,
+                      operation: 'INSTALL',
+                      impact: 'Install roles',
+                      nextAction: 'Review',
+                      blockers: [],
+                      recordPreview: { ...counts, ...override },
+                    },
+                  ],
+                  messages: [],
+                  publicationFollowUps: [],
+                },
+              },
+            }),
+          ),
+      );
+    const result = await check({ privateRows: ['never exposed'] });
+    expect(result.dryRun?.outcomes[0]?.recordPreview).toEqual(counts);
+    for (const invalid of [
+      { total: 4 },
+      { skip: -1 },
+      { skip: 1.5 },
+      { checksum: 'b'.repeat(64) },
+      { version: '9.0.0' },
+    ])
+      await expect(check(invalid)).rejects.toThrow(/record preview/iu);
+    await expect(check({}, 'other')).rejects.toThrow(/record preview/iu);
+  });
 
   it('sends the same immutable selection to preflight and typed execution', async () => {
     const fetchImplementation = vi.fn<typeof fetch>().mockImplementation(() =>
@@ -960,6 +1151,28 @@ describe('owner-verified Sample repair', () => {
     missingCount: 2,
     command,
   };
+
+  it('uses the running step even when an already current dependency comes later', () => {
+    const reordered = {
+      ...receipt,
+      releaseCodes: [...receipt.releaseCodes].reverse(),
+      steps: [...receipt.steps].reverse(),
+      ownerRecovery,
+    };
+    const result = parseDataReleaseExecution(reordered);
+    expect(result.stepStates).toEqual(['RUNNING', 'SKIPPED']);
+    expect(result.ownerRecovery).toEqual(ownerRecovery);
+    for (const change of [
+      { steps: [] },
+      { steps: receipt.steps },
+      { completed: 2 },
+      { status: 'READY' },
+    ]) {
+      const inconsistent = parseDataReleaseExecution({ ...reordered, ...change });
+      expect(inconsistent.canContinue).toBe(false);
+      expect(inconsistent.ownerRecovery).toBeUndefined();
+    }
+  });
 
   it('retains the exact signed action for the original uncertain receipt', () => {
     const result = parseDataReleaseExecution({ ...receipt, ownerRecovery });

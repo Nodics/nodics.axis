@@ -174,6 +174,7 @@ function dryRunOperationColor(operation: DataReleaseDryRunOperation) {
 }
 
 function DryRunSummaryPanel(props: { readonly dryRun: DataReleaseDryRunSummary }) {
+  const hasErrors = props.dryRun.outcomes.some((item) => item.recordPreview?.error);
   const counters = [
     ['Install', props.dryRun.summary.install, 'import'],
     ['Update', props.dryRun.summary.update, 'refresh'],
@@ -210,8 +211,8 @@ function DryRunSummaryPanel(props: { readonly dryRun: DataReleaseDryRunSummary }
               Dry-run result
             </Typography>
             <Typography color="text.secondary" variant="body2">
-              Backend validation completed without importing data. Counts are
-              release-level actions, not record-level inserts or updates.
+              No data was changed. Totals count releases. Record estimates use the
+              current data and may change before import.
             </Typography>
           </Box>
           <Chip
@@ -224,7 +225,11 @@ function DryRunSummaryPanel(props: { readonly dryRun: DataReleaseDryRunSummary }
       </Box>
       <Stack spacing={1.25} sx={{ p: { xs: 1.25, md: 1.5 } }}>
         {props.dryRun.messages.length > 0 ? (
-          <Alert severity={props.dryRun.blockedReleases > 0 ? 'warning' : 'success'}>
+          <Alert
+            severity={
+              hasErrors || props.dryRun.blockedReleases > 0 ? 'warning' : 'success'
+            }
+          >
             {props.dryRun.messages.join(' ')}
           </Alert>
         ) : null}
@@ -308,6 +313,24 @@ function DryRunSummaryPanel(props: { readonly dryRun: DataReleaseDryRunSummary }
                     <Typography color="text.secondary" variant="body2">
                       {outcome.impact}
                     </Typography>
+                    {outcome.recordPreview ? (
+                      <Typography
+                        variant="body2"
+                        color={outcome.recordPreview.error ? 'error' : 'text.secondary'}
+                      >
+                        Estimated records • Create {outcome.recordPreview.create} ·
+                        Update {outcome.recordPreview.update} · Keep{' '}
+                        {outcome.recordPreview.skip} · Errors{' '}
+                        {outcome.recordPreview.error}
+                        {outcome.recordPreview.error
+                          ? ' — Resolve record conflicts with the owner before importing.'
+                          : ''}
+                      </Typography>
+                    ) : ['INSTALL', 'UPDATE', 'RETRY'].includes(outcome.operation) ? (
+                      <Typography variant="body2" color="text.secondary">
+                        Release only. Record estimates are unavailable.
+                      </Typography>
+                    ) : null}
                   </Box>
                   <Typography color="text.secondary" variant="caption">
                     {outcome.nextAction}

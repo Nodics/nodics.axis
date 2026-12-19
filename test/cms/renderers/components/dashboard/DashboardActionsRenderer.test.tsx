@@ -35,3 +35,12 @@ describe('DashboardActionsRenderer', () => {
     ).toBeInTheDocument();
   });
 });
+
+it('never enables a placeholder without a destination even when the legacy flag is absent', () => {
+  render(
+    <DashboardActionsRenderer
+      component={{ ...actionsComponent, properties: { title: 'Actions' } }}
+    />,
+  );
+  expect(screen.getByRole('button', { name: 'Review approvals' })).toBeDisabled();
+});

@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 import { ShellIcon } from '../../app/shell/ShellIcon';
 import {
+  assertSetupCompletion,
   inspectEnterpriseSetup,
   resumeEnterpriseSetup,
   type EnterpriseSetupOwnerAdapter,
@@ -77,6 +78,16 @@ export function EnterpriseSetupContinuation({
   const epoch = useRef(0);
   const inFlight = useRef(false);
   const value = snapshot?.owner === owner ? snapshot.value : undefined;
+  const copy = (key: string) => mappedCopy(presentation.reasons, key, '');
+  const plan =
+    value?.setup.nominationReady !== undefined && value.setup.canResume
+      ? [
+          copy(value.setup.runtimeReady ? 'KEEP_ACTIVATION' : 'ACTIVATE_ENTERPRISE'),
+          copy(value.setup.nominationReady ? 'KEEP_NOMINATION' : 'CONTINUE_NOMINATION'),
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : '';
   const eligible =
     value?.setup.canResume === true &&
     value.setup.state === 'RESUMABLE' &&
@@ -129,11 +140,12 @@ export function EnterpriseSetupContinuation({
     setBusy(true);
     setMessage('');
     try {
-      await resumeEnterpriseSetup(owner, value);
+      const acknowledged = await resumeEnterpriseSetup(owner, value);
       if (attempt !== epoch.current) return;
       setReview(false);
       setSnapshot(undefined);
       const next = await inspectEnterpriseSetup(owner, value.enterprise.code);
+      assertSetupCompletion(acknowledged, next);
       if (attempt === epoch.current) {
         setSnapshot({ owner, value: next });
         onInspection?.(next);
@@ -205,6 +217,26 @@ export function EnterpriseSetupContinuation({
               )}
             </Typography>
           )}
+          {value.setup.nominationReady !== undefined && copy('SETUP_PROGRESS') && (
+            <Alert severity={value.setup.state === 'HELD' ? 'warning' : 'info'}>
+              {copy('SETUP_PROGRESS').replace(
+                '{count}',
+                String(
+                  Number(value.setup.runtimeReady) +
+                    Number(value.setup.nominationReady),
+                ),
+              )}{' '}
+              {value.setup.uncertainStep
+                ? copy('CHECK_' + value.setup.uncertainStep)
+                : value.setup.state === 'COMPLETE'
+                  ? copy('NOMINATION_RECORDED')
+                  : value.setup.canResume &&
+                      value.setup.runtimeReady &&
+                      value.setup.nominationReady
+                    ? copy('FINISH_ONLY')
+                    : plan}
+            </Alert>
+          )}
           {value.setup.reasonCodes.map((reason) => (
             <Alert key={reason} severity="info">
               {mappedCopy(
@@ -235,6 +267,7 @@ export function EnterpriseSetupContinuation({
         <DialogContent>
           <Typography>{value?.enterprise.name}</Typography>
           <Typography>{value?.administrator.email}</Typography>
+          {plan && <Typography>{plan}</Typography>}
           <Typography>{value ? presentation.states[value.setup.state] : ''}</Typography>
         </DialogContent>
         <DialogActions>

@@ -104,7 +104,6 @@ export function requiresCertificates(type: string) {
 export type CouponWorkspace = {
   contractVersion: 1;
   canCreate: boolean;
-  reportChannels: { code: string; name: string }[];
   labels: Record<(typeof couponLabels)[number], string>;
   benefitOptions: { value: 'PERCENT' | 'FIXED' | 'ITEM'; label: string }[];
   requirementOptions: { value: RequirementType; label: string }[];
@@ -225,6 +224,29 @@ export function couponData(value: unknown): Record<string, unknown> {
   throw new Error('The owner response is invalid.');
 }
 
+export type AcquisitionChannel = { code: string; name: string };
+
+/** Projects discovery for the current report selection, accepting only the two public channel fields. */
+export function acquisitionChannels(value: unknown): AcquisitionChannel[] {
+  const { channels } = couponData(value);
+  if (!Array.isArray(channels)) throw new Error('The channel response is invalid.');
+  const seen = new Set<string>();
+  return channels.map((choice: unknown) => {
+    const { code, name } = couponData(choice);
+    if (
+      typeof code !== 'string' ||
+      !/^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$/.test(code) ||
+      seen.has(code) ||
+      typeof name !== 'string' ||
+      !name.trim() ||
+      name.length > 512
+    )
+      throw new Error('The channel response is invalid.');
+    seen.add(code);
+    return { code, name };
+  });
+}
+
 /** Applies shape validation only; limits and choices come from the effective backend owner. */
 export function couponWorkspace(value: unknown): CouponWorkspace {
   const row = couponData(value),
@@ -233,20 +255,6 @@ export function couponWorkspace(value: unknown): CouponWorkspace {
   if (
     row.contractVersion !== 1 ||
     typeof row.canCreate !== 'boolean' ||
-    !Array.isArray(row.reportChannels) ||
-    row.reportChannels.length > Number(limits.maximumStores) ||
-    row.reportChannels.some((option: unknown) => {
-      const choice = couponData(option);
-      return (
-        typeof choice.code !== 'string' ||
-        !/^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$/.test(choice.code) ||
-        typeof choice.name !== 'string' ||
-        !choice.name.trim() ||
-        choice.name.length > Number(limits.maximumTermLength)
-      );
-    }) ||
-    new Set(row.reportChannels.map((option: { code: string }) => option.code)).size !==
-      row.reportChannels.length ||
     couponLabels.some(
       (key) =>
         typeof labels[key] !== 'string' ||
@@ -293,12 +301,6 @@ export function couponWorkspace(value: unknown): CouponWorkspace {
   return {
     contractVersion: 1,
     canCreate: row.canCreate,
-    reportChannels: row.reportChannels.map(
-      (option: { code: string; name: string }) => ({
-        code: option.code,
-        name: option.name,
-      }),
-    ),
     labels: Object.fromEntries(couponLabels.map((key) => [key, labels[key]])),
     limits,
     benefitOptions: row.benefitOptions,

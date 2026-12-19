@@ -20,6 +20,7 @@ import type {
 } from '../../bootstrap/publicBootstrap';
 import type { AxisRuntimeConfig } from '../../runtime/runtimeConfig';
 import { WorkbenchRoutePage } from '../../workbench/WorkbenchRoutePage';
+import { TestimonialReview } from './TestimonialReview';
 import { engagementDomains } from './engagementDomains';
 
 interface CustomerEngagementRoutePageProps {
@@ -52,6 +53,22 @@ export function CustomerEngagementRoutePage({
   site,
 }: CustomerEngagementRoutePageProps) {
   const navigate = useNavigate();
+  const privateReview =
+    navigation.moduleName === 'testimonial' &&
+    [
+      'testimonial-candidates',
+      'testimonial-consents',
+      'testimonial-editorial',
+      'testimonial-approval',
+    ].includes(navigation.id) &&
+    bootstrap.navigation.some(
+      (item) =>
+        item.id === navigation.id &&
+        item.route === navigation.route &&
+        item.moduleName === navigation.moduleName &&
+        item.featureState === 'ACTIVE' &&
+        ['UP', 'DEGRADED'].includes(item.availability),
+    );
   const domains = engagementDomains(bootstrap.navigation);
   const selectedDomain =
     navigation.id === 'customer-engagement'
@@ -153,7 +170,7 @@ export function CustomerEngagementRoutePage({
             </Box>
           )}
 
-          {navigation.workbenchTarget ? (
+          {!privateReview && navigation.workbenchTarget ? (
             <Alert severity="info" sx={{ py: 0.25 }}>
               Protected customer evidence is shown only through this authorized backend
               workbench.
@@ -161,7 +178,19 @@ export function CustomerEngagementRoutePage({
           ) : null}
         </Stack>
       </Paper>
-      {navigation.workbenchTarget ? (
+      {privateReview ? (
+        <TestimonialReview
+          key={JSON.stringify([employeeId, runtime.enterpriseCode, navigation.id])}
+          view={navigation.id}
+          locale={locale}
+          configuration={{
+            bootstrap,
+            accessToken,
+            enterpriseCode: runtime.enterpriseCode,
+            timeoutMs: runtime.requestTimeoutMs,
+          }}
+        />
+      ) : navigation.workbenchTarget ? (
         <WorkbenchRoutePage
           accessToken={accessToken}
           bootstrap={bootstrap}

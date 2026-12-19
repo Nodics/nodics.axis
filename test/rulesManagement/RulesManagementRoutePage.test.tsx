@@ -13,6 +13,8 @@ import { RulesManagementRoutePage } from '../../src/operations/rulesManagement/R
 import * as client from '../../src/operations/rulesManagement/api/rulesClient';
 import { catalogue, rule, bandSet } from './fixtures';
 vi.mock('../../src/operations/rulesManagement/api/rulesClient', () => ({
+  beginRuleDraft: vi.fn(),
+  loadAuthoringChoices: vi.fn(),
   loadRuleDefinition: vi.fn(),
   loadRuleDefinitions: vi.fn(),
   loadRuleAudit: vi.fn(),
@@ -31,6 +33,7 @@ vi.mock('../../src/operations/rulesManagement/api/rulesClient', () => ({
 }));
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(client.loadAuthoringChoices).mockResolvedValue([]);
   vi.mocked(client.loadRuleDefinitions).mockResolvedValue([rule]);
   vi.mocked(client.loadRuleDefinition).mockResolvedValue(rule);
   vi.mocked(client.loadRuleVersions).mockResolvedValue([
@@ -231,4 +234,36 @@ describe('RulesManagementRoutePage structured lifecycle', () => {
     await ready();
     expect(screen.getByText('Audit: Audit denied')).toBeVisible();
   });
+});
+
+it('starts an empty policy with the signed consumer, without publication or simulation', async () => {
+  const user = userEvent.setup();
+  const choice = {
+    propertyProviderCode: 'sample',
+    consumerModule: 'owner',
+    policyType: 'SCORING',
+    label: 'Recycling',
+    scopeType: 'ENTERPRISE' as const,
+    scopeCode: 'default',
+    definition: true,
+    bands: true,
+  };
+  vi.mocked(client.loadRuleDefinitions).mockResolvedValue([]);
+  vi.mocked(client.loadAuthoringChoices).mockResolvedValue([choice]);
+  vi.mocked(client.beginRuleDraft).mockResolvedValue(rule);
+  renderPage();
+  await user.click(await screen.findByRole('combobox', { name: 'Policy for' }));
+  await user.click(await screen.findByRole('option', { name: /Recycling/ }));
+  await user.type(screen.getByLabelText('Policy name'), 'Recycling');
+  await user.type(screen.getByLabelText('Policy reference'), rule.code);
+  await user.click(screen.getByRole('button', { name: 'Create draft' }));
+  expect(client.beginRuleDraft).toHaveBeenCalledWith(
+    expect.anything(),
+    choice,
+    rule.code,
+    'Recycling',
+    false,
+  );
+  expect(client.simulateRuleDraft).not.toHaveBeenCalled();
+  expect(client.submitRuleDraft).not.toHaveBeenCalled();
 });

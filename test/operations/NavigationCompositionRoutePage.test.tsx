@@ -133,6 +133,7 @@ it('rejects a delayed export after employee change before creating a browser art
 it('renders actual preview validation without claiming publication', async () => {
   request.mockResolvedValueOnce(payload).mockResolvedValue({
     mode: 'DRY_RUN_ONLY',
+    effectiveChecksum: 'a'.repeat(64),
     persisted: false,
     published: false,
     validation: { valid: false, issues: [{ message: 'Two owners use one route.' }] },
@@ -178,6 +179,7 @@ it('carries the observed owner draft revision and separates approval from public
   });
   request.mockResolvedValue({
     version: 8,
+    draftId: 'nav-draft-5',
     checksum: 'b'.repeat(64),
     lifecycleState: 'APPROVED',
   });
@@ -231,5 +233,37 @@ it('retires a command error only when the user explicitly refreshes current owne
   expect(
     screen.queryByText('Unconfirmed acknowledgement; inspect owner state'),
   ).not.toBeInTheDocument();
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('stops before draft creation if the permitted snapshot changed', async () => {
+  request.mockResolvedValueOnce({
+    ...payload,
+    composition: { ...payload.composition, checksum: 'b'.repeat(64) },
+  });
+  render(view());
+  const draft = screen.getByRole('button', { name: 'Create draft' });
+  await waitFor(() => expect(draft).toBeEnabled());
+  await userEvent.click(draft);
+  expect(await screen.findByText(/snapshot does not match/i)).toBeVisible();
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(request.mock.calls[0]?.[2]).toBe('export');
+});
+it('never dispatches a draft for a retired employee after the snapshot arrives', async () => {
+  let finish: ((value: typeof payload) => void) | undefined;
+  request.mockReturnValueOnce(
+    new Promise<typeof payload>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const rendered = render(view());
+  const draft = screen.getByRole('button', { name: 'Create draft' });
+  await waitFor(() => expect(draft).toBeEnabled());
+  await userEvent.click(draft);
+  rendered.rerender(view('different-employee'));
+  await act(async () => {
+    finish?.(payload);
+    await Promise.resolve();
+  });
   expect(request).toHaveBeenCalledTimes(1);
 });

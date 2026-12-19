@@ -159,12 +159,14 @@ function NavigationCompositionWorkspace(props: NavigationCompositionRoutePagePro
   const configuration = useMemo(
     () => ({
       accessToken: props.accessToken,
+      tenantCode: props.bootstrap.tenantCode,
       enterpriseCode: props.runtime.enterpriseCode,
       projectCode: props.runtime.projectCode,
       timeoutMs: props.runtime.requestTimeoutMs,
     }),
     [
       props.accessToken,
+      props.bootstrap.tenantCode,
       props.runtime.enterpriseCode,
       props.runtime.projectCode,
       props.runtime.requestTimeoutMs,
@@ -219,11 +221,8 @@ function NavigationCompositionWorkspace(props: NavigationCompositionRoutePagePro
           configuration,
           'export',
         );
-        navigationCompositionOutcome('export', snapshot, {
-          tenantCode: props.bootstrap.tenantCode,
-          enterpriseCode: props.runtime.enterpriseCode,
-          projectCode: props.runtime.projectCode,
-        });
+        if (!active.current) throw new Error('The selected workspace changed.');
+        navigationCompositionOutcome('export', snapshot, configuration, lifecycle);
         candidate = (snapshot as { composition: unknown }).composition;
       }
       const result = await executeNavigationCompositionAction(
@@ -246,11 +245,7 @@ function NavigationCompositionWorkspace(props: NavigationCompositionRoutePagePro
               }
             : undefined,
       );
-      return navigationCompositionOutcome(action, result, {
-        tenantCode: props.bootstrap.tenantCode,
-        enterpriseCode: props.runtime.enterpriseCode,
-        projectCode: props.runtime.projectCode,
-      });
+      return navigationCompositionOutcome(action, result, configuration, lifecycle);
     },
     onMutate: () => {
       if (downloadUrl.current) URL.revokeObjectURL(downloadUrl.current);
@@ -280,6 +275,8 @@ function NavigationCompositionWorkspace(props: NavigationCompositionRoutePagePro
   });
   const canExecute = (action: NavigationCompositionAction) => {
     if (!lifecycle?.availableOperations.includes(action)) return false;
+    if (action === 'preview' || action === 'createDraft')
+      return lifecycle.availableOperations.includes('export');
     if (action === 'submit')
       return ['DRAFT', 'REJECTED'].includes(lifecycle.draft?.lifecycleState ?? '');
     if (action === 'approve') return lifecycle.draft?.lifecycleState === 'SUBMITTED';

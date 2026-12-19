@@ -2,21 +2,18 @@ import type { MapCategory } from './locationMapContract';
 import {
   selectModuleConnection,
   type AxisAuthenticatedBootstrap,
-  type AxisModuleConnection,
 } from '../../../bootstrap/publicBootstrap';
-import {
-  loadWorkbenchRecords,
-  loadWorkbenchSchemas,
-} from '../../../workbench/api/workbenchClient';
+import { loadWorkbenchSchemas } from '../../../workbench/api/workbenchClient';
 import type {
   WorkbenchRecord,
   WorkbenchRecordPage,
   WorkbenchSchema,
 } from '../../../workbench/api/workbenchContracts';
 import {
-  resolveWorkbenchRecordSort,
-  schemaWithValidQueryCapabilities,
-} from '../../../workbench/workbenchRouteModel';
+  loadSchemaRecords,
+  schemaKey,
+  completeRelationshipPage,
+} from '../../shared/relationshipSourcePages';
 import { activeConnections } from '../../shared/workbenchMetricDashboardModel';
 
 export interface CollectionCentreWorkspaceConfiguration {
@@ -87,17 +84,23 @@ function parseWasteCollectionCentrePage(value: unknown): WasteCollectionCentrePa
     throw new Error('Waste collection-centre search did not return a page');
   }
   const page = data as Record<string, unknown>;
-  const records = Array.isArray(page.records)
-    ? (page.records.filter(
-        (record): record is WorkbenchRecord =>
-          typeof record === 'object' && record !== null && !Array.isArray(record),
-      ) as readonly WorkbenchRecord[])
-    : Object.freeze([]);
+  if (
+    !Array.isArray(page.records) ||
+    !Number.isSafeInteger(page.totalCount) ||
+    (page.pageNumber !== undefined && !Number.isSafeInteger(page.pageNumber)) ||
+    (page.pageSize !== undefined && !Number.isSafeInteger(page.pageSize))
+  ) {
+    throw new Error('Collection centre results are incomplete.');
+  }
+  const records = page.records.filter(
+    (record): record is WorkbenchRecord =>
+      typeof record === 'object' && record !== null && !Array.isArray(record),
+  );
+  if (records.length !== page.records.length)
+    throw new Error('Invalid collection centre.');
   return Object.freeze({
     records: Object.freeze(records),
-    totalCount: Number.isInteger(page.totalCount)
-      ? Number(page.totalCount)
-      : records.length,
+    totalCount: Number(page.totalCount),
     pageNumber: Number.isInteger(page.pageNumber) ? Number(page.pageNumber) : 1,
     pageSize: Number.isInteger(page.pageSize) ? Number(page.pageSize) : records.length,
     sourceCounts:
@@ -116,10 +119,13 @@ function parseWasteCollectionCentrePage(value: unknown): WasteCollectionCentrePa
   });
 }
 
+class CentreAccessDenied extends Error {}
+
 async function loadWasteCollectionCentrePage(
   bootstrap: AxisAuthenticatedBootstrap,
   configuration: CollectionCentreWorkspaceConfiguration,
   fetchImplementation: typeof fetch,
+  pageNumber: number,
 ): Promise<WasteCollectionCentrePage | undefined> {
   const connection = selectModuleConnection(bootstrap, 'wasteApi');
   const rawEndpoint = connection?.endpoint ?? configuration.wasteApiBaseUrl;
@@ -146,13 +152,16 @@ async function loadWasteCollectionCentrePage(
           'Content-Type': 'application/json',
           'x-enterprise-code': configuration.enterpriseCode,
         },
-        body: JSON.stringify({ filters: {}, pageNumber: 1, pageSize: 100 }),
+        body: JSON.stringify({ filters: {}, pageNumber, pageSize: 100 }),
         cache: 'no-store',
         credentials: 'omit',
         redirect: 'error',
         signal: controller.signal,
       },
     );
+    if (response.status === 401 || response.status === 403) {
+      throw new CentreAccessDenied('Collection centre access is unavailable.');
+    }
     if (!response.ok) {
       throw new Error(
         `Waste collection-centre search returned HTTP ${String(response.status)}`,
@@ -162,65 +171,6 @@ async function loadWasteCollectionCentrePage(
   } finally {
     globalThis.clearTimeout(timeout);
   }
-}
-
-function workbenchConnectionModuleName(schema: WorkbenchSchema): string {
-  return schema.connectionModuleName ?? schema.moduleName;
-}
-
-function schemaKey(moduleName: string, schemaName: string): string {
-  return `${moduleName}:${schemaName}`;
-}
-
-function findSchema(
-  schemas: readonly WorkbenchSchema[],
-  moduleName: string,
-  schemaName: string,
-): WorkbenchSchema | undefined {
-  return schemas.find(
-    (schema) => schema.moduleName === moduleName && schema.schemaName === schemaName,
-  );
-}
-
-function findSchemaConnection(
-  bootstrap: AxisAuthenticatedBootstrap,
-  schema: WorkbenchSchema,
-): AxisModuleConnection | undefined {
-  const moduleName = workbenchConnectionModuleName(schema);
-  const connections = bootstrap.moduleConnections[moduleName] ?? [];
-  return (
-    connections.find(
-      (connection) =>
-        connection.instanceId === schema.connectionInstanceId &&
-        ['UP', 'DEGRADED'].includes(connection.state),
-    ) ?? selectModuleConnection(bootstrap, moduleName)
-  );
-}
-
-function pageSizeForSchema(schema: WorkbenchSchema): number {
-  const maximum = schema.queryCapabilities.maximumPageSize;
-  const defaultSize = schema.queryCapabilities.defaultPageSize;
-  return Math.min(Math.max(defaultSize, 25), maximum, 100);
-}
-
-async function loadSchemaRecords(
-  bootstrap: AxisAuthenticatedBootstrap,
-  configuration: CollectionCentreWorkspaceConfiguration,
-  schemas: readonly WorkbenchSchema[],
-  moduleName: string,
-  schemaName: string,
-): Promise<WorkbenchRecordPage | undefined> {
-  const discovered = findSchema(schemas, moduleName, schemaName);
-  if (!discovered) return undefined;
-  const schema = schemaWithValidQueryCapabilities(discovered);
-  const connection = findSchemaConnection(bootstrap, schema);
-  if (!connection) return undefined;
-  return loadWorkbenchRecords(connection, schema, configuration, {
-    search: '',
-    pageNumber: 1,
-    pageSize: pageSizeForSchema(schema),
-    sort: resolveWorkbenchRecordSort(schema, undefined),
-  });
 }
 
 function text(value: unknown): string {
@@ -406,16 +356,36 @@ export async function loadCollectionCentreWorkspaceData(
   fetchImplementation: typeof fetch = fetch,
 ): Promise<CollectionCentreWorkspaceData> {
   const connections = activeConnections(bootstrap);
-  const domainPageResult = await loadWasteCollectionCentrePage(
-    bootstrap,
-    configuration,
-    fetchImplementation,
-  ).then(
+  const deadline = Date.now() + configuration.timeoutMs;
+  const read = (number: number) =>
+    loadWasteCollectionCentrePage(
+      bootstrap,
+      configuration,
+      fetchImplementation,
+      number,
+    );
+  const domainPageResult = await read(1).then(
     (page) => ({ status: 'fulfilled' as const, page }),
     (error: unknown) => ({ status: 'rejected' as const, error }),
   );
+  if (
+    domainPageResult.status === 'rejected' &&
+    domainPageResult.error instanceof CentreAccessDenied
+  )
+    throw domainPageResult.error;
   if (domainPageResult.status === 'fulfilled' && domainPageResult.page) {
-    const page = domainPageResult.page;
+    const initial = domainPageResult.page;
+    const unavailable = new Set(initial.unavailableSources);
+    const complete = await completeRelationshipPage(
+      initial,
+      async (number) => {
+        const response = await read(number);
+        response?.unavailableSources.forEach((source) => unavailable.add(source));
+        return response;
+      },
+      deadline,
+    );
+    const page = { ...complete, unavailableSources: [...unavailable] };
     const records = page.records
       .map((point) => collectionCentreRecord(point, new Map(), new Map(), new Map()))
       .filter((record): record is CollectionCentreRecord => record !== undefined);

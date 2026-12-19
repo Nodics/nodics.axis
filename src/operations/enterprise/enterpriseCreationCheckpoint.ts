@@ -30,11 +30,51 @@ const safeFields = {
   code: 'TEXT',
   name: 'TEXT',
   adminEmail: 'EMAIL',
+  contacts: 'TEXT',
   superEnterprise: 'TEXT',
   roleCodes: 'MULTISELECT',
   active: 'CHECKBOX',
   idempotencyKey: 'IDEMPOTENCY',
 } as const;
+
+/**
+ * Adapt the single existing contact selected on Profile's form to the native
+ * relationship. Never search contacts, resolve email or infer registration here.
+ */
+export function enterpriseNomination(
+  section: AxisBackendWorkspaceSection,
+  connection: AxisModuleConnection | undefined,
+  values: Values,
+) {
+  if (
+    connection?.moduleName !== 'profile' ||
+    section.id !== 'create-enterprise' ||
+    section.endpoint.method !== 'POST' ||
+    section.endpoint.bodyShape !== 'MODEL' ||
+    !section.fields?.some(
+      (field) => field.name === 'contacts' && field.type === 'TEXT',
+    ) ||
+    !section.fields.some(
+      (field) =>
+        field.name === 'adminEmail' && field.type === 'EMAIL' && !field.required,
+    )
+  )
+    return undefined;
+  const { contacts, adminEmail, ...model } = values;
+  const code = typeof contacts === 'string' ? contacts.trim() : '';
+  const email = typeof adminEmail === 'string' ? adminEmail.trim() : '';
+  if (!code && !email)
+    return {
+      error: 'Enter an administrator email or an existing business email contact code.',
+    };
+  if (code && email)
+    return {
+      error: 'Use either the administrator email or the business contact code.',
+    };
+  return {
+    model: email ? { ...model, adminEmail: email } : { ...model, contacts: [code] },
+  };
+}
 
 /** One bounded checkpoint per App admission lineage, never a global cross-user draft registry. */
 export class EnterpriseCreationCheckpoint {
@@ -92,7 +132,7 @@ export class EnterpriseCreationCheckpoint {
       section.endpoint.method === 'POST' &&
       section.endpoint.bodyShape === 'MODEL' &&
       section.endpoint.idempotencyField === 'idempotencyKey' &&
-      fields.length <= 7 &&
+      fields.length <= Object.keys(safeFields).length &&
       new Set(fields.map((field) => field.name)).size === fields.length &&
       ['code', 'name', 'adminEmail', 'idempotencyKey'].every((name) =>
         fields.some((field) => field.name === name),

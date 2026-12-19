@@ -148,7 +148,7 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
   const [openedReferenceRecord, setOpenedReferenceRecord] =
     useState<OpenedReferenceRecord>();
   const [editOpen, setEditOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
+
   const [recordSearchInput, setRecordSearchInput] = useState('');
   const [recordSearch, setRecordSearch] = useState('');
   const [recordFilters, setRecordFilters] = useState<WorkbenchFilterGroup>();
@@ -535,10 +535,57 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
       });
     },
   });
-  const deleteRecord = useMutation({
-    mutationFn: () => {
+  // A review is usable only while its actor, receiver, schema and record are unchanged.
+  const deletionSubject = {
+    schema: discoveredSelection,
+    record: selectedRecord,
+    connection: recordConnection,
+    configuration,
+    tenant: props.bootstrap.tenantCode,
+    employee: props.employeeId,
+  };
+  const [deleteReview, setDeleteReview] = useState<typeof deletionSubject>();
+  const deleteOpen =
+    deleteReview !== undefined &&
+    deleteReview.schema === discoveredSelection &&
+    deleteReview.record === selectedRecord &&
+    deleteReview.connection === recordConnection &&
+    deleteReview.configuration === configuration &&
+    deleteReview.tenant === props.bootstrap.tenantCode &&
+    deleteReview.employee === props.employeeId;
+  if (deleteReview && !deleteOpen) setDeleteReview(undefined);
+  const deleteImpact = useMutation({
+    mutationFn: async () => {
       if (!normalizedSelectedSchema || !recordConnection || !selectedRecord) {
         throw new Error('The selected schema module is unavailable');
+      }
+      const impact = await previewWorkbenchDeleteImpact(
+        recordConnection,
+        normalizedSelectedSchema,
+        selectedRecord,
+        configuration,
+      );
+      if (impact.targetCount !== 1)
+        throw new Error(
+          'The selected record could not be confirmed. Refresh the list before reviewing deletion again.',
+        );
+      return impact;
+    },
+  });
+  const deleteRecord = useMutation({
+    mutationFn: () => {
+      if (
+        !deleteOpen ||
+        !deleteImpact.isSuccess ||
+        deleteImpact.data.blocked ||
+        deleteImpact.data.targetCount !== 1 ||
+        !normalizedSelectedSchema ||
+        !recordConnection ||
+        !selectedRecord
+      ) {
+        throw new Error(
+          'Review the selected record and its references before deletion.',
+        );
       }
       return deleteWorkbenchRecord(
         recordConnection,
@@ -549,27 +596,10 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
       );
     },
     onSuccess: async () => {
-      setDeleteOpen(false);
-      setEditOpen(false);
-      setSelectedRecord(undefined);
       await queryClient.invalidateQueries({
         queryKey: recordQueryPrefix,
       });
     },
-  });
-  const deleteImpact = useMutation({
-    mutationFn: () => {
-      if (!normalizedSelectedSchema || !recordConnection || !selectedRecord) {
-        throw new Error('The selected schema module is unavailable');
-      }
-      return previewWorkbenchDeleteImpact(
-        recordConnection,
-        normalizedSelectedSchema,
-        selectedRecord,
-        configuration,
-      );
-    },
-    onSuccess: () => setDeleteOpen(true),
   });
   const bulkDelete = useMutation({
     mutationFn: () => {
@@ -658,7 +688,7 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
       setEditOpen(false);
       setSelectedRecord(undefined);
       setOpenedReferenceRecord(undefined);
-      setDeleteOpen(false);
+      setDeleteReview(undefined);
       setRecordSearchInput(nextRecordSearch);
       setRecordSearch(nextRecordSearch);
       setRecordFilters(undefined);
@@ -694,6 +724,7 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
     [
       bulkDelete,
       createRecord,
+      setDeleteReview,
       deleteImpact,
       deleteRecord,
       preferences,
@@ -895,7 +926,7 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
       deleteImpact.reset();
       lifecycleAction.reset();
       setEditOpen(false);
-      setDeleteOpen(false);
+      setDeleteReview(undefined);
       setOpenedReferenceRecord({
         record: result.record,
         reference,
@@ -903,7 +934,14 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
         schema: result.schema,
       });
     },
-    [deleteImpact, deleteRecord, lifecycleAction, relationshipRuntime, updateRecord],
+    [
+      deleteImpact,
+      deleteRecord,
+      lifecycleAction,
+      relationshipRuntime,
+      setDeleteReview,
+      updateRecord,
+    ],
   );
 
   return (
@@ -1119,7 +1157,7 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
             setEditOpen(false);
             setOpenedReferenceRecord(undefined);
             setSelectedRecord(record);
-            setDeleteOpen(false);
+            setDeleteReview(undefined);
           },
           closeRecord: () => {
             updateRecord.reset();
@@ -1128,7 +1166,7 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
             setEditOpen(false);
             setSelectedRecord(undefined);
             setOpenedReferenceRecord(undefined);
-            setDeleteOpen(false);
+            setDeleteReview(undefined);
           },
           beginEdit: () => {
             updateRecord.reset();
@@ -1144,14 +1182,27 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
           beginDelete: () => {
             deleteRecord.reset();
             deleteImpact.reset();
-            setDeleteOpen(true);
+            setDeleteReview(deletionSubject);
             deleteImpact.mutate();
           },
           cancelDelete: () => {
+            deleteImpact.reset();
             deleteRecord.reset();
-            setDeleteOpen(false);
+            setDeleteReview(undefined);
           },
-          confirmDelete: () => deleteRecord.mutateAsync().then(() => undefined),
+          confirmDelete: async () => {
+            if (!deleteOpen || deleteRecord.isPending || deleteRecord.isError) return;
+            // The observer owns any failure message. Never replay an uncertain write.
+            await deleteRecord
+              .mutateAsync(undefined, {
+                onSuccess: () => {
+                  setDeleteReview(undefined);
+                  setEditOpen(false);
+                  setSelectedRecord(undefined);
+                },
+              })
+              .catch(() => undefined);
+          },
           bulkDeleteSelected: () => bulkDelete.mutateAsync().then(() => undefined),
           executeLifecycleAction: (action, record, input) =>
             lifecycleAction.mutateAsync({ action, record, input }),

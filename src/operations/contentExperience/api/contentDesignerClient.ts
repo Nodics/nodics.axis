@@ -49,6 +49,7 @@ export interface ContentDesignerDraftSection {
 }
 
 export interface ContentDesignerDraft {
+  readonly sharedEdit?: 'COPY' | 'ALL';
   readonly sourceVersion?: string | undefined;
   readonly catalogCode: string;
   readonly navigation?: Readonly<Record<string, unknown>> | undefined;
@@ -65,6 +66,7 @@ export interface ContentDesignerDraft {
 }
 
 export interface ContentDesignerSavedPage {
+  readonly additionalPlacements?: number;
   readonly draft: ContentDesignerDraft;
   readonly sourceVersion: string;
   readonly editable: boolean;
@@ -113,6 +115,7 @@ export async function loadContentDesignerPage(
     readonly catalogCode: string;
     readonly siteCode: string;
     readonly pageCode: string;
+    readonly sharedEdit?: 'COPY' | 'ALL';
   },
   fetchImplementation: typeof fetch = fetch,
 ): Promise<ContentDesignerSavedPage> {
@@ -132,6 +135,12 @@ export async function loadContentDesignerPage(
   const code = (value: unknown): value is string =>
     typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value);
   if (
+    draft.sharedEdit !== selection.sharedEdit ||
+    (result.additionalPlacements !== undefined &&
+      (!Number.isSafeInteger(result.additionalPlacements) ||
+        Number(result.additionalPlacements) < 0)) ||
+    (selection.sharedEdit !== undefined &&
+      !(Number(result.additionalPlacements) > 0)) ||
     typeof result.sourceVersion !== 'string' ||
     !/^[a-f0-9]{64}$/.test(result.sourceVersion) ||
     draft.sourceVersion !== result.sourceVersion ||
@@ -220,6 +229,7 @@ export async function loadContentDesignerPage(
     draft: draft as unknown as ContentDesignerDraft,
     sourceVersion: result.sourceVersion,
     editable: result.editable,
+    additionalPlacements: Number(result.additionalPlacements ?? 0),
     issues: result.issues as string[],
   };
 }

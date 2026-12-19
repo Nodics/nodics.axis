@@ -74,9 +74,7 @@ owner and filter responses. Copy, limits and modes come from Promotion's
 Reporting selects offers by name through Promotion's existing advertised safe
 search and separately admitted Staged source connection; querying report data
 still uses COMMERCE/OPERATIONAL. Name search never broadens signed scope or grants
-authoring. Channel choices come from the workspace's validated `reportChannels`,
-defined by the owning framework policy and selected by a deployment where needed.
-No channel is invented in Axis. The visible watermark is localized with a
+authoring. Selecting an offer requests its reporting channels from Promotion on the same Operational receiver. Axis sends the view, scope and UTC date range to `POST /promotions/:promotionCode/acquisition-report/channels` with the current employee session. Changing the offer or filters discards the previous choices. Historical codes come from the owner's response. The visible watermark is localized with a
 semantic UTC `time` value; exported aggregate timestamps and privacy suppression
 are unchanged. Unavailable source lookup remains an explicit error, not a manual
 code bypass or fallback to another runtime.
@@ -240,3 +238,12 @@ strings. Browser validation retains nonempty/control-character checks without a
 copied business-name maximum. Existing Staged selection, schema discovery, safe
 search, owner page sizes and permission boundaries remain unchanged. The focused
 `reportOfferLookupBounds` regression covers long valid names and malformed shapes.
+
+### Promotion records
+
+Use the signed Promotion workbench for status, dates and the actions declared
+by its receiver. Its navigation owns the schema, columns, hidden fields and
+permissions. A new submission starts with no conflict check. Enter only review
+evidence you have verified. The separate coupon offer workspace and acquisition
+report retain their own permissions. No visual rule editor, automatic conflict
+calendar or conversion lift report is implied by a workbench action.

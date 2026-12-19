@@ -16,6 +16,9 @@ export interface EnterpriseSetupSnapshot {
     readonly revision: number | null;
     readonly state: 'HELD' | 'RESUMABLE' | 'COMPLETE';
     readonly canResume: boolean;
+    readonly runtimeReady?: boolean;
+    readonly nominationReady?: boolean;
+    readonly uncertainStep?: 'ACTIVATION' | 'NOMINATION';
     readonly reasonCodes: readonly string[];
   };
 }
@@ -68,7 +71,29 @@ export function parseEnterpriseSetupSnapshot(value: unknown): EnterpriseSetupSna
     !['HELD', 'RESUMABLE', 'COMPLETE'].includes(String(setup.state)) ||
     typeof setup.canResume !== 'boolean' ||
     (setup.canResume && setup.state !== 'RESUMABLE') ||
+    (setup.runtimeReady !== undefined && typeof setup.runtimeReady !== 'boolean') ||
+    (setup.nominationReady !== undefined &&
+      (typeof setup.nominationReady !== 'boolean' ||
+        typeof setup.runtimeReady !== 'boolean' ||
+        setup.nominationReady !==
+          ['PENDING', 'ACTIVE', 'REGISTERED'].includes(
+            String(administrator.status),
+          ))) ||
+    (setup.state === 'COMPLETE' &&
+      (setup.runtimeReady === false ||
+        setup.nominationReady === false ||
+        !['PENDING', 'ACTIVE', 'REGISTERED'].includes(String(administrator.status)))) ||
     !Array.isArray(setup.reasonCodes) ||
+    (setup.state === 'COMPLETE' && setup.reasonCodes.length !== 0) ||
+    (setup.uncertainStep !== undefined &&
+      (setup.state !== 'HELD' ||
+        !setup.reasonCodes.includes('STEP_OUTCOME_UNCONFIRMED') ||
+        !(
+          (setup.uncertainStep === 'ACTIVATION' && setup.runtimeReady === false) ||
+          (setup.uncertainStep === 'NOMINATION' &&
+            setup.runtimeReady === true &&
+            setup.nominationReady === false)
+        ))) ||
     setup.reasonCodes.length > 32
   )
     throw new Error('Enterprise setup could not be confirmed.');
@@ -96,6 +121,15 @@ export function parseEnterpriseSetupSnapshot(value: unknown): EnterpriseSetupSna
       revision: setup.revision,
       state: setup.state as EnterpriseSetupSnapshot['setup']['state'],
       canResume: setup.canResume,
+      ...(typeof setup.runtimeReady === 'boolean'
+        ? { runtimeReady: setup.runtimeReady }
+        : {}),
+      ...(typeof setup.nominationReady === 'boolean'
+        ? { nominationReady: setup.nominationReady }
+        : {}),
+      ...(setup.uncertainStep === 'ACTIVATION' || setup.uncertainStep === 'NOMINATION'
+        ? { uncertainStep: setup.uncertainStep }
+        : {}),
       reasonCodes,
     },
   };
@@ -134,7 +168,27 @@ export async function resumeEnterpriseSetup(
       expectedRevision: reviewed.setup.revision,
     }),
   );
-  if (result.enterprise.code !== reviewed.enterprise.code)
-    throw new Error('Enterprise setup target could not be confirmed.');
+  assertSetupCompletion(reviewed, result);
   return result;
+}
+
+/** Compare the acknowledgement and its independent inspection against the reviewed placement and nomination. */
+export function assertSetupCompletion(
+  reviewed: EnterpriseSetupSnapshot,
+  result: EnterpriseSetupSnapshot,
+) {
+  if (
+    result.enterprise.code !== reviewed.enterprise.code ||
+    result.enterprise.tenantCode !== reviewed.enterprise.tenantCode ||
+    result.administrator.email !== reviewed.administrator.email ||
+    result.setup.state !== 'COMPLETE' ||
+    result.setup.revision === null ||
+    reviewed.setup.revision === null ||
+    result.setup.revision < reviewed.setup.revision ||
+    (reviewed.setup.state === 'COMPLETE' &&
+      result.setup.revision !== reviewed.setup.revision) ||
+    (reviewed.setup.nominationReady !== undefined &&
+      result.setup.nominationReady !== true)
+  )
+    throw new Error('Enterprise setup target could not be confirmed.');
 }

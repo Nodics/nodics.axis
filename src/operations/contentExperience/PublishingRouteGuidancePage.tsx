@@ -1,14 +1,15 @@
+import { PublishingShortcut } from './PublishingShortcut';
+import { publishingDestination } from './publicationInspectionNavigation';
 import { usePublishingGuidanceCopy } from './publishingGuidanceCopy';
 import {
   Accordion,
   AccordionDetails,
   AccordionSummary,
-  Button,
   Paper,
   Stack,
   Typography,
 } from '@mui/material';
-import { Link as RouterLink, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
 import { WorkspaceHeading } from '../../app/help/WorkspaceHelp';
 import { WorkspaceContainer } from '../../app/shell/ShellPrimitives';
 import { ShellIcon } from '../../app/shell/ShellIcon';
@@ -96,7 +97,7 @@ const publishingRouteGuidance = Object.freeze({
     primaryAction: 'Review requests',
     primaryRoute: '/publishing/requests',
     secondaryAction: 'Withdrawals & rollbacks',
-    secondaryRoute: '/publishing/withdrawals',
+    secondaryRoute: '/publishing/withdrawals-rollbacks',
   }),
   '/publishing/online': Object.freeze({
     title: 'Online Publications',
@@ -134,7 +135,7 @@ const publishingRouteGuidance = Object.freeze({
     secondaryAction: 'Check Online status',
     secondaryRoute: '/publishing/status',
   }),
-  '/publishing/withdrawals': Object.freeze({
+  '/publishing/withdrawals-rollbacks': Object.freeze({
     title: 'Withdrawals & Rollbacks',
     eyebrow: 'Reverse',
     summary:
@@ -187,12 +188,14 @@ export function PublishingRouteGuidancePage({
             help={routeNavigation?.help}
           />
         </Paper>
-        <PublicationInspectionPanel
-          key={`${path}:${location.search}:${bootstrap.tenantCode}:${runtime.enterpriseCode}`}
-          accessToken={accessToken}
-          bootstrap={bootstrap}
-          runtime={runtime}
-        />
+        {publishingDestination(bootstrap, '/publishing/requests') && (
+          <PublicationInspectionPanel
+            key={`${path}:${location.search}:${bootstrap.tenantCode}:${runtime.enterpriseCode}`}
+            accessToken={accessToken}
+            bootstrap={bootstrap}
+            runtime={runtime}
+          />
+        )}
         <Accordion
           slotProps={{ heading: { component: 'h2' } }}
           disableGutters
@@ -214,12 +217,12 @@ export function PublishingRouteGuidancePage({
                 )}
               </Typography>
               <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
-                <Button component={RouterLink} to={guidance.primaryRoute}>
+                <PublishingShortcut bootstrap={bootstrap} to={guidance.primaryRoute}>
                   {text(guidance.primaryAction)}
-                </Button>
-                <Button component={RouterLink} to={guidance.secondaryRoute}>
+                </PublishingShortcut>
+                <PublishingShortcut bootstrap={bootstrap} to={guidance.secondaryRoute}>
                   {text(guidance.secondaryAction)}
-                </Button>
+                </PublishingShortcut>
               </Stack>
             </Stack>
           </AccordionDetails>

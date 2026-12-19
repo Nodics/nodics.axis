@@ -1112,12 +1112,25 @@ describe('DocumentationManagementRoutePage', () => {
       }
       return Promise.resolve(
         response({
-          contract: 'cms.documentation.migration/v1',
-          source: 'generated/bootstrap',
-          target: 'axis-managed-content-catalog',
-          recordCount: 7,
-          sourceEvidence: [{ sourcePath: 'docs/pages/cache.md' }],
-          actions: ['convertPages'],
+          code: 'SUC_SYS_00000',
+          data: {
+            checksum: 'a'.repeat(64),
+            auditCode: 'cmsDocs_' + 'a'.repeat(64),
+            product: 'docs',
+            status: path.endsWith('/apply')
+              ? 'APPLIED'
+              : path.endsWith('/rollback')
+                ? 'ROLLED_BACK'
+                : 'PREVIEW',
+            items: [
+              {
+                code: 'page',
+                documentId: 'docs.cache',
+                status: 'PENDING',
+                sourceChecksum: 'b'.repeat(64),
+              },
+            ],
+          },
         }),
       );
     });
@@ -1138,7 +1151,22 @@ describe('DocumentationManagementRoutePage', () => {
     await user.click(screen.getByRole('button', { name: /Handoff/i }));
     await waitFor(() => expect(screen.getByText('READY_FOR_NPUBLISH')).toBeVisible());
     await user.click(screen.getByRole('button', { name: /Migration/i }));
-    await waitFor(() => expect(screen.getByText('7 migration records')).toBeVisible());
+    await user.click(
+      await screen.findByRole('button', { name: 'Approve and enable editing' }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Restore previous page management' }),
+    );
+    expect(await screen.findByText(/docs · ROLLED_BACK/)).toBeVisible();
+    const apply = request.mock.calls.find(([url]) =>
+      requestUrl(url).endsWith('/migration/apply'),
+    );
+    expect(requestJsonBody(apply?.[1])).toMatchObject({
+      siteCode: 'nodicsDocumentationSite',
+      catalogCode: 'documentationContentCatalog',
+      confirmed: true,
+      checksum: 'a'.repeat(64),
+    });
 
     expect(
       request.mock.calls.some(([input]) =>

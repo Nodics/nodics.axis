@@ -3154,7 +3154,47 @@ export async function loadOperationalReadiness(
     );
   if (!current.operationalReadiness)
     throw new Error('BackOffice operational readiness is unavailable.');
-  return current.operationalReadiness;
+  const report = current.operationalReadiness;
+  // Older diagnostic reports have no receipt. Never present their source as proof of persistence.
+  if (report.summary.latestSnapshot !== undefined) {
+    const receipt = record(
+      report.summary.latestSnapshot,
+      'operational readiness receipt',
+    );
+    if (
+      receipt.durable === false &&
+      receipt.state === 'UNAVAILABLE' &&
+      report.state === 'NOT_READY' &&
+      report.sections.some(
+        (section) =>
+          section.key === 'readinessEvidence' &&
+          section.blockers.some(
+            (blocker) => blocker.code === 'READINESS_EVIDENCE_UNAVAILABLE',
+          ),
+      )
+    )
+      return report;
+    const build = record(receipt.buildIdentity, 'operational readiness build');
+    const owner = selectModuleConnection(current, 'backoffice');
+    if (
+      receipt.durable !== true ||
+      receipt.state !== report.state ||
+      receipt.checkedAt !== report.checkedAt ||
+      !Number.isFinite(Date.parse(report.checkedAt)) ||
+      receipt.blockerCount !==
+        report.sections.reduce((sum, item) => sum + item.blockers.length, 0) ||
+      typeof receipt.evidenceCode !== 'string' ||
+      !/^readinessSnapshot:[a-f0-9-]{36}$/u.test(receipt.evidenceCode) ||
+      typeof build.inputDigest !== 'string' ||
+      !/^[a-f0-9]{64}$/u.test(build.inputDigest) ||
+      build.environment !== owner?.environment ||
+      (owner?.server && build.server !== owner.server)
+    )
+      throw new Error(
+        'The readiness receipt does not match the current BackOffice report.',
+      );
+  }
+  return report;
 }
 
 /** Parses the inert observation capability; it is never a readiness result or an admission grant. */

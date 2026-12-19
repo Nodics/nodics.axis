@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CronScheduleDraftPanel } from '../../src/operations/cron/CronScheduleDraftPanel';
 import {
+  confirmScheduleTarget,
   parseScheduleDraftCapability,
   parseScheduleDraftReceipt,
   parseScheduleDraftReview,
@@ -277,4 +278,86 @@ it('preserves a reviewed draft across health and timeout-only metadata refreshes
     fixture.calls.filter((call) => call.path.endsWith('/capabilities')),
   ).toHaveLength(1);
   expect(fixture.calls.filter((call) => call.path.endsWith('/drafts'))).toHaveLength(0);
+});
+
+it('binds first approval to the advertised node and inspects an uncertain result without repeating approval', async () => {
+  const scope = { node: 'nodeA', digest: 'a'.repeat(64) };
+  const proposal = {
+    code: 'reminder',
+    label: 'Reminder',
+    triggerCode: 'trigger',
+    expression: '0 0 * * * *',
+  };
+  const row = {
+    ...proposal,
+    expressions: [proposal.expression],
+    runOnNode: scope.node,
+    context: {},
+  };
+  const send = vi.fn(() =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify(
+          envelope({ targetCode: proposal.code, outcome: 'APPROVED', target: row }),
+        ),
+      ),
+    ),
+  );
+  vi.stubGlobal('fetch', send);
+  const check = (inspect: boolean) =>
+    confirmScheduleTarget(
+      connection,
+      configuration,
+      scope,
+      proposal,
+      inspect,
+      new AbortController().signal,
+    );
+  await check(false);
+  expect(send).toHaveBeenCalledTimes(2);
+  row.runOnNode = 'other';
+  await expect(check(true)).rejects.toThrow();
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(JSON.stringify(send.mock.calls).split('/targets/approve')).toHaveLength(2);
+});
+
+it('offers first target approval only with an owner scope and reopens the inactive choices after inspection', async () => {
+  const user = userEvent.setup();
+  const initial = envelope({
+    targets: [],
+    presentation,
+    approvalScope: { node: target.runOnNode, digest: 'a'.repeat(64) },
+  });
+  const receipt = { targetCode: target.code, outcome: 'APPROVED' };
+  const payloads = [
+    initial,
+    envelope(receipt),
+    envelope({ ...receipt, target: { ...target, context: {} } }),
+    capability,
+  ];
+  const send = vi.fn(() =>
+    Promise.resolve(new Response(JSON.stringify(payloads.shift()))),
+  );
+  vi.stubGlobal('fetch', send);
+  render(
+    <CronScheduleDraftPanel connection={connection} configuration={configuration} />,
+  );
+  const approve = await screen.findByRole('button', {
+    name: 'Approve schedule target',
+  });
+  expect(approve).toBeDisabled();
+  for (const [label, value] of [
+    ['Target reference', target.code],
+    ['Schedule label', target.label],
+    ['Process trigger reference', target.triggerCode],
+    ['Approved cron expression', target.expressions[0]!],
+  ] as const)
+    await user.type(screen.getByLabelText(label), value);
+  await user.click(
+    screen.getByLabelText('I reviewed the trigger, timing and destination'),
+  );
+  await user.click(approve);
+  await screen.findByLabelText('Job code');
+  expect(send).toHaveBeenCalledTimes(4);
+  expect(screen.queryByRole('button', { name: 'Approve schedule target' })).toBeNull();
 });

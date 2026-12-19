@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { inspectPublication } from '../../../src/operations/contentExperience/api/publicationInspectionClient';
+import {
+  inspectPublication,
+  parsePublicationInspection,
+} from '../../../src/operations/contentExperience/api/publicationInspectionClient';
 import type { AxisModuleConnection } from '../../../src/bootstrap/publicBootstrap';
 const connection: AxisModuleConnection = {
   moduleName: 'publish',
@@ -107,4 +110,56 @@ describe('native publication inspection', () => {
     ).rejects.toThrow();
     expect(fetcher).not.toHaveBeenCalled();
   });
+});
+
+it('withholds delivery and recovery when evidence belongs to another request, page, version, site or manifest', () => {
+  const route = {
+    site: 'home',
+    locale: 'en',
+    channel: 'web',
+    accessMode: 'PUBLIC',
+    path: '/',
+    pageCode: 'page',
+  };
+  const evidence = {
+    status: 'CONSISTENT',
+    publicationCode: 'request',
+    rootCode: 'route',
+    sourceVersion: '0',
+    manifestCode: 'manifest',
+    receiptCode: 'receipt',
+    routes: [route],
+  };
+  for (const patch of [
+    { publicationCode: 'another' },
+    { rootCode: 'other' },
+    { sourceVersion: '1' },
+    { manifestCode: 'old' },
+    { receiptCode: '' },
+    { routes: [route, route] },
+    { routes: [{ ...route, site: 'other' }] },
+    { routes: [] },
+  ]) {
+    const value = parsePublicationInspection(
+      {
+        code: 'SUC_PUB_00000',
+        result: {
+          code: 'request',
+          domain: 'cms',
+          rootType: 'pageRoute',
+          state: 'ONLINE',
+          revision: 1,
+          rootCode: 'route',
+          siteCode: 'home',
+          sourceVersion: '0',
+          targetVersion: 'manifest',
+          operatorOperations: ['rollback'],
+          deliveryEvidence: { ...evidence, ...patch },
+        },
+      },
+      'request',
+    );
+    expect(value.deliveryEvidence).toEqual({ status: 'UNVERIFIED' });
+    expect(value.operatorOperations).toEqual([]);
+  }
 });

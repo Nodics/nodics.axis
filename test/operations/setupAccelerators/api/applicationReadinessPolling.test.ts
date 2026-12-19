@@ -118,3 +118,37 @@ describe('Setup status GET scheduling', () => {
     expect(status.allowedActions).toEqual([]);
   });
 });
+
+it('observes only an active recorded intent when the selected data already looks current', () => {
+  for (const status of ['READY', 'RUNNING', 'UNCERTAIN', 'COMPLETED'] as const) {
+    const observation = {
+      ...base,
+      preparation: {
+        status: 'ACTION_REQUIRED',
+        steps: [],
+        executions: [
+          {
+            targetServer: 'receiver',
+            dataType: 'core' as const,
+            code: 'releaseExecution_' + 'a'.repeat(64),
+            planHash: 'b'.repeat(64),
+            status,
+            completed: status === 'COMPLETED' ? 1 : 0,
+            total: 1,
+            revision: 2,
+            canContinue: false,
+            nextAction: 'Inspect',
+            releaseCodes: ['example:first'],
+            expectedReleases: { 'example:first': '0.0.0' },
+          },
+        ],
+      },
+    };
+    expect(applicationReadinessPollInterval(observation, null, 1, 0, 0)).toBe(
+      status === 'RUNNING' ? 2000 : false,
+    );
+    expect(applicationReadinessPollInterval(observation, null, 1, 0, 300_000)).toBe(
+      false,
+    );
+  }
+});

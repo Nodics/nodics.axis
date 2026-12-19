@@ -1,3 +1,5 @@
+import { Link as RouterLink } from 'react-router';
+import { publicationInbox } from '../../../../operations/contentExperience/publicationInspectionNavigation';
 import { Button, Card, CardContent, Divider, Stack, Typography } from '@mui/material';
 
 import { WorkspaceHelpActions } from '../../../../app/help/WorkspaceHelp';
@@ -10,14 +12,20 @@ import {
 import type { CmsComponentRendererProps } from '../../shared/rendererTypes';
 
 const placeholderActions = Object.freeze([
-  { label: 'Review approvals', icon: 'tasks' },
+  { label: 'Review approvals', icon: 'tasks', route: '/process/tasks' },
   { label: 'Create content', icon: 'content' },
   { label: 'Run scheduled job', icon: 'automation' },
   { label: 'Browse schemas', icon: 'module' },
 ]);
 
-export function DashboardActionsRenderer({ component }: CmsComponentRendererProps) {
-  const placeholder = booleanProperty(component, 'placeholder');
+export function DashboardActionsRenderer({
+  component,
+  actions,
+}: CmsComponentRendererProps) {
+  const inbox =
+    !booleanProperty(component, 'placeholder') &&
+    actions?.dashboard &&
+    publicationInbox(actions.dashboard.bootstrap);
   const title = stringProperty(component, 'title');
   return (
     <Card component="section" variant="outlined">
@@ -36,24 +44,37 @@ export function DashboardActionsRenderer({ component }: CmsComponentRendererProp
           </Stack>
           <Divider />
           <Stack spacing={0.75}>
-            {placeholderActions.map((action) => (
-              <Button
-                key={action.label}
-                disabled={placeholder}
-                fullWidth
-                startIcon={<ShellIcon name={action.icon} />}
-                sx={{ justifyContent: 'flex-start' }}
-                variant="text"
-              >
-                {action.label}
-              </Button>
-            ))}
+            {placeholderActions.map((action) =>
+              action.route && inbox ? (
+                <Button
+                  key={action.label}
+                  component={RouterLink}
+                  to={action.route}
+                  fullWidth
+                  startIcon={<ShellIcon name={action.icon} />}
+                  sx={{ justifyContent: 'flex-start' }}
+                  variant="text"
+                >
+                  {action.label}
+                </Button>
+              ) : (
+                <Button
+                  key={action.label}
+                  disabled
+                  fullWidth
+                  startIcon={<ShellIcon name={action.icon} />}
+                  sx={{ justifyContent: 'flex-start' }}
+                  variant="text"
+                >
+                  {action.label}
+                </Button>
+              ),
+            )}
           </Stack>
-          {placeholder ? (
-            <Typography color="text.secondary" variant="caption">
-              Actions become available when their authoritative modules advertise them.
-            </Typography>
-          ) : null}
+
+          <Typography color="text.secondary" variant="caption">
+            Actions become available when their authoritative modules advertise them.
+          </Typography>
         </Stack>
       </CardContent>
     </Card>

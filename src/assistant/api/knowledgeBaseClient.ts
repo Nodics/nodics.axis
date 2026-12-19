@@ -46,6 +46,8 @@ const labels = [
   'detailCount',
   'save',
   'approve',
+  'restore',
+  'restoreGuide',
   'retire',
   'retireGuide',
   'activate',
@@ -89,6 +91,8 @@ const labels = [
 const discoveryFallbacks: Partial<
   Record<(typeof labels)[number], (typeof labels)[number]>
 > = {
+  restore: 'reviewSaved',
+  restoreGuide: 'reviewGuide',
   searchAreas: 'area',
   checkAreas: 'reload',
   areasUnavailable: 'candidateUnavailable',
@@ -127,6 +131,7 @@ export interface KnowledgeBase {
   readonly draft: KnowledgeDraft;
   readonly state: (typeof states)[number];
   readonly enabled: boolean;
+  readonly previousApprovedRevision?: number;
   readonly approvedRevision: number | null;
   readonly approvedSourceCount: number;
   readonly hasDraftChanges: boolean;
@@ -177,6 +182,12 @@ function base(value: unknown): KnowledgeBase {
     !Number.isSafeInteger(input.approvedSourceCount) ||
     Number(input.approvedSourceCount) < 0 ||
     Number(input.approvedSourceCount) > 20 ||
+    (input.previousApprovedRevision !== undefined &&
+      (!Number.isSafeInteger(input.previousApprovedRevision) ||
+        Number(input.previousApprovedRevision) < 1 ||
+        input.state !== 'READY' ||
+        input.hasDraftChanges ||
+        Number(input.previousApprovedRevision) >= Number(input.approvedRevision))) ||
     (input.approvedRevision !== null &&
       (!Number.isSafeInteger(input.approvedRevision) ||
         Number(input.approvedRevision) > Number(input.revision)))
@@ -189,6 +200,9 @@ function base(value: unknown): KnowledgeBase {
     enabled: input.enabled,
     approvedSourceCount: Number(input.approvedSourceCount),
     hasDraftChanges: input.hasDraftChanges,
+    ...(input.previousApprovedRevision !== undefined
+      ? { previousApprovedRevision: Number(input.previousApprovedRevision) }
+      : {}),
     approvedRevision:
       input.approvedRevision === null ? null : Number(input.approvedRevision),
     draft: {
@@ -309,6 +323,28 @@ export function createKnowledgeBaseClient(
         },
         existing?.code,
       );
+    },
+    /** Copies only the owner's reviewed predecessor into a draft. Approval stays separate. */
+    async restore(existing: KnowledgeBase) {
+      if (!existing.previousApprovedRevision) throw new Error('No previous selection');
+      const result = await write(
+        '/draft',
+        {
+          code: existing.code,
+          revision: existing.revision,
+          restoreApprovedRevision: existing.previousApprovedRevision,
+        },
+        existing.code,
+      );
+      if (
+        !result.hasDraftChanges ||
+        result.revision !== existing.revision + 1 ||
+        result.approvedRevision !== existing.approvedRevision ||
+        result.enabled !== existing.enabled ||
+        result.state !== 'READY'
+      )
+        throw new Error('Unconfirmed draft');
+      return result;
     },
     approve(existing: KnowledgeBase) {
       return write(

@@ -1,3 +1,4 @@
+import { selectModuleConnection } from '../../bootstrap/publicBootstrap';
 import type {
   AxisAuthenticatedBootstrap,
   AxisModuleConnection,
@@ -14,17 +15,20 @@ export function publicationInspectionSource(
   origin: Coordinates,
   code: string,
 ): AxisModuleConnection | undefined {
+  return validPublicationCode(code)
+    ? publicationWorkspaceSource(bootstrap, origin)
+    : undefined;
+}
+
+/** A held submission can open its exact workspace even before a request code is known. */
+export function publicationWorkspaceSource(
+  bootstrap: AxisAuthenticatedBootstrap,
+  origin: Coordinates,
+) {
   if (
-    !validPublicationCode(code) ||
     !origin.server ||
     !origin.environment ||
-    bootstrap.navigation.filter(
-      (item) =>
-        item.moduleName === 'publish' &&
-        item.route === '/publishing/requests' &&
-        ['ACTIVE', 'PREVIEW'].includes(item.featureState ?? 'ACTIVE') &&
-        ['UP', 'DEGRADED'].includes(item.availability),
-    ).length !== 1
+    !publishingDestination(bootstrap, '/publishing/requests')
   )
     return undefined;
   const sources = (bootstrap.moduleConnections.publish ?? []).filter(
@@ -50,4 +54,51 @@ export function publicationInspectionPath(
   )
     return undefined;
   return `/publishing/requests?${new URLSearchParams({ publicationCode: code, sourceServer: origin.server, sourceEnvironment: origin.environment }).toString()}`;
+}
+
+/** Use Workflow's operational receiver even when Publishing supplies the menu alias. */
+export function publicationInbox(bootstrap: AxisAuthenticatedBootstrap) {
+  const receiver = selectModuleConnection(bootstrap, 'workflow', {
+    runtimeRoleCode: 'PROCESS',
+    publicationRole: 'OPERATIONAL',
+  });
+  return receiver?.moduleName === 'workflow' &&
+    bootstrap.navigation.some(
+      (item) =>
+        item.route === '/process/tasks' &&
+        ['workflow', 'publish'].includes(item.moduleName) &&
+        ['ACTIVE', 'PREVIEW'].includes(item.featureState ?? 'ACTIVE') &&
+        ['UP', 'DEGRADED'].includes(item.availability),
+    )
+    ? receiver
+    : undefined;
+}
+
+/** Match actual contributed navigation. Help text, readiness and a shared group grant no destination. */
+export function publishingDestination(
+  bootstrap: AxisAuthenticatedBootstrap,
+  route: string,
+) {
+  if (route === '/process/tasks') return Boolean(publicationInbox(bootstrap));
+  const entries = bootstrap.navigation.filter((item) => item.route === route);
+  const item = entries[0];
+  if (
+    entries.length !== 1 ||
+    !item ||
+    !['ACTIVE', 'PREVIEW'].includes(item.featureState ?? 'ACTIVE') ||
+    !['UP', 'DEGRADED'].includes(item.availability)
+  )
+    return false;
+  if (route === '/publishing' || route.startsWith('/publishing/')) {
+    const owner = [
+      '/publishing/status',
+      '/publishing/manifests',
+      '/publishing/history',
+    ].includes(route)
+      ? 'cms'
+      : 'publish';
+    if (item.moduleName !== owner) return false;
+  }
+  const receiver = selectModuleConnection(bootstrap, item.moduleName);
+  return receiver?.moduleName === item.moduleName;
 }

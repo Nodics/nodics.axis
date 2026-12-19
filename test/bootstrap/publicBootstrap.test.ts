@@ -1565,6 +1565,50 @@ describe('optional operational diagnostic observation', () => {
       ),
     ).rejects.toThrow(/operational readiness/);
   });
+  it('binds current evidence to the observed state, time, owner and blocker count', async () => {
+    const expected = await loadAuthenticatedBootstrap(
+      base,
+      1,
+      'employee',
+      1000,
+      requestFor(observedData),
+    );
+    const report = observedData.operationalReadiness;
+    const receipt = {
+      state: report.state,
+      checkedAt: report.checkedAt,
+      blockerCount: 1,
+      durable: true,
+      evidenceCode: 'readinessSnapshot:639437ca-1909-43e2-a9be-2a90e079eb17',
+      buildIdentity: { inputDigest: 'a'.repeat(64), environment: 'kickoffLocal' },
+    };
+    const read = (changes: Record<string, unknown>) =>
+      loadOperationalReadiness(
+        base,
+        1,
+        'employee',
+        1000,
+        expected,
+        undefined,
+        requestFor({
+          ...observedData,
+          operationalReadiness: {
+            ...report,
+            summary: { ...report.summary, latestSnapshot: { ...receipt, ...changes } },
+          },
+        }),
+      );
+    expect((await read({})).summary.latestSnapshot).toEqual(receipt);
+    for (const changes of [
+      { state: 'READY' },
+      { checkedAt: 'later' },
+      { blockerCount: 0 },
+      { durable: false },
+      { buildIdentity: { ...receipt.buildIdentity, environment: 'foreign' } },
+      { evidenceCode: 'not-a-receipt' },
+    ])
+      await expect(read(changes)).rejects.toThrow(/readiness receipt/u);
+  });
   it('requests the full existing owner report with no credential redirects or implicit retries', async () => {
     const expected = await loadAuthenticatedBootstrap(
       base,

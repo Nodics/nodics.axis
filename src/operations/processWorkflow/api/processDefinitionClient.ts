@@ -66,6 +66,12 @@ export interface ProcessDefinitionVersion {
 }
 
 export interface ProcessRuntimeInstance {
+  readonly continuation?: Readonly<{
+    code: string;
+    type: 'TIMER' | 'SUB_PROCESS';
+    ready: boolean;
+    dueAt?: string;
+  }>;
   readonly code: string;
   readonly definitionCode: string | undefined;
   readonly version: number;
@@ -84,6 +90,7 @@ export interface ProcessIncident {
   readonly errorCode: string;
   readonly attempt: number;
   readonly maximumAttempts: number;
+  readonly requeueCount: number;
   readonly nextRetryAt: string | undefined;
   readonly compensationAvailable: boolean;
 }
@@ -294,22 +301,34 @@ function parseValidation(value: unknown): ProcessValidationResult | undefined {
   });
 }
 
+/** Accepts a complete owner reference. An older malformed node stays visible for draft repair. */
+function parseActionReference(value: unknown): ProcessGraphNode['action'] {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const reference = value as Record<string, unknown>;
+  const identifier = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+  if (
+    typeof reference.moduleName !== 'string' ||
+    !identifier.test(reference.moduleName) ||
+    typeof reference.operation !== 'string' ||
+    !identifier.test(reference.operation)
+  )
+    return undefined;
+  return { moduleName: reference.moduleName, operation: reference.operation };
+}
+
 function parseGraph(value: unknown): ProcessGraph | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value))
     return undefined;
   const data = value as Record<string, unknown>;
   return Object.freeze({
+    ...data,
     nodes: Array.isArray(data.nodes)
       ? Object.freeze(
           data.nodes.map((node) => {
             const nodeRecord = record(node, 'Process graph node');
-            const action =
-              typeof nodeRecord.action === 'object' &&
-              nodeRecord.action !== null &&
-              !Array.isArray(nodeRecord.action)
-                ? (nodeRecord.action as Record<string, unknown>)
-                : undefined;
+            const action = parseActionReference(nodeRecord.action);
             return Object.freeze({
+              ...nodeRecord,
               code: text(nodeRecord.code, 'node'),
               type: text(nodeRecord.type, 'ACTION'),
               name: optionalText(nodeRecord.name),
@@ -323,10 +342,7 @@ function parseGraph(value: unknown): ProcessGraph | undefined {
                 nodeRecord.subProcessDefinitionCode,
               ),
               action: action
-                ? Object.freeze({
-                    moduleName: text(action.moduleName, 'nodics.process'),
-                    operation: text(action.operation, 'noop'),
-                  })
+                ? { ...record(nodeRecord.action, 'Workflow action'), ...action }
                 : undefined,
             });
           }),
@@ -337,11 +353,14 @@ function parseGraph(value: unknown): ProcessGraph | undefined {
           data.transitions.map((transition) => {
             const transitionRecord = record(transition, 'Process graph transition');
             return Object.freeze({
+              ...transitionRecord,
               code: text(transitionRecord.code, 'transition'),
               source: text(transitionRecord.source, ''),
               target: text(transitionRecord.target, ''),
               name: optionalText(transitionRecord.name),
-              default: transitionRecord.default === true,
+              ...(transitionRecord.default === undefined
+                ? {}
+                : { default: transitionRecord.default === true }),
               condition:
                 typeof transitionRecord.condition === 'object' &&
                 transitionRecord.condition !== null &&
@@ -385,7 +404,28 @@ function parseDefinitionVersion(value: unknown): ProcessDefinitionVersion {
 
 function parseRuntimeInstance(value: unknown): ProcessRuntimeInstance {
   const data = record(value, 'Process runtime instance');
+  const wait = data.continuation as ProcessRuntimeInstance['continuation'];
+  const eligible =
+    data.status === 'WAITING' &&
+    wait &&
+    typeof wait.code === 'string' &&
+    /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,191}$/.test(wait.code) &&
+    typeof wait.ready === 'boolean' &&
+    (wait.type === 'SUB_PROCESS' ||
+      (wait.type === 'TIMER' &&
+        typeof wait.dueAt === 'string' &&
+        Number.isFinite(Date.parse(wait.dueAt))));
   return Object.freeze({
+    ...(eligible
+      ? {
+          continuation: Object.freeze({
+            code: wait.code,
+            type: wait.type,
+            ready: wait.ready,
+            ...(wait.dueAt ? { dueAt: wait.dueAt } : {}),
+          }),
+        }
+      : {}),
     code: text(data.code, 'unknown-instance'),
     definitionCode: optionalText(data.definitionCode),
     version: numberValue(data.version, 0),
@@ -407,6 +447,7 @@ function parseIncident(value: unknown): ProcessIncident {
     status: text(data.status, 'UNKNOWN'),
     errorCode: text(data.errorCode, 'ERR_PROCESS_UNKNOWN'),
     attempt: numberValue(data.attempt, 0),
+    requeueCount: numberValue(data.requeueCount, 0),
     maximumAttempts: numberValue(data.maximumAttempts, 0),
     nextRetryAt: optionalText(data.nextRetryAt),
     compensationAvailable:
@@ -802,6 +843,43 @@ export async function loadProcessDefinitions(
   );
 }
 
+/** Reads deployment-declared Workflow references through the authenticated draft-author view. */
+export async function loadProcessDesignerActions(
+  connection: AxisModuleConnection,
+  configuration: ProcessDefinitionClientConfiguration,
+  signal: AbortSignal,
+): Promise<readonly NonNullable<ProcessGraphNode['action']>[]> {
+  const envelope = record(
+    await request(connection, '/definitions?view=designerActions', configuration, {
+      signal,
+    }),
+    'Workflow actions',
+  );
+  if (
+    envelope.code !== 'SUC_PROCESS_00000' ||
+    envelope.error ||
+    envelope.acknowledged === false ||
+    envelope.success === false ||
+    ('data' in envelope && 'result' in envelope) ||
+    (envelope.errors !== undefined &&
+      (!Array.isArray(envelope.errors) || envelope.errors.length))
+  )
+    throw new Error('Workflow actions are unavailable');
+  const data = record(envelopeData(envelope), 'Workflow actions');
+  if (!Array.isArray(data.actions)) throw new Error('Workflow actions are unavailable');
+  const seen = new Set<string>();
+  return data.actions.map((value: unknown) => {
+    const row = record(value, 'Workflow action');
+    if (Object.keys(row).length !== 2) throw new Error('Workflow action is invalid');
+    const reference = parseActionReference(row);
+    if (!reference) throw new Error('Workflow action is invalid');
+    const key = JSON.stringify([reference.moduleName, reference.operation]);
+    if (seen.has(key)) throw new Error('Workflow action is duplicated');
+    seen.add(key);
+    return reference;
+  });
+}
+
 export async function loadProcessDefinitionVersions(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -907,6 +985,12 @@ export async function updateProcessDraft(
   definitionCode: string,
   input: UpdateProcessDraftInput,
 ): Promise<unknown> {
+  if (
+    input.graph?.nodes.some(
+      (node) => node.type === 'ACTION' && !parseActionReference(node.action),
+    )
+  )
+    throw new Error('Replace the incomplete workflow action before saving this draft.');
   return envelopeData(
     await request(
       connection,
@@ -1090,18 +1174,65 @@ export async function cancelProcessInstance(
   );
 }
 
+export interface RequeueAdmission {
+  readonly enabled: boolean;
+  readonly mayManage: boolean;
+  readonly maximumRequeues: number;
+  readonly revision: number;
+}
+
+/** Reads or conditionally changes availability on the authenticated Process receiver. */
+export async function processRequeueAdmission(
+  connection: AxisModuleConnection,
+  configuration: ProcessDefinitionClientConfiguration,
+  command?: { enabled: boolean; expectedRevision: number; reason: string },
+): Promise<RequeueAdmission> {
+  const value = record(
+    envelopeData(
+      await request(
+        connection,
+        '/operations/requeue-admission',
+        configuration,
+        command ? { method: 'POST', body: JSON.stringify(command) } : {},
+      ),
+    ),
+    'Recovery availability',
+  );
+  const { enabled, mayManage, maximumRequeues, revision } = value;
+  if (
+    typeof enabled !== 'boolean' ||
+    typeof mayManage !== 'boolean' ||
+    typeof revision !== 'number' ||
+    !Number.isSafeInteger(revision) ||
+    revision < 0 ||
+    typeof maximumRequeues !== 'number' ||
+    !Number.isSafeInteger(maximumRequeues) ||
+    maximumRequeues < 1 ||
+    maximumRequeues > 10
+  )
+    throw new Error('Recovery availability could not be confirmed.');
+  return { enabled, mayManage, maximumRequeues, revision };
+}
+
 export async function retryProcessInstance(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
   instanceCode: string,
   expectedAttempt: number,
+  requeue?: { incidentCode: string; expectedRequeueCount: number; reason: string },
 ): Promise<unknown> {
   return envelopeData(
     await request(
       connection,
       `/instances/${encodeURIComponent(instanceCode)}/retry`,
       configuration,
-      { method: 'POST', body: JSON.stringify({ expectedAttempt }) },
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          expectedAttempt,
+          ...(requeue && { ...requeue, requeueDeadLetter: true }),
+        }),
+      },
     ),
   );
 }
@@ -1354,4 +1485,72 @@ export async function loadProcessTaskPage(
     tasks: Object.freeze(value.data.map(parseHumanTask)),
     pagination: Object.freeze({ page, pageSize, total, hasNext, hasPrevious }),
   });
+}
+
+/** Lists the receiver's active Enterprises for an authorized Workflow administrator. */
+export async function processDelegationOptions(
+  connection: AxisModuleConnection,
+  configuration: ProcessDefinitionClientConfiguration,
+): Promise<string[]> {
+  const { enterprises } = record(
+    envelopeData(
+      await request(connection, '/operations/delegations', configuration, {}),
+    ),
+    'Workflow access',
+  );
+  if (
+    !Array.isArray(enterprises) ||
+    !enterprises.every(
+      (value): value is string => typeof value === 'string' && value.length > 0,
+    )
+  )
+    throw new Error('Enterprise choices could not be confirmed.');
+  return enterprises;
+}
+
+export type WorkflowTarget =
+  | { scope: 'ownedStarts'; code: string; version: number }
+  | { scope: 'remoteActionEnterprises'; code: string };
+
+/** Changes only the previously inspected receiver, owner target and revision. */
+export async function processDelegation(
+  connection: AxisModuleConnection,
+  configuration: ProcessDefinitionClientConfiguration,
+  target: WorkflowTarget,
+  change?: {
+    expectedCode: string;
+    expectedRevision: number;
+    enabled: boolean;
+    reason: string;
+  },
+) {
+  const value = record(
+    envelopeData(
+      await request(
+        connection,
+        '/operations/delegations/' + (change ? 'change' : 'inspect'),
+        configuration,
+        { method: 'POST', body: JSON.stringify({ ...target, ...change }) },
+      ),
+    ),
+    'Workflow access',
+  );
+  const { revision, enabled, expectedCode } = value;
+  if (
+    value.scope !== target.scope ||
+    value.code !== target.code ||
+    (target.scope === 'ownedStarts' && value.version !== target.version) ||
+    typeof expectedCode !== 'string' ||
+    !expectedCode ||
+    typeof enabled !== 'boolean' ||
+    typeof revision !== 'number' ||
+    !Number.isSafeInteger(revision) ||
+    revision < 0 ||
+    (change &&
+      (enabled !== change.enabled ||
+        expectedCode !== change.expectedCode ||
+        revision !== change.expectedRevision + 1))
+  )
+    throw new Error('Workflow access could not be confirmed.');
+  return { enabled, revision, expectedCode };
 }

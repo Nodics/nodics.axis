@@ -1,11 +1,12 @@
 /** Isolated owner-contract UI tests. No runtime, database, browser server or provider calls. */
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { AxisAuthenticatedBootstrap } from '../../src/bootstrap/publicBootstrap';
 import { CouponOfferWorkspace } from '../../src/operations/promotions/CouponOfferWorkspace';
 import { CouponAcquisitionReportPanel } from '../../src/operations/promotions/CouponAcquisitionReportPanel';
 import {
+  acquisitionChannels,
   acquisitionReport,
   couponLabels,
   couponContent,
@@ -39,10 +40,6 @@ afterEach(() => {
 const presentation: Workspace = {
   contractVersion: 1,
   canCreate: true,
-  reportChannels: [
-    { code: 'circa', name: 'Circa website' },
-    { code: 'other', name: 'Other website' },
-  ],
   labels: Object.fromEntries(
     couponLabels.map((key) => [key, key]),
   ) as Workspace['labels'],
@@ -604,6 +601,87 @@ it('new vendor reference changes only the create body, never signed issuer heade
     expect(body[field]).toBeUndefined();
 });
 
+it('accepts unique current and historical report codes without consulting a Store catalogue', () => {
+  const codes = [
+    { code: 'web', name: 'web' },
+    { code: 'retired.mobile', name: 'retired.mobile' },
+  ];
+  expect(acquisitionChannels({ channels: codes })).toEqual(codes);
+  expect(acquisitionChannels({ channels: [] })).toEqual([]);
+  for (const channels of [
+    [...codes, codes[0]],
+    [{ code: 'bad code', name: 'bad' }],
+    [{ code: 'web', name: '' }],
+  ])
+    expect(() => acquisitionChannels({ channels })).toThrow();
+});
+
+it('discards late channel discovery after a view change and ignores the legacy workspace list', async () => {
+  let finishIssuer: (value: unknown) => void = () => {
+    throw new Error('No issuer lookup');
+  };
+  const first = new Promise((resolve) => {
+    finishIssuer = resolve;
+  });
+  vi.mocked(invokeOperationalOwner).mockImplementation(
+    async (_configuration, _module, path, body) => {
+      if (path.endsWith('/workspace'))
+        return {
+          ...presentation,
+          reportChannels: [{ code: 'legacy', name: 'Legacy row' }],
+        };
+      if (!path.endsWith('/acquisition-report/channels'))
+        throw new Error('Unexpected operation');
+      if ((body as { scopeType: string }).scopeType === 'OUTLET')
+        return { channels: [] };
+      if ((body as { view: string }).view === 'ISSUER') return first;
+      return { channels: [{ code: 'retired.mobile', name: 'retired.mobile' }] };
+    },
+  );
+  vi.mocked(searchReportOffers).mockResolvedValue([
+    { code: 'offer', name: 'Approved offer' },
+  ]);
+  const user = userEvent.setup();
+  render(<CouponAcquisitionReportPanel {...props} />);
+  const load = await screen.findByRole('button', { name: 'loadReport' });
+  expect(load).toBeDisabled();
+  expect(
+    vi
+      .mocked(invokeOperationalOwner)
+      .mock.calls.some((call) => call[2].endsWith('/channels')),
+  ).toBe(false);
+  await user.click(screen.getByRole('combobox', { name: 'reportOffer' }));
+  await user.click(await screen.findByRole('option', { name: /Approved offer/ }));
+  await waitFor(() =>
+    expect(
+      vi
+        .mocked(invokeOperationalOwner)
+        .mock.calls.some((call) => call[2].endsWith('/channels')),
+    ).toBe(true),
+  );
+  await user.click(screen.getByRole('button', { name: 'redeemer' }));
+  await waitFor(() => expect(load).toBeEnabled());
+  expect(screen.getByRole('combobox', { name: 'channel' })).toHaveTextContent(
+    'retired.mobile',
+  );
+  await act(async () => {
+    finishIssuer({ channels: [{ code: 'private', name: 'Earlier scope' }] });
+    await first;
+  });
+  expect(screen.getByRole('combobox', { name: 'channel' })).toHaveTextContent(
+    'retired.mobile',
+  );
+  await user.click(screen.getByRole('combobox', { name: 'scopeType' }));
+  await user.click(screen.getByRole('option', { name: 'outletScope' }));
+  expect(load).toBeDisabled();
+  expect(screen.queryByText('retired.mobile')).not.toBeInTheDocument();
+  const emptyMessage = 'No reportable activity for this selection.';
+  expect(screen.queryByText(emptyMessage)).not.toBeInTheDocument();
+  await user.type(screen.getByRole('textbox', { name: 'scopeCode' }), 'A');
+  expect(await screen.findByText(emptyMessage)).toBeVisible();
+  expect(load).toBeDisabled();
+});
+
 it('aggregate rendering preserves protected cells and refuses unprotected malformed counts', async () => {
   const selection = {
     promotionCode: 'offer',
@@ -653,8 +731,25 @@ it('aggregate rendering preserves protected cells and refuses unprotected malfor
     acquisitionReport({ ...protectedReport, view: 'REDEEMER' }, selection),
   ).toThrow();
   vi.mocked(invokeOperationalOwner).mockImplementation(
-    (_configuration, _module, path) =>
-      Promise.resolve(path.endsWith('/workspace') ? presentation : protectedReport),
+    (_configuration, _module, path, body) => {
+      if (path.endsWith('/workspace')) return Promise.resolve(presentation);
+      if (path === '/promotions/offer/acquisition-report/channels') {
+        expect(body).toEqual({
+          view: 'ISSUER',
+          scopeType: 'ENTERPRISE',
+          scopeCode: 'platform',
+          fromDate: null,
+          toDate: null,
+        });
+        return Promise.resolve({
+          channels: [
+            { code: 'circa', name: 'Circa website' },
+            { code: 'other', name: 'Other website' },
+          ],
+        });
+      }
+      return Promise.resolve(protectedReport);
+    },
   );
   const user = userEvent.setup();
   render(<CouponAcquisitionReportPanel {...props} />);

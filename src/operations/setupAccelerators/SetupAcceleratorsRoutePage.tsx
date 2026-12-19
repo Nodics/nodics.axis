@@ -1,3 +1,4 @@
+import { PreparationProgress } from '../importExport/components/PreparationProgress';
 import type { AxisLocalizationState } from '../../localization/localizationContracts';
 import { useAxisLocalization } from '../../localization/AxisLocalizationContext';
 import {
@@ -2626,6 +2627,15 @@ export function SetupAcceleratorsRoutePage(props: SetupAcceleratorsRoutePageProp
                                       'release stages prepared on',
                                     )}{' '}
                                     {execution.targetServer}. {execution.nextAction}
+                                    <Box component="details">
+                                      <summary>
+                                        {workflowText(
+                                          'backoffice.ui.preparation-steps',
+                                          'View stage progress',
+                                        )}
+                                      </summary>
+                                      <PreparationProgress execution={execution} />
+                                    </Box>
                                     <Typography
                                       variant="caption"
                                       component="p"

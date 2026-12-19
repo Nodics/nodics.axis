@@ -1,3 +1,4 @@
+import { envelopeData } from '../../app/backendWorkspaceClient';
 import {
   parseWorkbenchSchemaDiscovery,
   type AxisWorkbenchSchemaDiscovery,
@@ -61,19 +62,43 @@ async function responseError(response: Response): Promise<WorkbenchRequestError>
   return new WorkbenchRequestError(response.status, message, code);
 }
 
-function envelopeResult(value: unknown, allowEmptyResult = false): unknown {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new Error('Workbench returned an invalid response envelope');
-  }
-  if ('result' in value) return (value as { readonly result: unknown }).result;
-  if ('data' in value) return (value as { readonly data: unknown }).data;
+/** A generated response must carry one acknowledged result, even for removal. */
+function envelopeResult(value: unknown, expectedCode?: string): unknown {
   if (
-    allowEmptyResult &&
-    typeof (value as { readonly code?: unknown }).code === 'string'
-  ) {
-    return undefined;
-  }
-  throw new Error('Workbench response does not contain result data');
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    (!('result' in value) && !('data' in value)) ||
+    (expectedCode && (!('code' in value) || value.code !== expectedCode))
+  )
+    throw new Error('Workbench returned an invalid response envelope');
+  return envelopeData(value);
+}
+
+/** The generated remove owner reports one affected count for the unique identities. */
+function confirmRemoval(value: unknown, expected: number) {
+  const uncertain = () =>
+    new Error(
+      'Deletion could not be confirmed. Inspect the selected records before trying again.',
+    );
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw uncertain();
+  const receipt = value as Record<string, unknown>;
+  if (
+    receipt.acknowledged === false ||
+    receipt.failed === true ||
+    receipt.success === false ||
+    receipt.error ||
+    receipt.writeConcernError ||
+    (receipt.ok !== undefined && receipt.ok !== 1) ||
+    ['errors', 'writeErrors', 'writeConcernErrors'].some((key) => {
+      const issues = receipt[key];
+      return issues !== undefined && (!Array.isArray(issues) || issues.length > 0);
+    }) ||
+    (receipt.deletedCount ?? receipt.n) !== expected ||
+    ('deletedCount' in receipt && receipt.deletedCount !== expected) ||
+    ('n' in receipt && receipt.n !== expected)
+  )
+    throw uncertain();
 }
 
 function safeSegment(value: string, name: string): string {
@@ -157,7 +182,11 @@ function mutationRecord(schema: WorkbenchSchema, result: unknown): WorkbenchReco
       if (
         !Array.isArray(wrapper.models) ||
         wrapper.models.length !== 1 ||
-        wrapper.matchedCount === 0
+        wrapper.acknowledged === false ||
+        wrapper.failed === true ||
+        wrapper.success === false ||
+        wrapper.error ||
+        (wrapper.matchedCount !== undefined && wrapper.matchedCount !== 1)
       )
         throw invalid();
       record = wrapper.models[0];
@@ -181,7 +210,7 @@ async function request(
   configuration: WorkbenchClientConfiguration,
   options: RequestInit = {},
   fetchImplementation: typeof fetch = fetch,
-  allowEmptyResult = false,
+  expectedCode?: string,
   apiVersion = 'v0',
 ): Promise<unknown> {
   const endpoint = new URL(connection.endpoint);
@@ -222,7 +251,7 @@ async function request(
     if (!response.ok) {
       throw await responseError(response);
     }
-    return envelopeResult(await response.json(), allowEmptyResult);
+    return envelopeResult(await response.json(), expectedCode);
   } catch (error: unknown) {
     if (upstreamSignal?.aborted) throw new Error('Workbench request cancelled');
     if (controller.signal.aborted) throw new Error('Workbench request timed out');
@@ -268,7 +297,7 @@ export async function discoverWorkbenchSchemas(
           configuration,
           {},
           fetchImplementation,
-          false,
+          undefined,
           discovery?.apiVersion ?? 'v0',
         ),
       );
@@ -362,7 +391,6 @@ function generatedRequest(
   configuration: WorkbenchClientConfiguration,
   options: RequestInit,
   fetchImplementation: typeof fetch,
-  allowEmptyResult = false,
 ): Promise<unknown> {
   if (operation !== 'capabilities' && schema.recordApi?.available === false)
     throw new Error(schema.recordApi.message);
@@ -377,7 +405,11 @@ function generatedRequest(
     configuration,
     { ...options, ...(route ? { method: route.method } : {}) },
     fetchImplementation,
-    allowEmptyResult,
+    operation === 'delete'
+      ? 'SUC_DEL_00000'
+      : operation === 'bulk'
+        ? 'SUC_DBS_00000'
+        : undefined,
     route?.apiVersion ?? 'v0',
   ).catch((error: unknown) => {
     if (
@@ -532,7 +564,14 @@ export async function updateWorkbenchRecord(
     },
     fetchImplementation,
   );
-  return mutationRecord(schema, result);
+  const saved = mutationRecord(schema, result);
+  const key =
+    schema.fields.find((field) => field.primary)?.name ?? schema.displayProperty;
+  if (saved[key] !== (normalizedModel[key] ?? identity[key]))
+    throw new Error(
+      'The persisted record does not match this update. Inspect the original record before retrying.',
+    );
+  return saved;
 }
 
 export async function deleteWorkbenchRecord(
@@ -549,7 +588,7 @@ export async function deleteWorkbenchRecord(
   ) {
     throw new Error('This schema does not allow generated record deletion');
   }
-  await generatedRequest(
+  const result = await generatedRequest(
     connection,
     schema,
     'delete',
@@ -561,8 +600,8 @@ export async function deleteWorkbenchRecord(
       body: JSON.stringify({ query: recordIdentity(schema, original) }),
     },
     fetchImplementation,
-    true,
   );
+  confirmRemoval(result, 1);
 }
 
 function recordIdentity(
@@ -573,8 +612,8 @@ function recordIdentity(
     schema.fields.find((field) => field.primary)?.name ?? schema.displayProperty;
   const identity = original[identityField];
   if (
-    typeof identity !== 'string' &&
-    typeof identity !== 'number' &&
+    !(typeof identity === 'string' && identity.trim()) &&
+    !(typeof identity === 'number' && Number.isFinite(identity)) &&
     typeof identity !== 'boolean'
   ) {
     throw new Error('This record does not expose a safe identity');
@@ -631,7 +670,9 @@ export async function bulkDeleteWorkbenchRecords(
   ) {
     throw new Error('Bulk delete is not available for this selection');
   }
-  await generatedRequest(
+  const identities = records.map((record) => recordIdentity(schema, record));
+  const distinct = new Set(identities.map((identity) => JSON.stringify(identity)));
+  const result = await generatedRequest(
     connection,
     schema,
     'bulk',
@@ -642,12 +683,12 @@ export async function bulkDeleteWorkbenchRecords(
       headers: { 'Idempotency-Key': idempotencyKey },
       body: JSON.stringify({
         operation: 'DELETE',
-        identities: records.map((record) => recordIdentity(schema, record)),
+        identities,
       }),
     },
     fetchImplementation,
-    true,
   );
+  confirmRemoval(envelopeResult(result, 'SUC_DEL_00000'), distinct.size);
 }
 
 export async function executeWorkbenchLifecycleAction(
@@ -733,7 +774,7 @@ export async function executeWorkbenchAggregate(
       body: JSON.stringify(payload),
     },
     fetchImplementation,
-    false,
+    undefined,
     route.apiVersion,
   );
 }

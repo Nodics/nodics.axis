@@ -462,6 +462,7 @@ export interface GuidedExperiencePlacement {
   readonly component: string;
   readonly rendererKey: string;
   readonly contractVersion: number;
+  readonly specificity?: number;
   readonly priority: number;
   readonly revision: number;
   readonly locale?: string;
@@ -545,6 +546,7 @@ export async function inspectGuidedExperience(
         item.site !== selection.siteCode ||
         !Number.isSafeInteger(item.revision) ||
         Number(item.revision) < 0 ||
+        (item.specificity !== undefined && !Number.isFinite(item.specificity)) ||
         !Number.isSafeInteger(item.priority) ||
         !Number.isSafeInteger(item.contractVersion) ||
         Number(item.contractVersion) < 0

@@ -1,4 +1,7 @@
-import type { NavigationCompositionAction } from './api/navigationCompositionClient';
+import type {
+  NavigationCompositionAction,
+  NavigationCompositionAuthoring,
+} from './api/navigationCompositionClient';
 
 export interface NavigationCompositionOutcome {
   readonly message: string;
@@ -39,6 +42,7 @@ export function navigationCompositionOutcome(
     readonly enterpriseCode: string;
     readonly projectCode: string;
   },
+  observed?: NavigationCompositionAuthoring,
 ): NavigationCompositionOutcome {
   const result = record(value);
   if (action === 'export') {
@@ -51,6 +55,7 @@ export function navigationCompositionOutcome(
       composition.contractVersion !== 0 ||
       !version(composition.version) ||
       !checksum(composition.checksum) ||
+      (observed && composition.checksum !== observed.checksum) ||
       composition.lifecycleState !== 'PUBLISHED' ||
       !Array.isArray(composition.navigation) ||
       !Array.isArray(composition.groups) ||
@@ -85,6 +90,7 @@ export function navigationCompositionOutcome(
     const impact = record(result.impact);
     if (
       result.mode !== 'DRY_RUN_ONLY' ||
+      (observed && result.effectiveChecksum !== observed.checksum) ||
       result.persisted !== false ||
       result.published !== false ||
       typeof validation.valid !== 'boolean' ||
@@ -130,7 +136,23 @@ export function navigationCompositionOutcome(
     rollback: 'PUBLISHED',
   } as const;
   if (
+    !observed ||
     result.lifecycleState !== expected[action] ||
+    result.version !== observed.version + 1 ||
+    (action === 'createDraft' &&
+      (result.draftId !== 'nav-draft-' + String(result.version) ||
+        result.checksum !== observed.checksum)) ||
+    (action === 'rollback' &&
+      (!observed.rollbackCandidates.length ||
+        typeof result.rolledBackAt !== 'string' ||
+        !Number.isFinite(Date.parse(result.rolledBackAt)) ||
+        (result.source !== 'MODULE_DEFAULTS' &&
+          result.checksum !== record(observed.rollbackCandidates[0]).checksum))) ||
+    (action !== 'rollback' &&
+      action !== 'createDraft' &&
+      (!observed.draft ||
+        result.draftId !== observed.draft.draftId ||
+        result.checksum !== observed.draft.checksum)) ||
     !version(result.version) ||
     !checksum(result.checksum)
   ) {

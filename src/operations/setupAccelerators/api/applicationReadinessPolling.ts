@@ -12,6 +12,8 @@ export function applicationReadinessInProgress(
     status?.readiness === 'IMPORTING' ||
     status?.releaseStatus === 'IMPORTING' ||
     status?.preparation?.status === 'RUNNING' ||
+    status?.preparation?.executions?.some((item) => item.status === 'RUNNING') ===
+      true ||
     status?.capability?.businessStatus === 'PREPARING' ||
     status?.publication?.state === 'ACTIVATING'
   );

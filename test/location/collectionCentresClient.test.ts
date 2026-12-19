@@ -504,3 +504,63 @@ describe('collectionCentresClient', () => {
     expect(data.unavailableSources).toEqual(['wasteApi:wasteCollectionCentreSearch']);
   });
 });
+
+it('follows the Waste owner pages and never switches to a different source after denial', async () => {
+  const bootstrap = { moduleConnections: {} } as never;
+  const configuration = {
+    accessToken: 'session',
+    enterpriseCode: 'default',
+    timeoutMs: 1000,
+    wasteApiBaseUrl: 'https://localhost/waste',
+  };
+  const pages: number[] = [];
+  const read: typeof fetch = (_url, init) => {
+    if (typeof init?.body !== 'string') throw new Error('Expected a search request.');
+    const { pageNumber } = JSON.parse(init.body) as { pageNumber: number };
+    pages.push(pageNumber);
+    return Promise.resolve(
+      Response.json({
+        data: {
+          records: [
+            {
+              code: 'centre' + String(pageNumber),
+              name: { en: 'Collection' },
+              collectionPointType: 'DROP_OFF',
+              latitude: 25.25,
+              longitude: 55.35,
+              operatorEnterpriseRef: { code: 'operator' },
+              assetOwnerEnterpriseRef: {
+                code: pageNumber === 2 ? 'selected' : 'another',
+              },
+              active: true,
+              status: 'ACTIVE',
+            },
+          ],
+          totalCount: 2,
+          pageNumber,
+          pageSize: 1,
+          unavailableSources: pageNumber === 2 ? ['reference'] : [],
+        },
+      }),
+    );
+  };
+  const result = await loadCollectionCentreWorkspaceData(
+    bootstrap,
+    configuration,
+    read,
+  );
+  expect(pages).toEqual([1, 2]);
+  expect(
+    result.records
+      .filter((row) => row.enterpriseRelationshipCodes.includes('selected'))
+      .map((row) => row.code),
+  ).toEqual(['centre2']);
+  expect(result.unavailableSources).toContain('reference');
+  mockedLoadWorkbenchSchemas.mockClear();
+  await expect(
+    loadCollectionCentreWorkspaceData(bootstrap, configuration, () =>
+      Promise.resolve(new Response(null, { status: 403 })),
+    ),
+  ).rejects.toThrow('unavailable');
+  expect(mockedLoadWorkbenchSchemas).not.toHaveBeenCalled();
+});

@@ -1,6 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { DashboardActionsRenderer } from '../../../src/cms/renderers/components/dashboard/DashboardActionsRenderer';
+import userEvent from '@testing-library/user-event';
+import { PublishingShortcut } from '../../../src/operations/contentExperience/PublishingShortcut';
+import { MemoryRouter, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AxisThemeProvider } from '../../../src/app/AxisThemeProvider';
@@ -54,10 +57,25 @@ const bootstrap: AxisAuthenticatedBootstrap = {
     revision: 1,
     source: 'DEFAULT',
   },
-  navigation: [navigation],
+  navigation: [
+    navigation,
+    { ...navigation, id: 'tasks', route: '/process/tasks', moduleName: 'workflow' },
+    { ...navigation, id: 'status', route: '/publishing/status', moduleName: 'cms' },
+  ],
   environments: ['kickoffLocal'],
   moduleCatalog: {},
   moduleConnections: {
+    cms: [
+      {
+        moduleName: 'cms',
+        instanceId: 'cms',
+        server: 'wcmsServer',
+        environment: 'kickoffLocal',
+        state: 'UP',
+        endpoint: 'http://localhost:4311/nodics/cms',
+        runtimeRole: { code: 'WCMS_ONLINE', publication: 'ONLINE' },
+      },
+    ],
     workflow: [
       {
         moduleName: 'workflow',
@@ -85,7 +103,11 @@ const bootstrap: AxisAuthenticatedBootstrap = {
 };
 
 function renderPage(
-  options: { bootstrap?: AxisAuthenticatedBootstrap; tasks?: readonly unknown[] } = {},
+  options: {
+    bootstrap?: AxisAuthenticatedBootstrap;
+    tasks?: readonly unknown[];
+    total?: number;
+  } = {},
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: false }, queries: { retry: false } },
@@ -103,8 +125,8 @@ function renderPage(
                 pagination: {
                   page: 1,
                   pageSize: 25,
-                  total: options.tasks?.length ?? 0,
-                  hasNext: false,
+                  total: options.total ?? options.tasks?.length ?? 0,
+                  hasNext: (options.total ?? 0) > 25,
                   hasPrevious: false,
                 },
               }
@@ -192,4 +214,101 @@ describe('PublishingDashboardRoutePage', () => {
         .some((link) => link.getAttribute('href') === '/publishing/status'),
     ).toBe(true);
   });
+});
+
+it('does not read or link to Process when the employee lacks the inbox, even with a live receiver', async () => {
+  renderPage({ bootstrap: { ...bootstrap, navigation: [navigation] } });
+  expect(await screen.findByText('Task count unavailable')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Review approval tasks' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Check Online status' })).toBeNull();
+  expect(
+    vi
+      .mocked(globalThis.fetch)
+      .mock.calls.some(([input]) =>
+        (input instanceof Request ? input.url : input.toString()).includes('/tasks?'),
+      ),
+  ).toBe(false);
+});
+
+it('does not infer an empty approval queue from a partial page or load unrelated Process operations', async () => {
+  renderPage({ total: 26 });
+  expect(await screen.findByText('Partial task list')).toBeTruthy();
+  expect(screen.queryByText('0 pending')).toBeNull();
+  const calls = vi
+    .mocked(globalThis.fetch)
+    .mock.calls.map(([input]) =>
+      input instanceof Request ? input.url : input.toString(),
+    );
+  expect(calls.filter((url) => url.includes('/process/'))).toEqual([
+    'http://localhost:4330/nodics/process/v0/tasks?page=1&queue=actionable',
+  ]);
+});
+
+it('allows keyboard access only to an active unambiguous Publishing destination with a live owner', async () => {
+  function Destination() {
+    return <output data-testid="path">{useLocation().pathname}</output>;
+  }
+  const renderAction = (scope: AxisAuthenticatedBootstrap) => (
+    <MemoryRouter>
+      <PublishingShortcut bootstrap={scope} to="/publishing">
+        Publish
+      </PublishingShortcut>
+      <Destination />
+    </MemoryRouter>
+  );
+  const view = render(renderAction(bootstrap));
+  const user = userEvent.setup();
+  await user.tab();
+  expect(screen.getByRole('link', { name: 'Publish' })).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(screen.getByTestId('path')).toHaveTextContent('/publishing');
+  for (const invalid of [
+    { ...bootstrap, navigation: [] },
+    { ...bootstrap, moduleConnections: {} },
+    { ...bootstrap, navigation: [navigation, navigation] },
+    {
+      ...bootstrap,
+      navigation: [{ ...navigation, featureState: 'DISABLED' as const }],
+    },
+  ]) {
+    view.rerender(renderAction(invalid));
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+  }
+});
+
+it('connects the legacy approval shortcut only when the inbox is available and the composition allows actions', () => {
+  const shortcut = (placeholder: boolean) => (
+    <MemoryRouter>
+      <DashboardActionsRenderer
+        component={{
+          code: 'actions',
+          typeCode: 'actions',
+          renderer: 'axis.component.dashboard-actions',
+          rendererContractVersion: 1,
+          rendererChannels: ['web'],
+          rendererDeprecated: false,
+          properties: { title: 'Actions', placeholder },
+          slot: 'quickActions',
+          index: 40,
+          components: [],
+        }}
+        actions={{
+          dashboard: {
+            employeeId: 'reviewer',
+            bootstrap,
+            accessToken: 'employee-token',
+            runtime,
+          },
+        }}
+      />
+    </MemoryRouter>
+  );
+  const view = render(shortcut(false));
+  expect(screen.getByRole('link', { name: 'Review approvals' })).toHaveAttribute(
+    'href',
+    '/process/tasks',
+  );
+  view.rerender(shortcut(true));
+  expect(screen.getByRole('button', { name: 'Review approvals' })).toBeDisabled();
 });

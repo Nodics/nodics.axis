@@ -173,8 +173,14 @@ not an owner operation, and sends no email, provisioning or authentication comma
 The failure screen uses generic browser recovery copy until owner copy is available.
 The sign-in invitation entry and the registration heading resolve the same
 published Axis translation when its source matches the current Profile title.
-Custom invitation text and the independently admitted recovery title remain the
-text supplied by Profile.
+The remaining account fields, verification messages and next actions consume the
+Profile contribution under `profile.employee-registration` or `profile.employee-recovery`.
+The field name is lowercase and its matching `.source` entry must reproduce the
+display text supplied by Profile, including any substituted password limits.
+Until Localization publishes a matching translation, the original text remains.
+Locale changes do not restart verification. Paths, submitted values, invitation
+subjects and enterprise hints are never translated. Application decisions remain
+in their separate presentation contract.
 `registrationUi.test.tsx` covers initial/failed discovery return without commands,
 while the existing verified handoff tests retain their enterprise-context checks.
 

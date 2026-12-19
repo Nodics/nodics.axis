@@ -829,6 +829,39 @@ describe('owner recovery diagnostics', () => {
     expect(retryWasteOutcome).not.toHaveBeenCalled();
   });
 
+  it('keeps a retryable notification read-only for a queue reader', async () => {
+    const context = await loadWasteOperationsContext({} as never);
+    vi.mocked(loadWasteOperationsContext).mockResolvedValue({
+      ...context,
+      canApprove: false,
+    });
+    const record = {
+      ...submission,
+      submissionStatus: 'REJECTED',
+      outcomeNotification: { status: 'PENDING', retryAllowed: true },
+    };
+    vi.mocked(loadWasteReviewDetail).mockResolvedValue(record);
+    vi.mocked(loadWasteReviewPage).mockResolvedValue({
+      contractVersion: 1,
+      items: [record],
+      total: 1,
+      page: 1,
+      limit: 25,
+      counts: {},
+    });
+    renderPage();
+    await userEvent
+      .setup()
+      .click(
+        await screen.findByRole('button', { name: 'Open details: Customer tablet' }),
+      );
+    expect(await screen.findByText(/PENDING/)).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Retry notification' }),
+    ).not.toBeInTheDocument();
+    expect(retryWasteOutcome).not.toHaveBeenCalled();
+  });
+
   it('retains the authorized pending diagnosis after one explicit notification retry and never retries automatically', async () => {
     const rejected = {
       ...submission,

@@ -1,5 +1,5 @@
 /** Promotion's protected aggregate consumer; exports exactly the same safe projection as the dashboard. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Autocomplete,
@@ -15,9 +15,12 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
+import { useAxisLocalization } from '../../localization/AxisLocalizationContext';
 import { invokeOperationalOwner } from '../shared/operationalOwnerClient';
 import {
+  acquisitionChannels,
   acquisitionReport,
+  type AcquisitionChannel,
   type AcquisitionReport,
   type AcquisitionReportSelection,
   type AcquisitionAggregate,
@@ -30,7 +33,7 @@ import { searchReportOffers, type ReportOfferOption } from './reportOfferLookup'
 export function CouponAcquisitionReportPanel(props: CouponWorkspaceProps) {
   const owner = useCouponWorkspace(props, 'reporting');
   if (!owner.allowed) return null;
-  if (!owner.workspace)
+  if (!owner.workspace || owner.pending)
     return (
       <Alert severity={owner.error ? 'error' : 'info'}>
         {owner.error || 'Loading owner workspace...'}
@@ -47,10 +50,8 @@ function Report({
   owner: ReturnType<typeof useCouponWorkspace>;
   workspace: CouponWorkspace;
 }) {
+  const { format } = useAxisLocalization();
   const [code, setCode] = useState(''),
-    [channel, setChannel] = useState(
-      workspace.reportChannels.length === 1 ? workspace.reportChannels[0]!.code : '',
-    ),
     [view, setView] = useState<'ISSUER' | 'REDEEMER'>('ISSUER'),
     [scopeType, setScopeType] =
       useState<AcquisitionReportSelection['scope']['type']>('ENTERPRISE'),
@@ -71,6 +72,73 @@ function Report({
     [selectedOffer, setSelectedOffer] = useState<ReportOfferOption | null>(null),
     [offersLoading, setOffersLoading] = useState(false),
     [offersError, setOffersError] = useState(false);
+  const selectedScope =
+    scopeType === 'ENTERPRISE' ? owner.configuration.enterpriseCode : scopeCode;
+  const lookup = useMemo(() => {
+    if (
+      !code ||
+      !/^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,127}$/.test(selectedScope) ||
+      (fromDate && toDate && fromDate >= toDate)
+    )
+      return null;
+    return {
+      configuration: owner.configuration,
+      promotionCode: code,
+      filters: {
+        view,
+        scopeType,
+        scopeCode: selectedScope,
+        fromDate: fromDate || null,
+        toDate: toDate || null,
+      },
+    };
+  }, [owner.configuration, code, view, scopeType, selectedScope, fromDate, toDate]);
+  const [discovery, setDiscovery] = useState<{
+    lookup: NonNullable<typeof lookup>;
+    choices: AcquisitionChannel[];
+    channel: string;
+    failed: boolean;
+  }>();
+  const current = discovery && discovery.lookup === lookup ? discovery : undefined;
+  const channel = current?.channel || '';
+  let channelFeedback: string | undefined;
+  if (current?.failed)
+    channelFeedback = format(
+      'promotion.report.channelsUnavailable',
+      'Channel choices could not be loaded.',
+    );
+  else if (current && current.choices.length === 0)
+    channelFeedback = format(
+      'promotion.report.noReportableActivity',
+      'No reportable activity for this selection.',
+    );
+  useEffect(() => {
+    if (!lookup) return;
+    const controller = new AbortController();
+    void invokeOperationalOwner(
+      lookup.configuration,
+      'promotion',
+      `/promotions/${encodeURIComponent(lookup.promotionCode)}/acquisition-report/channels`,
+      lookup.filters,
+      'POST',
+      { signal: controller.signal },
+    )
+      .then(acquisitionChannels)
+      .then((choices) => {
+        if (!controller.signal.aborted)
+          setDiscovery({
+            lookup,
+            choices,
+            channel: choices.length === 1 ? choices[0]!.code : '',
+            failed: false,
+          });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setDiscovery({ lookup, choices: [], channel: '', failed: true });
+      });
+    return () => controller.abort();
+  }, [lookup]);
   useEffect(() => {
     if (!offerOpen) return;
     const controller = new AbortController();
@@ -158,13 +226,17 @@ function Report({
           sx={{ minWidth: 160 }}
           label={l.channel}
           value={channel}
-          disabled={busy}
+          disabled={busy || !current?.choices.length}
+          error={current?.failed === true}
+          helperText={channelFeedback}
           onChange={(event) => {
-            setChannel(event.target.value);
+            if (!current?.choices.some((choice) => choice.code === event.target.value))
+              return;
+            setDiscovery({ ...current, channel: event.target.value });
             setReport(undefined);
           }}
         >
-          {workspace.reportChannels.map((choice) => (
+          {current?.choices.map((choice) => (
             <MenuItem key={choice.code} value={choice.code}>
               {choice.name}
             </MenuItem>

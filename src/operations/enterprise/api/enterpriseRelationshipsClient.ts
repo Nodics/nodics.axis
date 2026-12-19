@@ -1,21 +1,7 @@
-import {
-  selectModuleConnection,
-  type AxisAuthenticatedBootstrap,
-  type AxisModuleConnection,
-} from '../../../bootstrap/publicBootstrap';
-import {
-  loadWorkbenchRecords,
-  loadWorkbenchSchemas,
-} from '../../../workbench/api/workbenchClient';
-import type {
-  WorkbenchRecord,
-  WorkbenchRecordPage,
-  WorkbenchSchema,
-} from '../../../workbench/api/workbenchContracts';
-import {
-  resolveWorkbenchRecordSort,
-  schemaWithValidQueryCapabilities,
-} from '../../../workbench/workbenchRouteModel';
+import { type AxisAuthenticatedBootstrap } from '../../../bootstrap/publicBootstrap';
+import { loadWorkbenchSchemas } from '../../../workbench/api/workbenchClient';
+import type { WorkbenchRecord } from '../../../workbench/api/workbenchContracts';
+import { loadSchemaRecords, schemaKey } from '../../shared/relationshipSourcePages';
 import {
   loadCollectionCentreWorkspaceData,
   type CollectionCentreRecord,
@@ -99,65 +85,6 @@ export interface EnterpriseRelationshipData {
   };
 }
 
-function workbenchConnectionModuleName(schema: WorkbenchSchema): string {
-  return schema.connectionModuleName ?? schema.moduleName;
-}
-
-function schemaKey(moduleName: string, schemaName: string): string {
-  return `${moduleName}:${schemaName}`;
-}
-
-function findSchema(
-  schemas: readonly WorkbenchSchema[],
-  moduleName: string,
-  schemaName: string,
-): WorkbenchSchema | undefined {
-  return schemas.find(
-    (schema) => schema.moduleName === moduleName && schema.schemaName === schemaName,
-  );
-}
-
-function findSchemaConnection(
-  bootstrap: AxisAuthenticatedBootstrap,
-  schema: WorkbenchSchema,
-): AxisModuleConnection | undefined {
-  const moduleName = workbenchConnectionModuleName(schema);
-  const connections = bootstrap.moduleConnections[moduleName] ?? [];
-  return (
-    connections.find(
-      (connection) =>
-        connection.instanceId === schema.connectionInstanceId &&
-        ['UP', 'DEGRADED'].includes(connection.state),
-    ) ?? selectModuleConnection(bootstrap, moduleName)
-  );
-}
-
-function pageSizeForSchema(schema: WorkbenchSchema): number {
-  const maximum = schema.queryCapabilities.maximumPageSize;
-  const defaultSize = schema.queryCapabilities.defaultPageSize;
-  return Math.min(Math.max(defaultSize, 25), maximum, 100);
-}
-
-async function loadSchemaRecords(
-  bootstrap: AxisAuthenticatedBootstrap,
-  configuration: CollectionCentreWorkspaceConfiguration,
-  schemas: readonly WorkbenchSchema[],
-  moduleName: string,
-  schemaName: string,
-): Promise<WorkbenchRecordPage | undefined> {
-  const discovered = findSchema(schemas, moduleName, schemaName);
-  if (!discovered) return undefined;
-  const schema = schemaWithValidQueryCapabilities(discovered);
-  const connection = findSchemaConnection(bootstrap, schema);
-  if (!connection) return undefined;
-  return loadWorkbenchRecords(connection, schema, configuration, {
-    search: '',
-    pageNumber: 1,
-    pageSize: pageSizeForSchema(schema),
-    sort: resolveWorkbenchRecordSort(schema, undefined),
-  });
-}
-
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
@@ -202,15 +129,17 @@ function recordMatchesEnterprise(
 function linkedRecord(
   source: EnterpriseRelationshipSource,
   record: WorkbenchRecord,
+  enterpriseCode: string,
 ): EnterpriseLinkedRecord {
   return Object.freeze({
     source: source.source as EnterpriseLinkedRecord['source'],
     code: text(record.code),
     name: localizedText(record.name) || text(record.code),
     relationship:
-      refCode(record.vendorEnterpriseRef) || refCode(record.sellerEnterpriseRef)
+      associationCode(record, 'vendorEnterpriseRef') === enterpriseCode ||
+      associationCode(record, 'sellerEnterpriseRef') === enterpriseCode
         ? 'Marketplace vendor'
-        : refCode(record.issuerEnterpriseRef)
+        : associationCode(record, 'issuerEnterpriseRef') === enterpriseCode
           ? 'Issuer'
           : source.defaultRelationship,
     status: text(record.status),
@@ -227,8 +156,11 @@ export async function loadEnterpriseRelationshipData(
   const requestedEnterpriseCode = enterpriseCode.trim();
   const connections = activeConnections(bootstrap);
   const [collectionData, schemas] = await Promise.all([
-    loadCollectionCentreWorkspaceData(bootstrap, configuration),
-    loadWorkbenchSchemas(connections, configuration),
+    loadCollectionCentreWorkspaceData(bootstrap, configuration).catch(() => ({
+      records: [],
+      unavailableSources: ['wasteApi:wasteCollectionCentreSearch'],
+    })),
+    loadWorkbenchSchemas(connections, configuration).catch(() => []),
   ]);
   const pages = await Promise.all(
     enterpriseRelationshipSources.map((source) =>
@@ -254,12 +186,12 @@ export async function loadEnterpriseRelationshipData(
     .filter((record) =>
       recordMatchesEnterprise(record, promotionSource, requestedEnterpriseCode),
     )
-    .map((record) => linkedRecord(promotionSource, record));
+    .map((record) => linkedRecord(promotionSource, record, requestedEnterpriseCode));
   const coupons = (couponPage?.records ?? [])
     .filter((record) =>
       recordMatchesEnterprise(record, couponSource, requestedEnterpriseCode),
     )
-    .map((record) => linkedRecord(couponSource, record));
+    .map((record) => linkedRecord(couponSource, record, requestedEnterpriseCode));
   const unavailableSources = [
     enterprisePage ? undefined : schemaKey('profile', 'enterprise'),
     ...collectionData.unavailableSources,

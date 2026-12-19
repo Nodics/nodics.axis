@@ -13,10 +13,14 @@ export function envelopeData(value: unknown): unknown {
   const envelope = value as Record<string, unknown>;
   if (
     envelope.success === false ||
+    envelope.failed === true ||
+    envelope.acknowledged === false ||
+    ('data' in envelope && 'result' in envelope) ||
     envelope.error ||
     (envelope.code !== undefined &&
       (typeof envelope.code !== 'string' || envelope.code.startsWith('ERR_'))) ||
-    (Array.isArray(envelope.errors) && envelope.errors.length)
+    (envelope.errors !== undefined &&
+      (!Array.isArray(envelope.errors) || envelope.errors.length > 0))
   ) {
     throw new Error('Backend workspace response could not be confirmed');
   }

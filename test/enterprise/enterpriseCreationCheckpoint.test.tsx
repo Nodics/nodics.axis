@@ -491,6 +491,75 @@ describe('Enterprise creation routed remount', () => {
     },
   );
 
+  it('retains one business contact across remount and sends the native relationship only', async () => {
+    const selected = {
+      ...workspace,
+      tabs: workspace.tabs.map((tab) => ({
+        ...tab,
+        sections: tab.sections.map((item) =>
+          item.id !== 'create-enterprise'
+            ? item
+            : {
+                ...item,
+                fields: [
+                  ...(item.fields ?? []).map((field) =>
+                    field.name === 'adminEmail' ? { ...field, required: false } : field,
+                  ),
+                  {
+                    name: 'contacts',
+                    label: 'Business email contact',
+                    type: 'TEXT' as const,
+                    required: false,
+                    maximumLength: 128,
+                  },
+                ],
+              },
+        ),
+      })),
+    };
+    const checkpoint = new EnterpriseCreationCheckpoint();
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: { code: 'business', name: 'Example Repair', active: true },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const user = userEvent.setup();
+    const view = render(page(checkpoint, 1, selected));
+    await user.type(screen.getByLabelText(/^Enterprise code/), 'business');
+    await user.type(screen.getByLabelText(/^Enterprise name/), 'Example Repair');
+    const create = () =>
+      user.click(screen.getByRole('button', { name: 'Create enterprise' }));
+    await create();
+    expect(
+      screen.getByText(/Enter an administrator email or an existing/),
+    ).toBeVisible();
+    await user.type(screen.getByLabelText(/^Business email contact/), 'office');
+    await user.type(
+      screen.getByLabelText(/^Administrator email/),
+      'second@example.test',
+    );
+    await create();
+    expect(fetcher).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText(/^Administrator email/));
+    view.unmount();
+    render(page(checkpoint, 2, selected));
+    expect(screen.getByLabelText(/^Business email contact/)).toHaveValue('office');
+    await create();
+    expect(fetcher).toHaveBeenCalledOnce();
+    const requestBody = fetcher.mock.calls[0]?.[1]?.body;
+    if (typeof requestBody !== 'string')
+      throw new Error('Expected a Profile request body');
+    const body = JSON.parse(requestBody) as {
+      model: Record<string, unknown>;
+    };
+    expect(body.model.contacts).toEqual(['office']);
+    expect(body.model).not.toHaveProperty('adminEmail');
+    expect(body.model).not.toHaveProperty('tenant');
+  });
+
   it('acknowledges the saved descriptor-shaped Profile record without requiring tenantCode', async () => {
     const checkpoint = new EnterpriseCreationCheckpoint();
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
@@ -810,7 +879,7 @@ describe('Enterprise creation routed remount', () => {
                 name: 'Example Repair',
                 tenantCode: 'tenant',
               },
-              administrator: { email: values.adminEmail, status: 'READY' },
+              administrator: { email: values.adminEmail, status: 'REGISTERED' },
               setup: {
                 revision: 2,
                 state: 'COMPLETE',

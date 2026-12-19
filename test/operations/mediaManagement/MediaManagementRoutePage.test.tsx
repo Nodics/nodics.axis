@@ -1890,7 +1890,9 @@ describe('MediaManagementRoutePage', () => {
 
     expect((await screen.findAllByText('Home hero set')).length).toBeGreaterThan(0);
     expect(screen.getByText('Set variants')).toBeVisible();
-    expect(screen.getByText(/nMedia owns variant membership/i)).toBeVisible();
+    expect(
+      screen.getByText(/Adding a variant does not resize or convert the image/i),
+    ).toBeVisible();
     await waitFor(() => {
       expect(
         fetchMock.mock.calls.some(([input]) => {

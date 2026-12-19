@@ -299,6 +299,16 @@ afterEach(() => {
 });
 
 describe('AxisDashboardRoutePage', () => {
+  it('does not claim startup success when BackOffice supplied no startup report', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(response([])),
+    );
+    const partial = { ...bootstrap };
+    delete partial.startupValidation;
+    renderPageWithBootstrap(partial);
+    expect(await screen.findByText('Startup checks unavailable')).toBeInTheDocument();
+    expect(screen.queryByText('Startup checks are clear')).toBeNull();
+  });
   it('observes one owner report on demand, shows unverified loading and does not duplicate profile GETs', async () => {
     let complete!: (
       report: NonNullable<AxisAuthenticatedBootstrap['operationalReadiness']>,
@@ -358,6 +368,22 @@ describe('AxisDashboardRoutePage', () => {
           blockers: [],
           nextAction: 'Review the owner publication workspace.',
         },
+        {
+          key: 'runtimeCommunication',
+          title: 'Runtime status',
+          businessStatus: 'NEEDS_ATTENTION',
+          source: 'MODULE_REGISTRY',
+          ownerModule: 'nService',
+          route: '/system/modules',
+          blockers: [],
+          nextAction: 'Inspect the selected node.',
+          summary: {
+            configurationPropagation: {
+              nodes: [{ instanceId: 'alpha', state: 'RESTART_REQUIRED' }],
+              connections: [{ source: 'alpha', target: 'beta', state: 'DENIED' }],
+            },
+          },
+        },
       ],
     };
     await act(async () => {
@@ -375,6 +401,15 @@ describe('AxisDashboardRoutePage', () => {
     expect(
       screen.getByRole('button', { name: 'Expand Owner publication evidence' }),
     ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Expand Runtime communication needs attention',
+      }),
+    );
+    expect(screen.getByText('alpha')).toBeInTheDocument();
+    expect(screen.getByText('RESTART REQUIRED')).toBeInTheDocument();
+    expect(screen.getByText('alpha → beta')).toBeInTheDocument();
+    expect(screen.getByText('DENIED')).toBeInTheDocument();
     expect(screen.getByText('Online-ready sources').parentElement).toHaveTextContent(
       /2\s*\/\s*74/,
     );
@@ -692,8 +727,8 @@ describe('AxisDashboardRoutePage', () => {
     expect(screen.getByRole('button', { name: /Review Data/u })).toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: /Open Publishing/u })[0],
-    ).toBeInTheDocument();
-    expect(screen.getByText('Runtime communication is healthy')).toBeInTheDocument();
+    ).toBeDisabled();
+    expect(screen.getByText('Runtime communication')).toBeInTheDocument();
     expect(
       screen.getByText('Search and configuration controls are visible'),
     ).toBeInTheDocument();
@@ -984,7 +1019,7 @@ describe('AxisDashboardRoutePage', () => {
               state: 'NEEDS_ATTENTION',
               ownerModule: 'workflow',
               source: 'PUBLICATION_APPROVAL',
-              route: '/process/approval-queue',
+              route: '/process/tasks',
               blockerCount: 1,
               issueCodes: ['TASK_NOT_ACTIONABLE'],
               repairActions: [

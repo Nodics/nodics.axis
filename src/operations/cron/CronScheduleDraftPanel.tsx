@@ -16,6 +16,7 @@ import { ShellIcon } from '../../app/shell/ShellIcon';
 import type { CronJobClientConfiguration } from './api/cronJobClient';
 import { CronScheduleLifecyclePanel } from './CronScheduleLifecyclePanel';
 import {
+  confirmScheduleTarget,
   parseScheduleDraftCapability,
   parseScheduleDraftReceipt,
   parseScheduleDraftReview,
@@ -81,6 +82,15 @@ function ScheduleDraftSession({
 }: Props) {
   const [transport] = useState(() => ({ connection, configuration, sourceBinding }));
   const [capability, setCapability] = useState<ScheduleDraftCapability>();
+  const [reload, setReload] = useState(0);
+  const [proposal, setProposal] = useState({
+    code: '',
+    label: '',
+    triggerCode: '',
+    expression: '',
+  });
+  const [approvalConfirmed, setApprovalConfirmed] = useState(false);
+  const [inspectOnly, setInspectOnly] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [input, setInput] = useState<ScheduleDraftInput>({
     code: '',
@@ -126,14 +136,17 @@ function ScheduleDraftSession({
       controller.abort();
       pending.current?.abort();
     };
-  }, [transport]);
+  }, [transport, reload]);
   const copy = capability?.presentation;
   const target = capability?.targets.find((item) => item.code === input.targetCode);
-  const locked = busy || lifecycleHeld || commandsBlocked || outcome !== undefined;
+  const locked =
+    inspectOnly || busy || lifecycleHeld || commandsBlocked || outcome !== undefined;
   useEffect(() => {
-    onPendingChange?.(busy || lifecycleHeld || outcome === 'OUTCOME_UNKNOWN');
+    onPendingChange?.(
+      busy || inspectOnly || lifecycleHeld || outcome === 'OUTCOME_UNKNOWN',
+    );
     return () => onPendingChange?.(false);
-  }, [busy, lifecycleHeld, outcome, onPendingChange]);
+  }, [busy, inspectOnly, lifecycleHeld, outcome, onPendingChange]);
   useEffect(() => {
     onControlsAvailable?.(!unavailable && Boolean(capability?.lifecycle));
     return () => onControlsAvailable?.(false);
@@ -219,6 +232,45 @@ function ScheduleDraftSession({
     }
   }
 
+  /** No automatic write retry. An approval neither creates a schedule nor activates one. */
+  async function approveTarget() {
+    if (
+      pending.current ||
+      !capability?.approvalScope ||
+      !approvalConfirmed ||
+      commandsBlocked ||
+      lifecycleHeld ||
+      busy ||
+      navigator.onLine === false
+    )
+      return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    try {
+      await confirmScheduleTarget(
+        transport.connection,
+        transport.configuration,
+        capability.approvalScope,
+        proposal,
+        inspectOnly,
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      setInspectOnly(false);
+      setApprovalConfirmed(false);
+      setCapability(undefined);
+      setReload((value) => value + 1);
+    } catch {
+      if (!controller.signal.aborted) setInspectOnly(true);
+    } finally {
+      if (!controller.signal.aborted) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
+  }
+
   if (unavailable)
     return <Alert severity="warning">Schedule service unavailable.</Alert>;
   if (!copy || !capability) return null;
@@ -227,6 +279,67 @@ function ScheduleDraftSession({
       <Typography component="h2" variant="h5">
         {copy.title}
       </Typography>
+      {!sourceBinding &&
+        !existingSelection &&
+        capability.targets.length === 0 &&
+        capability.approvalScope && (
+          <Stack spacing={2}>
+            <Typography>
+              Approve a first target for {configuration.enterpriseCode} on{' '}
+              {capability.approvalScope.node}. Use the exact Process trigger and timing
+              from its owner. Approval does not create or start a schedule.
+            </Typography>
+            {(
+              [
+                ['code', 'Target reference'],
+                ['label', 'Schedule label'],
+                ['triggerCode', 'Process trigger reference'],
+                ['expression', 'Approved cron expression'],
+              ] as const
+            ).map(([key, label]) => (
+              <TextField
+                key={key}
+                label={label}
+                value={proposal[key]}
+                disabled={locked}
+                onChange={(event) => {
+                  setProposal({ ...proposal, [key]: event.target.value });
+                  setApprovalConfirmed(false);
+                }}
+              />
+            ))}
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={approvalConfirmed}
+                  disabled={locked}
+                  onChange={(event) => setApprovalConfirmed(event.target.checked)}
+                />
+              }
+              label="I reviewed the trigger, timing and destination"
+            />
+            {inspectOnly && (
+              <Alert severity="warning">
+                Approval is unconfirmed. Check the original target before taking further
+                action.
+              </Alert>
+            )}
+            <Button
+              disabled={
+                !approvalConfirmed ||
+                busy ||
+                lifecycleHeld ||
+                commandsBlocked ||
+                Object.values(proposal).some((value) => !value.trim())
+              }
+              onClick={() => {
+                void approveTarget();
+              }}
+            >
+              {inspectOnly ? 'Check original target' : 'Approve schedule target'}
+            </Button>
+          </Stack>
+        )}
       {capability.targets.length === 0 ? (
         <Alert severity="info">{copy.empty}</Alert>
       ) : (

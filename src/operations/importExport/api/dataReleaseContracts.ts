@@ -31,6 +31,7 @@ export interface DataRelease extends DataCatalogueObservation {
   readonly checksum: string;
   readonly invalidReason?: string;
   readonly installedVersion?: string;
+  readonly installedChecksum?: string;
   readonly installedAt?: string;
   readonly lastAttemptAt?: string;
   readonly lastRunId?: string;
@@ -96,6 +97,7 @@ export interface DataReleaseRecoveryOffer {
 }
 
 export interface DataReleasePlan {
+  readonly expectedChecksums?: Readonly<Record<string, string>>;
   readonly recoverOwnedMembers?: DataReleaseRecoveryCommand;
   readonly continuation?: boolean | undefined;
   readonly executionCode?: string | undefined;
@@ -113,7 +115,19 @@ export type DataReleaseDryRunOperation =
   | 'BLOCKED'
   | 'WAIT';
 
+/** Advisory counts from one owner read of an exact release. Never an installation receipt. */
+export interface DataReleaseRecordPreview {
+  readonly version: string;
+  readonly checksum: string;
+  readonly total: number;
+  readonly create: number;
+  readonly update: number;
+  readonly skip: number;
+  readonly error: number;
+}
+
 export interface DataReleaseDryRunOutcome {
+  readonly recordPreview?: DataReleaseRecordPreview | undefined;
   readonly releaseCode?: string | undefined;
   readonly displayName: string;
   readonly moduleName: string;
@@ -174,11 +188,18 @@ export interface DataReleasePlanIdentity {
 /** Owner-defined plan membership for response correlation; never browser import authority. */
 export interface DataReleaseOperationSelection {
   readonly contractVersion: 1;
+  readonly dependencies?: readonly {
+    readonly releaseCode: string;
+    readonly requires: readonly string[];
+  }[];
   readonly requestedReleaseCodes: readonly string[];
   readonly prerequisites: readonly DataReleasePlanIdentity[];
 }
 
+export type PreparationStepStatus = 'PENDING' | 'RUNNING' | 'SKIPPED' | 'COMPLETED';
+
 export interface DataReleaseExecution {
+  readonly stepStates?: readonly PreparationStepStatus[];
   readonly ownerRecovery?: DataReleaseRecoveryOffer;
   readonly code: string;
   readonly status: 'READY' | 'RUNNING' | 'UNCERTAIN' | 'COMPLETED';

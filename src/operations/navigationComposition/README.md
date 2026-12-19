@@ -43,3 +43,16 @@ Backend details remain in Platform BackOffice's navigation-composition contracts
 Before lifecycle decisions, Axis reads fresh authoring metadata once and displays version/draft state. Stage and available-action hints come from BackOffice; each command carries the exact reviewed version/checksum and draft ID. A command failure disables further decisions until explicit Refresh lifecycle; commands never retry. Success reads the next owner stage without automatically executing it. Rollback to MODULE_DEFAULTS restores the live owner fallback. Late reads are retired with the employee/connection scope. Customize presentation around this typed client, never derive a revision, grant an action or freeze module defaults in project configuration. Focused tests cover the reviewed revision, separate approval/publication, unavailable status and manual recovery.
 
 Preview and Create draft first read and validate the native snapshot DTO. The normalized navigation projection used for rendering is not a lossless owner candidate. This read introduces no editor, grant or automatic command; the one subsequent command still carries the original reviewed lifecycle precondition.
+
+### Matching the decision
+
+Axis checks the returned Enterprise and tenant against the current workspace
+and checks the project when supplied. Preview and draft creation require the
+snapshot read operation and the checksum observed during lifecycle inspection.
+Changing the workspace while that read is pending retires the command.
+
+Every mutation advances the observed version once. Submission, approval and
+publication must return the reviewed draft identity and checksum. Historical
+rollback confirms the selected checksum. A return to module defaults uses the
+current owner projection. On a mismatch refresh the lifecycle and inspect the
+state before deciding whether any action remains.

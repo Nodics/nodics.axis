@@ -57,6 +57,8 @@ const copy = {
   detailCount: 'Details selected ({count})',
   save: 'Save for later',
   approve: 'Approve and prepare',
+  restore: 'Review previous selection',
+  restoreGuide: 'Copy the previous selection into a draft?',
   retire: 'Retire knowledge base',
   retireGuide: 'Retiring permanently takes this knowledge base out of use.',
   activate: 'Make available',
@@ -102,7 +104,7 @@ const copy = {
     'We could not confirm your last action. Check the latest status before trying again.',
 };
 
-function setup({ loseApprovalResponse = false } = {}) {
+function setup({ loseApprovalResponse = false, previous = false } = {}) {
   const selection = { moduleName: 'locationType', publication: 'OPERATIONAL' };
   const code = 'ckb-12345678-1234-1234-1234-123456789012';
   const draft = {
@@ -114,7 +116,19 @@ function setup({ loseApprovalResponse = false } = {}) {
   };
   const commands: unknown[] = [];
   const digest = 'a'.repeat(64);
-  let current: Record<string, unknown> | undefined;
+  let current: Record<string, unknown> | undefined = previous
+    ? {
+        code,
+        draft,
+        revision: 5,
+        approvedRevision: 4,
+        previousApprovedRevision: 2,
+        state: 'READY',
+        enabled: false,
+        approvedSourceCount: 2,
+        hasDraftChanges: false,
+      }
+    : undefined;
   const fetch = vi.fn(async (url: URL, options: RequestInit) => {
     const request = url.pathname;
     const readCommand = async (): Promise<Record<string, unknown>> => {
@@ -147,16 +161,24 @@ function setup({ loseApprovalResponse = false } = {}) {
     } else if (request.endsWith('/draft')) {
       const body = await readCommand();
       commands.push(body);
-      current = {
-        code,
-        draft: body.draft,
-        revision: 1,
-        approvedRevision: null,
-        state: 'DRAFT',
-        enabled: false,
-        approvedSourceCount: 0,
-        hasDraftChanges: false,
-      };
+      current = body.restoreApprovedRevision
+        ? {
+            ...current,
+            revision: 6,
+            draft: { ...draft, sources: draft.sources.slice(0, 1) },
+            previousApprovedRevision: undefined,
+            hasDraftChanges: true,
+          }
+        : {
+            code,
+            draft: body.draft,
+            revision: 1,
+            approvedRevision: null,
+            state: 'DRAFT',
+            enabled: false,
+            approvedSourceCount: 0,
+            hasDraftChanges: false,
+          };
       data = current;
     } else if (request.endsWith('/approve')) {
       commands.push(await readCommand());
@@ -415,4 +437,21 @@ it('aborts source discovery and discards pending owner replies when the authenti
   expect(signalRead.mock.calls[0]![1].aborted).toBe(false);
   view.unmount();
   expect(signalRead.mock.calls[0]![1].aborted).toBe(true);
+});
+
+it('copies only the prior revision into a paused draft and leaves approval separate', async () => {
+  const { client, commands, code, draft } = setup({ previous: true });
+  render(<KnowledgeBasesPanel client={client} />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByText(draft.name));
+  await user.click(await screen.findByRole('button', { name: copy.restore }));
+  expect(screen.getByText(copy.restoreGuide)).toBeVisible();
+  expect(commands).toEqual([]);
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: copy.confirm }),
+  );
+  expect(await screen.findByText(copy.saved)).toBeVisible();
+  expect(await screen.findByRole('button', { name: copy.reviewSaved })).toBeVisible();
+  expect(screen.queryByRole('button', { name: copy.restore })).toBeNull();
+  expect(commands).toEqual([{ code, revision: 5, restoreApprovedRevision: 2 }]);
 });

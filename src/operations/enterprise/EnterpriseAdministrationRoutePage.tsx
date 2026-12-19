@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import { ShellIcon } from '../../app/shell/ShellIcon';
 import { WorkspaceContainer } from '../../app/shell/ShellPrimitives';
+import { ApplicationAccess } from './ApplicationAccess';
 import { EnterpriseConsentStampRepairRoutePage } from './EnterpriseConsentStampRepairRoutePage';
 import type { AxisAuthenticatedBootstrap } from '../../bootstrap/publicBootstrap';
 import type { AxisRuntimeConfig } from '../../runtime/runtimeConfig';
@@ -54,7 +55,7 @@ export function EnterpriseAdministrationRoutePage({
   if (
     !target ||
     !/^[A-Za-z0-9_.:-]{1,128}$/.test(target) ||
-    !['consent', 'stamp-repair'].includes(task || '')
+    !['consent', 'stamp-repair', 'applications'].includes(task || '')
   )
     return (
       <WorkspaceContainer>
@@ -68,7 +69,7 @@ export function EnterpriseAdministrationRoutePage({
           value={task}
           variant="fullWidth"
           onChange={(_event, next: string) => {
-            if (!['consent', 'stamp-repair'].includes(next)) return;
+            if (!['consent', 'stamp-repair', 'applications'].includes(next)) return;
             const selected = new URLSearchParams(location.search);
             selected.set('task', next);
             void navigate({ pathname: location.pathname, search: selected.toString() });
@@ -86,8 +87,19 @@ export function EnterpriseAdministrationRoutePage({
             wrapped
             sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
           />
+          <Tab value="applications" label="Customer access" wrapped />
         </Tabs>
-        {task === 'stamp-repair' ? (
+        {task === 'applications' ? (
+          <ApplicationAccess
+            key={JSON.stringify([
+              target,
+              props.runtime.enterpriseCode,
+              props.bootstrap.tenantCode,
+            ])}
+            {...props}
+            target={target}
+          />
+        ) : task === 'stamp-repair' ? (
           <EnterpriseConsentStampRepairRoutePage
             {...props}
             target={target}

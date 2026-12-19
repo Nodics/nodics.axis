@@ -44,10 +44,13 @@ const placement: experience.GuidedExperiencePlacement = {
   rendererKey: 'hero',
   contractVersion: 0,
   priority: 20,
+  specificity: 7,
   revision: 4,
   locale: 'en',
   channel: 'web',
 };
+const unrestricted = { ...placement, code: 'overlap', specificity: 3 };
+delete unrestricted.locale;
 const inspection: experience.GuidedExperienceInspection = {
   catalogCode: 'catalog',
   siteCode: 'site',
@@ -64,7 +67,7 @@ const inspection: experience.GuidedExperienceInspection = {
   ],
   components: [{ code: 'hero', label: 'Welcome' }],
   placements: [placement],
-  competingPlacements: [placement, { ...placement, code: 'overlap' }],
+  competingPlacements: [placement, unrestricted],
   presentation: { targetHelp: 'Choose an existing configured target.' },
 };
 async function setup(value = inspection) {
@@ -127,6 +130,8 @@ afterEach(() => vi.restoreAllMocks());
 it('requires distinct priority and explicit confirmation, then holds an unknown write until owner inspection', async () => {
   const { user, inspect, save } = await setup();
   expect(screen.getByText(/Choose a distinct priority before saving/)).toBeVisible();
+  expect(screen.getByText(/Target specificity 3/)).toBeVisible();
+  expect(screen.getByText(/More specific placements appear first/)).toBeVisible();
   expect(
     screen.getByRole('button', { name: 'Review placement changes' }),
   ).toBeDisabled();

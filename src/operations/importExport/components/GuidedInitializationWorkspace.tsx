@@ -13,6 +13,9 @@ import type { InitializationProfile } from '../api/dataReleaseContracts';
 import { dataCatalogueRuntimeLabel } from '../api/dataCatalogueSources';
 import {
   isInstallableStatus,
+  initializationProfileCurrent,
+  ownerReleaseKey,
+  releaseDisabledReason,
   initializationProfileKey as profileKey,
   typeCopy,
   type ImportExportArea,
@@ -26,6 +29,7 @@ interface Props {
   readonly operationError?:
     | { readonly profileKey: string; readonly message: string }
     | undefined;
+  readonly unverifiedKey?: string | undefined;
   readonly operationPendingKey?: string | undefined;
   readonly operationPendingMode?: 'validate' | 'install' | undefined;
   readonly successMessage?:
@@ -36,13 +40,6 @@ interface Props {
     mode: 'validate' | 'install',
   ) => void;
   readonly onOpenArea?: ((area: ImportExportArea) => void) | undefined;
-}
-
-function profileRequiresAction(profile: InitializationProfile): boolean {
-  if (profile.status !== 'CURRENT') return true;
-  return profile.steps
-    .flatMap((step) => step.releases)
-    .some((release) => isInstallableStatus(release.status));
 }
 
 function compareProfiles(
@@ -78,9 +75,8 @@ export function GuidedInitializationWorkspace(props: Props) {
               No guided setup profile is available
             </Typography>
             <Typography color="text.secondary">
-              Guided setup appears only when an active import runtime publishes a
-              deterministic initialization profile. You can still review and install
-              available release data from the data tabs.
+              No setup plan is available for your current access. You can still review
+              and install available release data from the data tabs.
             </Typography>
           </Stack>
           <Box
@@ -106,12 +102,15 @@ export function GuidedInitializationWorkspace(props: Props) {
             ))}
           </Box>
           <Alert severity="info" variant="outlined">
-            If a guided profile is expected, confirm the Staged import service is active
-            and its data-release configuration contains enabled initialization profiles.
+            If an expected plan is missing, ask your administrator to check the service
+            providing it and your access to that service.
           </Alert>
         </Stack>
       </Paper>
     );
+  const profileRequiresAction = (profile: InitializationProfile) =>
+    props.unverifiedKey === profileKey(profile) ||
+    !initializationProfileCurrent(profile);
   const groupedProfiles = [
     {
       id: 'needs-action',
@@ -134,6 +133,9 @@ export function GuidedInitializationWorkspace(props: Props) {
   const renderProfileCard = (profile: InitializationProfile) => {
     const key = profileKey(profile);
     const isPending = props.operationPendingKey === key;
+    const unavailable =
+      profile.blocked || profile.status === 'BLOCKED' || profile.status === 'RUNNING';
+    const confirmed = !profileRequiresAction(profile);
     const installable = profile.steps
       .flatMap((step) => step.releases)
       .filter((release) => isInstallableStatus(release.status)).length;
@@ -154,15 +156,13 @@ export function GuidedInitializationWorkspace(props: Props) {
               {profile.label}
             </Typography>
             <Chip
-              label={profile.status.replaceAll('_', ' ')}
-              size="small"
-              color={
-                profile.status === 'CURRENT'
-                  ? 'success'
-                  : profile.blocked
-                    ? 'error'
-                    : 'default'
+              label={
+                profile.status === 'CURRENT' && !confirmed
+                  ? 'Unverified'
+                  : profile.status.replaceAll('_', ' ')
               }
+              size="small"
+              color={confirmed ? 'success' : profile.blocked ? 'error' : 'default'}
             />
             {dataCatalogueRuntimeLabel(profile) || profile.destinationRole ? (
               <Chip
@@ -177,21 +177,50 @@ export function GuidedInitializationWorkspace(props: Props) {
           </Stack>
           <Typography color="text.secondary">{profile.description}</Typography>
           {profile.steps.map((step) => (
-            <Typography key={`${profile.profileCode}:${step.order}`} variant="body2">
-              {step.order}. {typeCopy[step.dataType].label}: {step.releases.length}{' '}
-              release(s),{' '}
-              {step.releases.filter((release) => release.status === 'CURRENT').length}{' '}
-              current
-            </Typography>
+            <Stack key={step.order} spacing={1}>
+              <Typography variant="body2">
+                {step.order}. {typeCopy[step.dataType].label}: {step.releases.length}{' '}
+                release(s),{' '}
+                {step.releases.filter((release) => release.status === 'CURRENT').length}{' '}
+                current
+              </Typography>
+              {step.releases.map((release) => {
+                if (
+                  ![
+                    'INVALID_RELEASE',
+                    'DOWNGRADE_AVAILABLE',
+                    'FAILED',
+                    'RUNNING',
+                  ].includes(release.status)
+                )
+                  return null;
+                const blocker = release.readiness?.blockers[0];
+                return (
+                  <Alert
+                    key={ownerReleaseKey(release)}
+                    severity={release.status === 'RUNNING' ? 'info' : 'warning'}
+                  >
+                    <Typography variant="subtitle2">{release.displayName}</Typography>
+                    {blocker?.message ?? releaseDisabledReason(release)}
+                    {release.installedVersion ? (
+                      <Typography variant="body2">
+                        Installed {release.installedVersion} · Available{' '}
+                        {release.version}
+                      </Typography>
+                    ) : null}
+                    <Typography variant="body2">
+                      {blocker?.action ?? release.readiness?.nextAction}
+                    </Typography>
+                  </Alert>
+                );
+              })}
+            </Stack>
           ))}
-          {profile.status === 'CURRENT' ? (
+          {confirmed ? (
             <Alert severity="success">{profile.completionMessage}</Alert>
           ) : null}
           {props.successMessage?.profileKey === key &&
-          !(
-            profile.status === 'CURRENT' &&
-            props.successMessage.message === profile.completionMessage
-          ) ? (
+          !(confirmed && props.successMessage.message === profile.completionMessage) ? (
             <Alert severity="success">{props.successMessage.message}</Alert>
           ) : null}
           {props.operationError?.profileKey === key ? (
@@ -207,7 +236,7 @@ export function GuidedInitializationWorkspace(props: Props) {
             <Button
               disabled={
                 props.operationIsPending ||
-                profile.blocked ||
+                unavailable ||
                 !profile.allowedActions?.includes('validate')
               }
               onClick={() => props.onRun(profile, 'validate')}
@@ -220,7 +249,7 @@ export function GuidedInitializationWorkspace(props: Props) {
             <Button
               disabled={
                 props.operationIsPending ||
-                profile.blocked ||
+                unavailable ||
                 installable === 0 ||
                 !profile.allowedActions?.includes('install')
               }

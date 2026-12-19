@@ -3,10 +3,12 @@ import { observeEmployeeSessionResponse } from '../../../auth/employeeSessionEve
 import type {
   DataRelease,
   DataReleaseDryRunOperation,
+  DataReleaseRecordPreview,
   DataReleaseDryRunSummary,
   DataReleaseReadiness,
   DataReleaseOperationResult,
   DataReleaseExecution,
+  PreparationStepStatus,
   DataReleaseRecoveryOffer,
   DataReleaseOperationSelection,
   DataReleasePlan,
@@ -247,6 +249,7 @@ function parseRelease(value: unknown): DataRelease {
     invalidReason: optionalText(source.invalidReason),
     parentModule: optionalText(source.parentModule),
     installedVersion: optionalText(source.installedVersion),
+    installedChecksum: optionalText(source.installedChecksum),
     installedAt: optionalText(source.installedAt),
     lastAttemptAt: optionalText(source.lastAttemptAt),
     lastRunId: optionalText(source.lastRunId),
@@ -263,7 +266,76 @@ function parseRelease(value: unknown): DataRelease {
   );
 }
 
-function parseDryRunSummary(value: unknown): DataReleaseDryRunSummary | undefined {
+/** A successful HTTP response can still carry a refused owner prerequisite. */
+function verifyPreflight(value: Record<string, unknown>): void {
+  if (value.validation !== undefined) {
+    const validation = record(value.validation, 'Import validation');
+    if (validation.validationOnly !== true || validation.importExecuted !== false)
+      throw new Error(
+        'Unable to verify validation-only status. Review import history.',
+      );
+    if (validation.ready !== true)
+      throw new Error(
+        optionalText(validation.reason) ??
+          'The owner requires additional preparation before import.',
+      );
+  }
+  if (value.dryRun !== undefined) {
+    const summary = record(value.dryRun, 'Data release dry-run summary');
+    if (
+      summary.validationOnly !== true ||
+      summary.importExecuted !== false ||
+      summary.tenant !== value.tenant ||
+      summary.dataType !== value.dataType ||
+      !Array.isArray(value.releases) ||
+      summary.totalReleases !== value.releases.length
+    )
+      throw new Error(
+        'The validation preview does not match the owner response. Review import history.',
+      );
+  }
+}
+
+function parseRecordPreview(
+  value: unknown,
+  release: DataRelease | undefined,
+): DataReleaseRecordPreview {
+  const source = record(value, 'Record preview');
+  const count = (key: string): number => {
+    const n = source[key];
+    if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0)
+      throw new Error('The record preview contains an invalid count.');
+    return n;
+  };
+  const total = count('total'),
+    create = count('create'),
+    update = count('update'),
+    skip = count('skip'),
+    error = count('error');
+  if (
+    !release ||
+    source.version !== release.version ||
+    source.checksum !== release.checksum ||
+    !/^[a-f0-9]{64}$/u.test(release.checksum) ||
+    total === 0 ||
+    create + update + skip + error !== total
+  )
+    throw new Error('The record preview does not match the selected release.');
+  return Object.freeze({
+    version: release.version,
+    checksum: release.checksum,
+    total,
+    create,
+    update,
+    skip,
+    error,
+  });
+}
+
+function parseDryRunSummary(
+  value: unknown,
+  releases: readonly DataRelease[],
+): DataReleaseDryRunSummary | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined;
   }
@@ -361,7 +433,36 @@ function parseDryRunSummary(value: unknown): DataReleaseDryRunSummary | undefine
         },
         20,
       );
+      let recordPreview: DataReleaseRecordPreview | undefined;
+      if (outcome.recordPreview !== undefined) {
+        const matches = releases.filter(
+          (item) => item.releaseCode && item.releaseCode === outcome.releaseCode,
+        );
+        const selected = matches.length === 1 ? matches[0] : undefined;
+        if (
+          !selected ||
+          selected.dataType !== dataType ||
+          selected.moduleName !== outcome.moduleName ||
+          selected.status !== status ||
+          !(
+            (status === 'NOT_INSTALLED' && operation === 'INSTALL') ||
+            (status === 'UPDATE_AVAILABLE' && operation === 'UPDATE') ||
+            (status === 'FAILED' && operation === 'RETRY')
+          ) ||
+          !Array.isArray(source.outcomes) ||
+          source.outcomes.filter(
+            (entry: unknown) =>
+              typeof entry === 'object' &&
+              entry !== null &&
+              'releaseCode' in entry &&
+              entry.releaseCode === selected.releaseCode,
+          ).length !== 1
+        )
+          throw new Error('The record preview has no unique executable release.');
+        recordPreview = parseRecordPreview(outcome.recordPreview, selected);
+      }
       return Object.freeze({
+        ...(recordPreview ? { recordPreview } : {}),
         ...(optionalText(outcome.releaseCode)
           ? { releaseCode: optionalText(outcome.releaseCode) }
           : {}),
@@ -376,6 +477,31 @@ function parseDryRunSummary(value: unknown): DataReleaseDryRunSummary | undefine
     },
     256,
   );
+  // Check the owner totals against its outcomes without inferring record edits.
+  const operations = {
+    install: 'INSTALL',
+    update: 'UPDATE',
+    retry: 'RETRY',
+    skip: 'SKIP_CURRENT',
+    blocked: 'BLOCKED',
+    wait: 'WAIT',
+  } as const;
+  if (
+    !outcomes ||
+    outcomes.length !== source.totalReleases ||
+    Object.entries(operations).some(
+      ([key, operation]) =>
+        summarySource[key] !==
+        outcomes.filter((outcome) => outcome.operation === operation).length,
+    ) ||
+    summarySource.skip !== source.alreadyCurrent ||
+    summarySource.blocked !== source.blockedReleases ||
+    source.executableReleases !==
+      outcomes.filter((outcome) =>
+        ['INSTALL', 'UPDATE', 'RETRY'].includes(outcome.operation),
+      ).length
+  )
+    throw new Error('The owner preview counts do not match the release outcomes.');
   return Object.freeze({
     mode: 'VALIDATE',
     validationOnly: source.validationOnly === true,
@@ -862,6 +988,12 @@ export async function runInitializationProfile(
   const operationMode = text(value.mode, 'Initialization profile operation mode');
   if (!['VALIDATE', 'INSTALL'].includes(operationMode))
     throw new Error('Initialization profile operation mode is invalid');
+  if (mode === 'validate' && value.results !== undefined) {
+    if (!Array.isArray(value.results))
+      throw new Error('Initialization validation results are invalid.');
+    for (const result of value.results)
+      verifyPreflight(record(result, 'Initialization validation step'));
+  }
   return Object.freeze({
     profileCode: text(value.profileCode, 'Initialization profile operation code'),
     mode: operationMode as 'VALIDATE' | 'INSTALL',
@@ -1349,7 +1481,44 @@ function parseOperationSelection(
     seen.add(releaseCode);
     return Object.freeze({ releaseCode, moduleName, dataType, version, checksum });
   });
+  // The owner returns dependency-first order. Only earlier, local identities may be referenced.
+  let dependencies: DataReleaseOperationSelection['dependencies'];
+  if (selection.dependencies !== undefined) {
+    if (
+      !Array.isArray(selection.dependencies) ||
+      selection.dependencies.length !== seen.size
+    )
+      return fail();
+    const prior = new Set<string>();
+    const reachable = new Set(requested);
+    dependencies = Object.freeze(
+      selection.dependencies.map((value) => {
+        const node = record(value, 'Release dependency');
+        const releaseCode = text(node.releaseCode, 'Release code');
+        if (
+          !seen.has(releaseCode) ||
+          prior.has(releaseCode) ||
+          !Array.isArray(node.requires) ||
+          node.requires.length > prior.size
+        )
+          return fail();
+        const requires = node.requires.map((value) => text(value, 'Required release'));
+        if (
+          requires.some((code) => !prior.has(code)) ||
+          new Set(requires).size !== requires.length
+        )
+          return fail();
+        prior.add(releaseCode);
+        return Object.freeze({ releaseCode, requires: Object.freeze(requires) });
+      }),
+    );
+    for (const node of [...dependencies].reverse()) {
+      if (!reachable.has(node.releaseCode)) return fail();
+      node.requires.forEach((code) => reachable.add(code));
+    }
+  }
   return Object.freeze({
+    ...(dependencies ? { dependencies } : {}),
     contractVersion: 1,
     requestedReleaseCodes: Object.freeze(requested),
     prerequisites: Object.freeze(prerequisites),
@@ -1377,7 +1546,9 @@ async function executeRequest(
   if (!types.has(dataType) || !Array.isArray(value.releases)) {
     throw new Error('Data release operation is incompatible');
   }
+  if (path.endsWith('/validate')) verifyPreflight(value);
   const selection = parseOperationSelection(value.selection, dataType);
+  const releases = Object.freeze(value.releases.map(parseRelease));
   const result: DataReleaseOperationResult = {
     ...(selection ? { selection } : {}),
     ...(value.execution
@@ -1385,8 +1556,10 @@ async function executeRequest(
       : {}),
     dataType,
     tenant: text(value.tenant, 'Tenant'),
-    releases: Object.freeze(value.releases.map(parseRelease)),
-    dryRun: parseDryRunSummary(value.dryRun),
+    releases,
+    dryRun: path.endsWith('/validate')
+      ? parseDryRunSummary(value.dryRun, releases)
+      : undefined,
   };
   const importRun = optionalText(value.importRun);
   return Object.freeze(importRun ? { ...result, importRun } : result);
@@ -1475,9 +1648,10 @@ function parseRecoveryOffer(
     expectedExecutionRevision,
     expectedInstallationRevision,
   } = command as Record<string, unknown>;
+  const running = execution.stepStates?.indexOf('RUNNING') ?? -1;
   const step =
-    Array.isArray(steps) && steps.length === execution.total
-      ? (steps[execution.completed] as Record<string, unknown> | undefined)
+    Array.isArray(steps) && running >= 0
+      ? (steps[running] as Record<string, unknown> | undefined)
       : undefined;
   const digest = /^[a-f0-9]{64}$/;
   if (
@@ -1487,7 +1661,7 @@ function parseRecoveryOffer(
     step.checksum !== checksum ||
     Object.keys(command).length !== 6 ||
     typeof releaseCode !== 'string' ||
-    releaseCode !== execution.releaseCodes[execution.completed] ||
+    releaseCode !== execution.releaseCodes[running] ||
     step.version !== execution.expectedReleases[releaseCode] ||
     planHash !== execution.planHash ||
     expectedExecutionRevision !== execution.revision ||
@@ -1516,6 +1690,51 @@ function parseRecoveryOffer(
 }
 
 /** Parses durable, original-actor execution evidence without deriving owner authority. */
+function preparationStepStates(
+  steps: unknown,
+  keys: readonly string[],
+  versions: Record<string, unknown>,
+  completed: number,
+  state: string,
+): readonly PreparationStepStatus[] | undefined {
+  if (!Array.isArray(steps) || steps.length !== keys.length) return undefined;
+  const states: PreparationStepStatus[] = [];
+  let unsettled = false;
+  for (const [index, entry] of steps.entries()) {
+    if (!entry || typeof entry !== 'object') return undefined;
+    const step = entry as Record<string, unknown>;
+    const key = keys[index];
+    const status = step.status;
+    if (
+      !key ||
+      step.releaseCode !== key ||
+      step.version !== versions[key] ||
+      typeof step.checksum !== 'string' ||
+      !/^[a-f0-9]{64}$/u.test(step.checksum) ||
+      (status !== 'PENDING' &&
+        status !== 'RUNNING' &&
+        status !== 'COMPLETED' &&
+        status !== 'SKIPPED')
+    )
+      return undefined;
+    if (status !== 'SKIPPED') {
+      if (unsettled && status !== 'PENDING') return undefined;
+      if (status !== 'COMPLETED') unsettled = true;
+    }
+    states.push(status);
+  }
+  const running = states.includes('RUNNING');
+  if (
+    states.filter((item) => item === 'SKIPPED' || item === 'COMPLETED').length !==
+      completed ||
+    (state === 'COMPLETED') === unsettled ||
+    running !== (state === 'RUNNING' || state === 'UNCERTAIN')
+  )
+    return undefined;
+  return Object.freeze(states);
+}
+
+/** Keep older aggregate receipts inspectable. Only an internally consistent owner plan can offer a command. */
 export function parseDataReleaseExecution(value: unknown): DataReleaseExecution {
   const source = record(value, 'Recorded preparation');
   const code = text(source.code, 'Preparation code');
@@ -1557,7 +1776,15 @@ export function parseDataReleaseExecution(value: unknown): DataReleaseExecution 
     source.nextAction.length > 512
   )
     throw new Error('Recorded preparation evidence is incompatible');
+  const stepStates = preparationStepStates(
+    source.steps,
+    keys as string[],
+    versions,
+    Number(source.completed),
+    state,
+  );
   const execution: DataReleaseExecution = {
+    ...(stepStates ? { stepStates } : {}),
     code,
     planHash,
     status: state as DataReleaseExecution['status'],
@@ -1566,7 +1793,7 @@ export function parseDataReleaseExecution(value: unknown): DataReleaseExecution 
     completed: Number(source.completed),
     total: keys.length,
     nextAction: source.nextAction,
-    canContinue: source.canContinue === true,
+    canContinue: source.canContinue === true && !!stepStates && state !== 'COMPLETED',
     releaseCodes: Object.freeze(keys as string[]),
     expectedReleases: Object.freeze(versions as Record<string, string>),
   };
@@ -1594,5 +1821,11 @@ export async function loadDataReleaseExecutions(
   );
   if (!Array.isArray(value) || value.length > 100)
     throw new Error('Recorded preparations are unavailable');
-  return Object.freeze(value.map(parseDataReleaseExecution));
+  const receipts = value.map(parseDataReleaseExecution);
+  if (
+    receipts.some((item) => item.dataType !== dataType) ||
+    new Set(receipts.map((item) => item.code)).size !== receipts.length
+  )
+    throw new Error('Recorded preparations do not match this data type.');
+  return Object.freeze(receipts);
 }
