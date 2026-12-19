@@ -526,7 +526,12 @@ function documentationDesignerFetch() {
       return Promise.resolve(response({ models: [cmsDocumentationRoutes[0]] }));
     }
     if (path.endsWith('/cmsDocumentationNode') && options?.method === 'PATCH') {
-      return Promise.resolve(response({ models: [cmsDocumentationNodes[2]] }));
+      const { query, model } = requestJsonBody(options) as {
+        query: { code: string };
+        model: Record<string, unknown>;
+      };
+      const node = cmsDocumentationNodes.find((row) => row.code === query.code);
+      return Promise.resolve(response({ models: node ? [{ ...node, ...model }] : [] }));
     }
     if (
       (path.endsWith('/cmsComponent') ||
