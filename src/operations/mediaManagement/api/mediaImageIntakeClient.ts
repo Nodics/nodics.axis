@@ -104,6 +104,7 @@ function endpoint(source: AxisModuleConnection, path: string): URL {
 /** Contradictory negative flags never become a positive receipt because HTTP succeeded. */
 function negative(value: Record<string, unknown>): boolean {
   return (
+    value.failed === true ||
     value.success === false ||
     value.valid === false ||
     value.acknowledged === false ||
@@ -121,6 +122,9 @@ function positive(value: unknown): Record<string, unknown> {
     typeof result.code !== 'string' ||
     !/^SUC_[A-Z0-9_]+$/.test(result.code) ||
     negative(result) ||
+    (result.data !== undefined &&
+      result.result !== undefined &&
+      result.result !== null) ||
     (result.responseCode !== undefined &&
       !(
         (typeof result.responseCode === 'string' &&
@@ -358,4 +362,139 @@ export async function uploadPreparedMediaImage(
     code: prepared.descriptor.mediaCode,
     name: prepared.descriptor.name,
   });
+}
+
+export interface MediaReferenceReview {
+  readonly referenceCode: string;
+  readonly mediaCode: string;
+  readonly versionId: number;
+  readonly ownerModule: string;
+  readonly ownerSchema: string;
+  readonly targetCode: string;
+  readonly checksum: string;
+  readonly reviewDigest: string;
+  readonly decision: 'approve' | 'activate';
+}
+
+export interface ImageRights {
+  readonly sourceSystem: string;
+  readonly licenseType: string;
+  readonly assetOwner: string;
+}
+
+function referenceIdentifier(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,191}$/.test(value);
+}
+
+/** Inspect only one Staged use. A negative or incomplete result never offers an action. */
+export async function readMediaReferenceReview(
+  source: AxisModuleConnection,
+  configuration: MediaStoragePolicyClientConfiguration,
+  referenceCode: string,
+  fetcher: typeof fetch = fetch,
+): Promise<MediaReferenceReview> {
+  if (!referenceIdentifier(referenceCode)) throw new Error('Invalid reference');
+  const row = await request(
+    source,
+    configuration,
+    'references/' + encodeURIComponent(referenceCode) + '/review',
+    undefined,
+    fetcher,
+  );
+  const {
+    mediaCode,
+    versionId,
+    ownerModule,
+    ownerSchema,
+    targetCode,
+    checksum,
+    reviewDigest,
+    decision,
+  } = row;
+  if (
+    row.referenceCode !== referenceCode ||
+    !referenceIdentifier(mediaCode) ||
+    !referenceIdentifier(targetCode) ||
+    !referenceIdentifier(ownerModule) ||
+    !referenceIdentifier(ownerSchema) ||
+    typeof versionId !== 'number' ||
+    !Number.isSafeInteger(versionId) ||
+    versionId < 0 ||
+    typeof checksum !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(checksum) ||
+    typeof reviewDigest !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(reviewDigest) ||
+    (decision !== 'approve' && decision !== 'activate')
+  )
+    throw new Error('Unconfirmed use');
+  return {
+    referenceCode,
+    mediaCode,
+    versionId,
+    ownerModule,
+    ownerSchema,
+    targetCode,
+    checksum,
+    reviewDigest,
+    decision,
+  };
+}
+
+/** Send a single explicit decision. An activation always needs its own read after approval. */
+export async function commitMediaReferenceReview(
+  source: AxisModuleConnection,
+  configuration: MediaStoragePolicyClientConfiguration,
+  review: MediaReferenceReview,
+  rights?: ImageRights,
+  fetcher: typeof fetch = fetch,
+): Promise<void> {
+  const { referenceCode, mediaCode, checksum, targetCode, decision, reviewDigest } =
+    review;
+  if (
+    !referenceIdentifier(referenceCode) ||
+    !reviewDigest ||
+    !['approve', 'activate'].includes(decision)
+  )
+    throw new Error('Invalid review');
+  const body: Record<string, unknown> = {
+    mediaCode,
+    checksum,
+    targetCode,
+    reviewDigest,
+  };
+  if (decision === 'approve') {
+    if (
+      !rights ||
+      ![rights.assetOwner, rights.sourceSystem, rights.licenseType].every(
+        (value) => value.trim() && value.length <= 160,
+      )
+    )
+      throw new Error('Incomplete rights');
+    Object.assign(body, {
+      usageScope: 'TARGET_ONLY',
+      assetOwner: rights.assetOwner.trim(),
+      sourceSystem: rights.sourceSystem.trim(),
+      licenseType: rights.licenseType.trim(),
+    });
+  }
+  const result = await request(
+    source,
+    configuration,
+    'references/' + encodeURIComponent(referenceCode) + '/' + decision,
+    body,
+    fetcher,
+  );
+  const evidence = object(result.evidence);
+  if (
+    result.referenceCode !== referenceCode ||
+    result.mediaCode !== mediaCode ||
+    result.approved !== true ||
+    result.activated !== (decision === 'activate') ||
+    evidence.productionUseAllowed !== (decision === 'activate') ||
+    evidence.targetCode !== targetCode ||
+    evidence.checksum !== checksum ||
+    evidence.approvalStatus !== 'APPROVED' ||
+    evidence.rightsStatus !== 'APPROVED'
+  )
+    throw new Error('Decision not confirmed');
 }

@@ -54,7 +54,7 @@ describe('source-bound import selection', () => {
       endpoint: 'http://localhost:4300/nodics/import',
       runtimeRole: { code: 'PLATFORM', publication: 'OPERATIONAL' },
     };
-    const sources = dataCatalogueSources([staged, process, platform], platform);
+    const sources = dataCatalogueSources([staged, process, platform]);
     const raw = { ...release, destinationRole: 'RETIRED_ROLE_LABEL' };
     const read = combineDataCatalogueReads(
       sources,

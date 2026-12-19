@@ -768,7 +768,7 @@ function CmsDocumentationReadinessCard({
   const queryClient = useQueryClient();
   const administrationConnection = selectModuleConnection(bootstrap, 'backoffice');
   const processConnection = selectModuleConnection(bootstrap, 'workflow', {
-    server: 'processServer',
+    runtimeRoleCode: 'PROCESS',
   });
   const mediaConnection = selectModuleConnection(bootstrap, 'media', {
     publicationRole: 'STAGED',

@@ -66,6 +66,9 @@ describe('Product localization preview', () => {
                   {
                     moduleName: 'product',
                     instanceId: 'product-1',
+                    runtimeRole: { code: 'CATALOG', publication: 'STAGED' },
+                    environment: 'partner',
+                    server: 'authoring',
                     endpoint: 'http://localhost:4300',
                     state: 'UP',
                   },

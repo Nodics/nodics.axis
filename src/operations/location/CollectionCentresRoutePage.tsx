@@ -58,7 +58,6 @@ import {
 } from '../../app/table/AxisDataListing';
 import type {
   AxisAuthenticatedBootstrap,
-  AxisModuleConnection,
   AxisNavigationItem,
 } from '../../bootstrap/publicBootstrap';
 import { ShellIcon } from '../../app/shell/ShellIcon';
@@ -362,90 +361,6 @@ function tileRendererTileUrl(descriptor: LocationMapRenderDescriptor): string {
 
 function tileRendererAttribution(descriptor: LocationMapRenderDescriptor): string {
   return descriptor.attribution || 'Map data attribution unavailable';
-}
-
-function siblingModuleEndpoint(
-  rawEndpoint: string | undefined,
-  siblingModuleName: string,
-): string | undefined {
-  if (!rawEndpoint) return undefined;
-  try {
-    const endpoint = new URL(rawEndpoint);
-    const segments = endpoint.pathname.split('/').filter(Boolean);
-    if (segments.length === 0) return undefined;
-    segments[segments.length - 1] = siblingModuleName;
-    endpoint.pathname = `/${segments.join('/')}`;
-    endpoint.search = '';
-    endpoint.hash = '';
-    return endpoint.toString().replace(/\/$/, '');
-  } catch {
-    return undefined;
-  }
-}
-
-function withFallbackModuleConnection(
-  bootstrap: AxisAuthenticatedBootstrap,
-  connections: Record<string, readonly AxisModuleConnection[]>,
-  moduleName: string,
-  endpoint: string | undefined,
-  server: string,
-): void {
-  if ((connections[moduleName]?.length ?? 0) > 0 || !endpoint) return;
-  connections[moduleName] = Object.freeze([
-    Object.freeze({
-      moduleName,
-      instanceId: `${moduleName}:collection-centre-workspace`,
-      endpoint,
-      environment: bootstrap.environments[0] ?? 'local',
-      server,
-      state: 'UP',
-    }),
-  ]);
-}
-
-function collectionCentreWorkbenchBootstrap(
-  bootstrap: AxisAuthenticatedBootstrap,
-  runtime: AxisRuntimeConfig,
-): AxisAuthenticatedBootstrap {
-  const connections: Record<string, readonly AxisModuleConnection[]> = {
-    ...bootstrap.moduleConnections,
-  };
-  const locationCoreEndpoint = siblingModuleEndpoint(
-    runtime.locationBaseUrl,
-    'locationCore',
-  );
-  withFallbackModuleConnection(
-    bootstrap,
-    connections,
-    'wasteCollection',
-    siblingModuleEndpoint(runtime.wasteApiBaseUrl, 'wasteCollection'),
-    'wasteServer',
-  );
-  withFallbackModuleConnection(
-    bootstrap,
-    connections,
-    'locationCore',
-    locationCoreEndpoint,
-    'locationServer',
-  );
-  withFallbackModuleConnection(
-    bootstrap,
-    connections,
-    'locationType',
-    locationCoreEndpoint,
-    'locationServer',
-  );
-  withFallbackModuleConnection(
-    bootstrap,
-    connections,
-    'profile',
-    siblingModuleEndpoint(runtime.backofficeBaseUrl, 'profile'),
-    'platformServer',
-  );
-  return Object.freeze({
-    ...bootstrap,
-    moduleConnections: Object.freeze(connections),
-  });
 }
 
 function collectionPointWorkbenchRoute(record?: CollectionCentreRecord): string {
@@ -1912,10 +1827,6 @@ export function CollectionCentresRoutePage(props: CollectionCentresRoutePageProp
   const [enterpriseCode, setEnterpriseCode] = useState(allEnterprises);
   const [selectedCode, setSelectedCode] = useState<string>();
   const [summaryExpanded, setSummaryExpanded] = useState(false);
-  const workbenchBootstrap = useMemo(
-    () => collectionCentreWorkbenchBootstrap(props.bootstrap, props.runtime),
-    [props.bootstrap, props.runtime],
-  );
   const configuration = useMemo(
     () => ({
       accessToken: props.accessToken,
@@ -1936,7 +1847,7 @@ export function CollectionCentresRoutePage(props: CollectionCentresRoutePageProp
       props.runtime.enterpriseCode,
       props.navigation.route,
     ],
-    queryFn: () => loadCollectionCentreWorkspaceData(workbenchBootstrap, configuration),
+    queryFn: () => loadCollectionCentreWorkspaceData(props.bootstrap, configuration),
   });
   const mapConfiguration = useQuery({
     queryKey: [

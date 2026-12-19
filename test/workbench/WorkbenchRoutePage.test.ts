@@ -200,7 +200,7 @@ describe('resolveWorkbenchDeepLinkTarget', () => {
 });
 
 describe('resolveWorkbenchRouteTarget', () => {
-  it('keeps catalog routes on Staged and order lifecycle routes on Online Commerce', () => {
+  it('uses the selected owner for both catalogue and order lifecycle routes', () => {
     const ownerConnection = {
       server: 'commerceServer',
       environment: 'kickoffLocal',
@@ -216,7 +216,7 @@ describe('resolveWorkbenchRouteTarget', () => {
         } as never,
         ownerConnection,
       ),
-    ).toBe('commerceStagedServer');
+    ).toBe('commerceServer');
     expect(
       routePreferredServer(
         {
@@ -280,7 +280,7 @@ describe('resolveWorkbenchRouteTarget', () => {
     });
   });
 
-  it('prefers the Staged runtime when the route owner preference does not match a duplicate schema', () => {
+  it('refuses duplicate schemas without a matching route owner', () => {
     const stagedRequest = {
       ...schema('publish', 'publicationRequest', ['search', 'read']),
       connectionServer: 'wcmsStagedServer',
@@ -300,13 +300,7 @@ describe('resolveWorkbenchRouteTarget', () => {
           { environment: 'kickoffLocal', server: 'platformServer' },
         ),
       ),
-    ).toEqual({
-      key: 'publish:publicationRequest:browse:route:default',
-      mode: undefined,
-      moduleName: 'publish',
-      schemaName: 'publicationRequest',
-      connectionServer: 'wcmsStagedServer',
-    });
+    ).toBeUndefined();
   });
 
   it('does not open create mode unless the backend schema advertises create', () => {

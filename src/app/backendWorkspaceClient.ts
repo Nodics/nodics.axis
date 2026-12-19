@@ -1,3 +1,4 @@
+import { isOwnerResponse } from '../runtime/ownerResponse';
 import { browserScopedProfileUrl } from '../auth/employeeAuthClient';
 import {
   parseBackendWorkspace,
@@ -10,18 +11,7 @@ export function envelopeData(value: unknown): unknown {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error('Backend workspace response is invalid');
   }
-  const envelope = value as Record<string, unknown>;
-  if (
-    envelope.success === false ||
-    envelope.failed === true ||
-    envelope.acknowledged === false ||
-    ('data' in envelope && 'result' in envelope) ||
-    envelope.error ||
-    (envelope.code !== undefined &&
-      (typeof envelope.code !== 'string' || envelope.code.startsWith('ERR_'))) ||
-    (envelope.errors !== undefined &&
-      (!Array.isArray(envelope.errors) || envelope.errors.length > 0))
-  ) {
+  if (!isOwnerResponse(value)) {
     throw new Error('Backend workspace response could not be confirmed');
   }
   if ('data' in value) return (value as { readonly data: unknown }).data;

@@ -1,3 +1,4 @@
+import { MediaReferenceReviewPanel } from './components/MediaReferenceReviewPanel';
 import {
   Alert,
   Box,
@@ -4065,6 +4066,27 @@ function MediaManagementWorkspace(
                                     </Stack>
                                     <Divider />
                                   </>
+                                ) : null}
+                                {selectedRecord &&
+                                currentItem.id === 'media-usage' &&
+                                connection?.runtimeRole?.publication === 'STAGED' &&
+                                textValue(selectedRecord, 'status') === 'INACTIVE' &&
+                                textValue(selectedRecord, 'code') !== '—' ? (
+                                  <MediaReferenceReviewPanel
+                                    key={JSON.stringify([
+                                      props.scopeKey,
+                                      configuration.enterpriseCode,
+                                      connection.endpoint,
+                                      textValue(selectedRecord, 'code'),
+                                      textValue(selectedRecord, 'revision'),
+                                    ])}
+                                    connection={connection}
+                                    configuration={configuration}
+                                    referenceCode={textValue(selectedRecord, 'code')}
+                                    onChanged={() => {
+                                      void records.refetch();
+                                    }}
+                                  />
                                 ) : null}
                                 {selectedRecord &&
                                 currentItem.id === 'media' &&

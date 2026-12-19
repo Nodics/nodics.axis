@@ -121,15 +121,13 @@ function selectWorkbenchSchemaConnection(
   schema: WorkbenchSchema,
 ): AxisModuleConnection | undefined {
   const moduleName = workbenchConnectionModuleName(schema);
-  const connections = bootstrap.moduleConnections[moduleName] ?? [];
-  if (schema.connectionInstanceId !== undefined) {
-    return connections.find(
-      (connection) =>
-        schema.connectionInstanceId !== undefined &&
-        connection.instanceId === schema.connectionInstanceId,
-    );
-  }
-  return selectModuleConnection(bootstrap, moduleName);
+  return selectModuleConnection(bootstrap, moduleName, {
+    ...(schema.connectionInstanceId ? { instanceId: schema.connectionInstanceId } : {}),
+    ...(schema.connectionEnvironment
+      ? { environment: schema.connectionEnvironment }
+      : {}),
+    ...(schema.connectionServer ? { server: schema.connectionServer } : {}),
+  });
 }
 
 interface OpenedReferenceRecord {
@@ -201,7 +199,16 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
     const selector = props.routeNavigation?.workbenchPresentation?.ownerSelector;
     if (selector)
       return [...selectWorkbenchOwnerConnections(ownerConnections, selector)];
-    return ownerConnections.length > 0 ? [...ownerConnections] : allConnections;
+    const available = ownerConnections.filter(
+      (connection) =>
+        ['UP', 'DEGRADED'].includes(connection.state) &&
+        connection.runtimeRole?.publication !== 'ONLINE',
+    );
+    const authoring = available.filter(
+      (connection) => connection.runtimeRole?.publication === 'STAGED',
+    );
+    const selected = authoring.length ? authoring : available;
+    return selected.length === 1 ? selected : [];
   }, [
     props.bootstrap,
     props.routeSchema,
@@ -321,15 +328,7 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
   const recordConnection = normalizedSelectedSchema
     ? selectWorkbenchSchemaConnection(props.bootstrap, normalizedSelectedSchema)
     : undefined;
-  const routeOwnerConnection = props.routeNavigation?.workbenchPresentation
-    ?.ownerSelector
-    ? connections[0]
-    : props.routeNavigation
-      ? selectModuleConnection(
-          props.bootstrap,
-          props.routeSchema?.moduleName ?? props.routeNavigation.moduleName,
-        )
-      : undefined;
+  const routeOwnerConnection = connections.length === 1 ? connections[0] : undefined;
   const routeParentLabel =
     props.routeNavigation?.parentId !== undefined
       ? props.bootstrap.navigation.find(

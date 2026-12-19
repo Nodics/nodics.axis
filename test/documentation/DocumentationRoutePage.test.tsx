@@ -145,7 +145,7 @@ const bootstrap = {
         ...connection,
         moduleName: 'workflow',
         instanceId: 'process/local',
-        server: 'processServer',
+        runtimeRole: { code: 'PROCESS', publication: 'OPERATIONAL' },
       },
     ],
   },

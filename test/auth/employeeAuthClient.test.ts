@@ -8,6 +8,35 @@ import {
 import { AxisApiError } from '../../src/localization/axisApiError';
 
 describe('employee authentication client', () => {
+  it.each([
+    { success: false },
+    { code: 'ERR_AUTH_00001' },
+    { code: 'SUC_AUTH_00000' },
+    { data: {} },
+  ])(
+    'does not admit a token alongside failed or ambiguous evidence %j',
+    async (failure) => {
+      const request = vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            ...failure,
+            result: { authToken: 'unconfirmed', loginId: 'operator' },
+          }),
+        ),
+      );
+      await expect(
+        authenticateEmployee(
+          'https://profile.example.com',
+          'enterprise-a',
+          'operator',
+          'secret',
+          10000,
+          request,
+        ),
+      ).rejects.toThrow('authentication response');
+    },
+  );
+
   it('distinguishes admissions with a reused token in the same millisecond', async () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(1000);
     try {
@@ -47,6 +76,7 @@ describe('employee authentication client', () => {
     const request = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(
         JSON.stringify({
+          code: 'SUC_AUTH_00001',
           result: { authToken: 'access-token', loginId: 'operator' },
         }),
         { status: 200 },
@@ -130,6 +160,9 @@ describe('employee authentication client', () => {
 
   it.each([
     { code: 'SUC_AUTH_00000', result: false },
+    { code: 'SUC_AUTH_00000', result: true, failed: true },
+    { code: 'SUC_AUTH_00000', result: true, data: false },
+    { code: 'SUC_AUTH_00000', result: true, errors: ['unconfirmed'] },
     { code: 'ERR_AUTH_00001', result: true },
     { result: true },
     {},
@@ -212,6 +245,7 @@ describe('employee authentication client', () => {
     const request = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(
         JSON.stringify({
+          code: 'SUC_AUTH_00000',
           result: { authToken: 'rotated-access', loginId: 'operator' },
         }),
         { status: 200 },

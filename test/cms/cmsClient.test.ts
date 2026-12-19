@@ -21,6 +21,17 @@ const baseInput = {
 };
 
 describe('resolveCmsPage', () => {
+  it('rejects a usable page inside a refused delivery', async () => {
+    const fetchImplementation = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ failed: true, result: validResolvedPage })),
+      );
+    await expect(resolveCmsPage(baseInput, fetchImplementation)).rejects.toThrow(
+      'invalid response envelope',
+    );
+  });
+
   it('calls public delivery with bounded, credential-free request options', async () => {
     const fetchImplementation = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify({ result: validResolvedPage }), {

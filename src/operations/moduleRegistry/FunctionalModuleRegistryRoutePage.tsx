@@ -319,9 +319,7 @@ function runtimeSmokeReadiness(
   );
   const importConnections = activeConnections(bootstrap.moduleConnections.import);
   const processRuntimeAvailable = activeRuntimeConnections.some(
-    (connection) =>
-      connection.server === 'processServer' ||
-      connection.runtimeRole?.code === 'PROCESS',
+    (connection) => connection.runtimeRole?.code === 'PROCESS',
   );
   const issues: RuntimeSmokeIssue[] = [];
   if (activeRuntimeConnections.length === 0) {
@@ -348,8 +346,7 @@ function runtimeSmokeReadiness(
       severity: 'warning',
       title: 'Process approval runtime is unavailable',
       detail: 'Publishing approvals may not create or resolve governed Process tasks.',
-      action:
-        'Start processServer before approving Nexus, Agora, Circa, or docs publishing.',
+      action: 'Start the Process runtime before approving publication.',
     });
   }
   modules
@@ -580,43 +577,20 @@ function canRequestSampleData(module: FunctionalModuleRegistration): boolean {
   );
 }
 
-function targetRuntimeRole(targetServer: string): string | undefined {
-  if (targetServer === 'platformServer') return 'PLATFORM';
-  if (targetServer === 'wcmsStaged') return 'WCMS_STAGED';
-  if (targetServer === 'wcmsOnline') return 'WCMS_ONLINE';
-  if (targetServer === 'commerceServer') return 'COMMERCE';
-  if (targetServer === 'commerceStagedServer') return 'COMMERCE_STAGED';
-  if (targetServer === 'engagementServer') return 'ENGAGEMENT';
-  return undefined;
-}
-
 function selectSampleDataConnection(
   bootstrap: AxisAuthenticatedBootstrap,
   module: FunctionalModuleRegistration,
 ): AxisModuleConnection | undefined {
   const receipt = sampleReceipt(module);
   if (!receipt) return undefined;
-  const importConnections = activeConnections(bootstrap.moduleConnections.import);
-  if (receipt.targetServer) {
-    const serverConnection = importConnections.find(
-      (connection) => connection.server === receipt.targetServer,
-    );
-    if (serverConnection) return serverConnection;
-  }
-  const role = targetRuntimeRole(receipt.targetServer);
-  if (role) {
-    const roleConnection = importConnections.find(
-      (connection) => connection.runtimeRole?.code === role,
-    );
-    if (roleConnection) return roleConnection;
-  }
-  if (receipt.targetModule) {
-    const moduleConnection = importConnections.find(
-      (connection) => connection.moduleName === receipt.targetModule,
-    );
-    if (moduleConnection) return moduleConnection;
-  }
-  return importConnections.length === 1 ? importConnections[0] : undefined;
+  if (!receipt.targetServer) return undefined;
+  const matches = activeConnections(bootstrap.moduleConnections.import).filter(
+    (connection) =>
+      connection.moduleName === 'import' &&
+      connection.server === receipt.targetServer &&
+      connection.runtimeRole?.publication !== 'ONLINE',
+  );
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 function removeModule(

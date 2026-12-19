@@ -437,6 +437,15 @@ Hide private state while locked. Recheck the return route with the fresh
 bootstrap and inspect pending commands through their owners. Never replay
 a write on sign-in. See [screen lock checks](../../test/app/screenLockReturnJourney.test.tsx).
 
+Discovery, session, setup, CMS and workspace clients share the
+[owner response check](../runtime/ownerResponse.ts). A failed reply or two
+competing payloads cannot establish an endpoint, an employee session or a
+completed command. Keep the workspace locked on unconfirmed sign-out. Refresh
+setup status before deciding whether to act again. Customize recovery copy
+through the existing presentation contract and retain the same keyboard and
+small-screen recovery controls. See the authentication, bootstrap and
+initialization client tests.
+
 ## Business and composition context
 
 The shell leads with Profile’s current Enterprise display name, falling back to

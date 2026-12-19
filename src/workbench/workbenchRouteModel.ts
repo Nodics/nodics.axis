@@ -140,28 +140,14 @@ function selectPreferredRouteSchema(
   schemas: readonly WorkbenchSchema[],
   connectionPreference?: WorkbenchRouteConnectionPreference,
 ): WorkbenchSchema | undefined {
-  if (schemas.length === 0) return undefined;
-  if (!connectionPreference) return schemas[0];
-  return (
-    schemas.find(
-      (schema) =>
-        connectionPreference.server !== undefined &&
-        schema.connectionServer === connectionPreference.server &&
-        schema.connectionEnvironment === connectionPreference.environment,
-    ) ??
-    schemas.find(
-      (schema) =>
-        connectionPreference.server !== undefined &&
-        schema.connectionServer === connectionPreference.server,
-    ) ??
-    schemas.find((schema) => schema.connectionServer?.includes('Staged')) ??
-    schemas.find(
-      (schema) =>
-        connectionPreference.environment !== undefined &&
-        schema.connectionEnvironment === connectionPreference.environment,
-    ) ??
-    schemas[0]
+  const candidates = schemas.filter(
+    (schema) =>
+      (connectionPreference?.server === undefined ||
+        schema.connectionServer === connectionPreference.server) &&
+      (connectionPreference?.environment === undefined ||
+        schema.connectionEnvironment === connectionPreference.environment),
   );
+  return candidates.length === 1 ? candidates[0] : undefined;
 }
 
 export function schemaFieldNames(schema: WorkbenchSchema): ReadonlySet<string> {
@@ -454,36 +440,9 @@ export function routePreferredServer(
   navigation: AxisNavigationItem | undefined,
   routeOwnerConnection: AxisModuleConnection | undefined,
 ): string | undefined {
-  if (navigation?.workbenchPresentation?.ownerSelector)
-    return routeOwnerConnection?.server;
-  const groupId = navigation?.group?.id;
-  const route = navigation?.route ?? '';
-  if (
-    groupId === 'content' ||
-    groupId === 'publishing' ||
-    route.startsWith('/content') ||
-    route.startsWith('/publishing')
-  ) {
-    return 'wcmsStagedServer';
-  }
-  if (
-    groupId === 'products-merchandising' ||
-    groupId === 'search-discovery' ||
-    groupId === 'inventory-operations' ||
-    groupId === 'promotions-discounts' ||
-    route.startsWith('/commerce/catalog') ||
-    route.startsWith('/commerce/search') ||
-    route.startsWith('/commerce/inventory')
-  ) {
-    return 'commerceStagedServer';
-  }
-  if (
-    groupId === 'orders-checkouts' ||
-    groupId === 'order-lifecycle-operations' ||
-    route.startsWith('/commerce/checkout') ||
-    route.startsWith('/commerce/order-lifecycle')
-  ) {
-    return 'commerceServer';
-  }
-  return routeOwnerConnection?.server;
+  if (!routeOwnerConnection) return undefined;
+  const selector = navigation?.workbenchPresentation?.ownerSelector;
+  if (selector && !moduleConnectionMatchesOwner(routeOwnerConnection, selector))
+    return undefined;
+  return routeOwnerConnection.server;
 }

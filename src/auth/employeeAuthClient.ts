@@ -4,6 +4,8 @@
  * @owner nodics.platform
  * @customization Use the discovered same-project Profile connection and declared cookie policy; never introduce credential storage, refresh JSON or browser-owned identity authority.
  */
+import { isOwnerResponse } from '../runtime/ownerResponse';
+
 export interface EmployeeSession {
   readonly accessToken: string;
   readonly loginId: string;
@@ -77,7 +79,7 @@ export async function switchEmployeeEnterprise(
       (envelope as { code?: unknown }).code !== 'SUC_AUTH_00000'
     )
       throw new Error('Enterprise context could not be confirmed. Sign in again.');
-    const tokens = tokenEnvelope(envelope);
+    const tokens = tokenEnvelope(envelope, 'SUC_AUTH_00000');
     const result = (envelope as { result: { enterpriseCode?: unknown } }).result;
     if (!tokens.loginId || result.enterpriseCode !== assignment.enterpriseCode)
       throw new Error('Enterprise context could not be confirmed. Sign in again.');
@@ -92,8 +94,14 @@ export async function switchEmployeeEnterprise(
   }
 }
 
-function tokenEnvelope(value: unknown): { authToken: string; loginId?: string } {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+function tokenEnvelope(
+  value: unknown,
+  expectedCode: 'SUC_AUTH_00000' | 'SUC_AUTH_00001',
+): { authToken: string; loginId?: string } {
+  if (
+    !isOwnerResponse(value) ||
+    (value.code !== undefined && value.code !== expectedCode)
+  ) {
     throw new Error('Profile returned an invalid authentication response');
   }
   const result = (value as { result?: unknown }).result;
@@ -208,7 +216,7 @@ export async function authenticateEmployee(
       }
       throw error;
     }
-    const tokens = tokenEnvelope(await response.json());
+    const tokens = tokenEnvelope(await response.json(), 'SUC_AUTH_00001');
     return Object.freeze({
       accessToken: tokens.authToken,
       loginId,
@@ -258,11 +266,9 @@ export async function logoutEmployee(
     // Retain the locked recovery path until the owner explicitly acknowledges it.
     const acknowledgement: unknown = await response.json().catch(() => null);
     if (
-      !acknowledgement ||
-      typeof acknowledgement !== 'object' ||
-      Array.isArray(acknowledgement) ||
-      (acknowledgement as { code?: unknown }).code !== 'SUC_AUTH_00000' ||
-      (acknowledgement as { result?: unknown }).result !== true
+      !isOwnerResponse(acknowledgement) ||
+      acknowledgement.code !== 'SUC_AUTH_00000' ||
+      acknowledgement.result !== true
     )
       throw new Error('Profile could not complete secure logout');
   } finally {
@@ -304,7 +310,7 @@ export async function restoreEmployeeSession(
       },
     );
     if (!response.ok) throw new Error('The browser session is no longer valid');
-    const tokens = tokenEnvelope(await response.json());
+    const tokens = tokenEnvelope(await response.json(), 'SUC_AUTH_00000');
     if (!tokens.loginId)
       throw new Error('Profile did not restore the employee identity');
     return Object.freeze({

@@ -483,6 +483,18 @@ describe('Axis bootstrap clients', () => {
     expect(new Headers(options?.headers).get('Authorization')).toBeNull();
   });
 
+  it('does not accept endpoints from a failed discovery or retry it', async () => {
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ ...document, acknowledged: false })),
+      );
+    await expect(
+      loadPublicBootstrap('https://backoffice.example.com', 1, 10_000, request),
+    ).rejects.toThrow('could not be confirmed');
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects incompatible public contracts', async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(
@@ -1852,4 +1864,31 @@ describe('Workbench navigation owner selection', () => {
   ])('rejects invalid navigation owner selector %j', async (selector) => {
     await expect(readSelector(selector)).rejects.toThrow();
   });
+});
+
+it('requires one live owner in the requested scope regardless of receiver names or order', () => {
+  const first = {
+    instanceId: 'one',
+    moduleName: 'catalog',
+    state: 'UP',
+    environment: 'partner',
+    server: 'author',
+    runtimeRole: { publication: 'STAGED', code: 'EDITORIAL' },
+  };
+  const second = { ...first, instanceId: 'two', server: 'other', state: 'DEGRADED' };
+  for (const catalog of [
+    [first, second],
+    [second, first],
+  ]) {
+    const bootstrap = { moduleConnections: { catalog } } as never;
+    expect(
+      selectModuleConnection(bootstrap, 'catalog', { publicationRole: 'STAGED' }),
+    ).toBeUndefined();
+    expect(selectModuleConnection(bootstrap, 'catalog', { server: 'author' })).toBe(
+      first,
+    );
+    expect(
+      selectModuleConnection(bootstrap, 'catalog', { server: 'unknown' }),
+    ).toBeUndefined();
+  }
 });

@@ -53,6 +53,16 @@ const status = {
 };
 
 describe('Axis initialization client', () => {
+  it('does not present a failed command as progress or resubmit it', async () => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(JSON.stringify({ ...status, success: false })));
+    await expect(
+      initiateAxisInitialization('http://platform.local', 'token', 1000, transport),
+    ).rejects.toThrow('could not be confirmed');
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
   it('classifies only transient status reads for automatic recovery', async () => {
     for (const statusCode of [408, 429, 502, 503, 504]) {
       const transport = vi

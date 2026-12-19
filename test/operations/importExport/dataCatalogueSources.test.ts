@@ -40,7 +40,7 @@ const belongs = (item: Row, source: AxisModuleConnection) =>
 const key = (item: Row) => item.code;
 
 describe('private source-aware catalogue observation', () => {
-  it('adds only the existing primary fallback and never queries Online or unavailable sources', () => {
+  it('uses only advertised receivers and never queries Online or unavailable sources', () => {
     const offline = {
       ...staged,
       instanceId: 'offline',
@@ -51,21 +51,20 @@ describe('private source-aware catalogue observation', () => {
       instanceId: 'online',
       runtimeRole: { code: 'WCMS_ONLINE', publication: 'ONLINE' },
     };
-    const sources = dataCatalogueSources([staged, offline, online], platform);
+    const sources = dataCatalogueSources([staged, offline, online]);
     expect(sources.map((source) => source.connection.instanceId).sort()).toEqual([
       'offline',
-      'platform',
       'staged',
     ]);
     expect(
       sources.find((source) => source.connection.instanceId === 'offline')?.problem,
     ).toBe('UNAVAILABLE');
-    expect(dataCatalogueSources([platform], platform)).toHaveLength(1);
+    expect(dataCatalogueSources([platform])).toHaveLength(1);
   });
 
   it('preserves a known unavailable Platform instead of replacing it with a different fallback', () => {
     const down = { ...platform, state: 'UNAVAILABLE' } as AxisModuleConnection;
-    const sources = dataCatalogueSources([down], platform);
+    const sources = dataCatalogueSources([down]);
     expect(sources).toHaveLength(1);
     expect(sources[0]?.connection).toBe(down);
     expect(sources[0]?.problem).toBe('UNAVAILABLE');
@@ -74,17 +73,17 @@ describe('private source-aware catalogue observation', () => {
   it('keeps missing runtime authority visible but never requests that source', () => {
     const { runtimeRole: _role, ...missingRole } = staged;
     expect(_role?.code).toBe('WCMS_STAGED');
-    const sources = dataCatalogueSources([missingRole], platform);
+    const sources = dataCatalogueSources([missingRole]);
     expect(
       sources.find((source) => source.connection.instanceId === 'staged')?.problem,
     ).toBe('INVALID');
   });
 
   it('rejects duplicate instance authority and excludes unsafe endpoint content from keys', () => {
-    const sources = dataCatalogueSources(
-      [staged, { ...staged, endpoint: 'http://localhost:9999/nodics/import' }],
-      platform,
-    );
+    const sources = dataCatalogueSources([
+      staged,
+      { ...staged, endpoint: 'http://localhost:9999/nodics/import' },
+    ]);
     expect(
       sources.find((source) => source.connection.instanceId === 'staged')?.problem,
     ).toBe('AMBIGUOUS');
@@ -92,7 +91,7 @@ describe('private source-aware catalogue observation', () => {
       ...staged,
       endpoint: 'https://private-user:private-secret@localhost/nodics/import',
     };
-    const rejected = dataCatalogueSources([unsafe], platform).find(
+    const rejected = dataCatalogueSources([unsafe]).find(
       (source) => source.connection.instanceId === 'staged',
     );
     expect(rejected?.problem).toBe('INVALID');
@@ -101,7 +100,7 @@ describe('private source-aware catalogue observation', () => {
   });
 
   it('shows a healthy source while another read is still pending and never claims complete coverage', () => {
-    const sources = dataCatalogueSources([staged, platform], platform);
+    const sources = dataCatalogueSources([staged, platform]);
     const queries = sources.map((source) =>
       source.connection.instanceId === 'staged'
         ? fresh([row])
@@ -119,7 +118,7 @@ describe('private source-aware catalogue observation', () => {
   });
 
   it('surfaces a failed source even when another returns an empty successful catalogue', () => {
-    const sources = dataCatalogueSources([staged, platform], platform);
+    const sources = dataCatalogueSources([staged, platform]);
     const queries = sources.map((source) =>
       source.connection.instanceId === 'staged'
         ? {
@@ -141,7 +140,7 @@ describe('private source-aware catalogue observation', () => {
   });
 
   it('hides retained rows during refresh and after failure rather than treating them as fresh', () => {
-    const sources = dataCatalogueSources([staged], platform);
+    const sources = dataCatalogueSources([staged]);
     for (const state of [
       { isFetching: true, isError: false },
       { isFetching: false, isError: true },
@@ -161,7 +160,7 @@ describe('private source-aware catalogue observation', () => {
   });
 
   it('keeps destination-qualified owner truth and refuses conflicting or duplicated release identities', () => {
-    const sources = dataCatalogueSources([staged, platform], platform);
+    const sources = dataCatalogueSources([staged, platform]);
     const result = combineDataCatalogueReads(
       sources,
       sources.map((source) =>
@@ -199,7 +198,7 @@ describe('private source-aware catalogue observation', () => {
   });
 
   it('keeps failed-only observation distinct from a complete empty owner catalogue', () => {
-    const sources = dataCatalogueSources([platform], platform);
+    const sources = dataCatalogueSources([platform]);
     const failed = combineDataCatalogueReads(
       sources,
       [

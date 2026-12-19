@@ -1,3 +1,4 @@
+import { isOwnerResponse } from '../runtime/ownerResponse';
 import type { DocumentationGuideKind } from './documentationGuides';
 import { parseApplicationSetupPlan } from '../operations/setupAccelerators/api/applicationSetupPlan';
 import {
@@ -677,10 +678,10 @@ export function selectModuleConnection(
       (!selector?.runtimeRoleCode ||
         connection.runtimeRole?.code === selector.runtimeRoleCode),
   );
-  return (
-    connections.find((connection) => connection.state === 'UP') ??
-    connections.find((connection) => connection.state === 'DEGRADED')
+  const active = connections.filter(
+    (connection) => connection.state === 'UP' || connection.state === 'DEGRADED',
   );
+  return active.length === 1 ? active[0] : undefined;
 }
 
 function record(value: unknown, name: string): Record<string, unknown> {
@@ -2584,6 +2585,8 @@ export function parsePublicBootstrap(
   expectedVersion: number,
 ): AxisPublicBootstrap {
   const envelope = record(value, 'BackOffice public bootstrap response');
+  if (!isOwnerResponse(envelope))
+    throw new Error('BackOffice public bootstrap could not be confirmed');
   const data = record(envelope.data, 'BackOffice public bootstrap data');
   if (
     data.contractVersion !== expectedVersion ||
@@ -3302,6 +3305,8 @@ async function loadBootstrapProjection(
       await response.json(),
       'BackOffice employee bootstrap response',
     );
+    if (!isOwnerResponse(envelope))
+      throw new Error('BackOffice employee bootstrap could not be confirmed');
     const data = record(envelope.data, 'BackOffice employee bootstrap data');
     if (data.projection !== undefined && data.projection !== 'axis-client-v1')
       throw new Error('BackOffice bootstrap projection is unsupported');

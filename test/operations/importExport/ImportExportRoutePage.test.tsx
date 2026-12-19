@@ -29,6 +29,15 @@ const runtime: AxisRuntimeConfig = {
   assistantIdleTimeoutMs: 1_000,
 };
 
+const platformImport = {
+  moduleName: 'import',
+  instanceId: 'partner:administration:import:0',
+  endpoint: 'http://localhost:3000/nodics/import',
+  environment: 'kickoffLocal',
+  server: 'administration',
+  runtimeRole: { code: 'PLATFORM', publication: 'OPERATIONAL' },
+  state: 'UP',
+} as const;
 const bootstrap: AxisAuthenticatedBootstrap = {
   axisPolicy: {
     contractVersion: 0,
@@ -70,6 +79,7 @@ const bootstrap: AxisAuthenticatedBootstrap = {
         runtimeRole: { code: 'PROCESS', publication: 'PROCESS' },
         state: 'UP',
       },
+      platformImport,
     ],
     media: [
       {
@@ -377,7 +387,7 @@ describe('ImportExportRoutePage', () => {
       ...bootstrap,
       moduleConnections: {
         ...bootstrap.moduleConnections,
-        import: [{ ...staged, state: 'UNAVAILABLE' as const }],
+        import: [platformImport, { ...staged, state: 'UNAVAILABLE' as const }],
       },
     };
     const fetcher = vi
@@ -403,7 +413,10 @@ describe('ImportExportRoutePage', () => {
     await waitFor(() => expect(platformReads()).toBe(4));
     const recovered = {
       ...offline,
-      moduleConnections: { ...offline.moduleConnections, import: [staged] },
+      moduleConnections: {
+        ...offline.moduleConnections,
+        import: [platformImport, staged],
+      },
     };
     page.refreshBootstrap(recovered);
     expect(
@@ -416,7 +429,10 @@ describe('ImportExportRoutePage', () => {
     const totalReads = fetcher.mock.calls.length;
     page.refreshBootstrap({
       ...recovered,
-      moduleConnections: { ...recovered.moduleConnections, import: [{ ...staged }] },
+      moduleConnections: {
+        ...recovered.moduleConnections,
+        import: [platformImport, { ...staged }],
+      },
     });
     await act(async () => {
       await Promise.resolve();

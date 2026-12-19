@@ -61,15 +61,7 @@ function productLocalizationSchema(
       candidate.moduleName === 'product' &&
       candidate.schemaName === 'productLocalization',
   );
-  return (
-    candidates.find(
-      (candidate) => candidate.connectionServer === 'commerceStagedServer',
-    ) ??
-    candidates.find(
-      (candidate) => candidate.connectionEnvironment === 'kickoffLocal',
-    ) ??
-    candidates[0]
-  );
+  return candidates.length === 1 ? candidates[0] : undefined;
 }
 
 /**
@@ -85,7 +77,10 @@ export function ProductLocalizationPreview(props: ProductLocalizationPreviewProp
     }),
     [props.accessToken, props.runtime.enterpriseCode, props.runtime.requestTimeoutMs],
   );
-  const productConnections = props.bootstrap.moduleConnections.product ?? [];
+  const owner = selectModuleConnection(props.bootstrap, 'product', {
+    publicationRole: 'STAGED',
+  });
+  const productConnections = owner ? [owner] : [];
   const preview = useQuery({
     enabled: Boolean(productConnections.length && props.productCode.trim()),
     queryKey: [
@@ -95,20 +90,21 @@ export function ProductLocalizationPreview(props: ProductLocalizationPreviewProp
       props.productCode.trim(),
     ],
     queryFn: async ({ signal }) => {
-      if (productConnections.length === 0) {
+      if (!owner) {
         throw new Error('Product module is unavailable');
       }
       const schemas = await loadWorkbenchSchemas(productConnections, configuration);
       const schema = productLocalizationSchema(schemas);
       if (!schema) throw new Error('Product localization schema is unavailable');
-      const connection =
-        selectModuleConnection(props.bootstrap, 'product', {
-          ...(schema.connectionServer ? { server: schema.connectionServer } : {}),
-          ...(schema.connectionEnvironment
-            ? { environment: schema.connectionEnvironment }
-            : {}),
-        }) ?? selectModuleConnection(props.bootstrap, 'product');
-      if (!connection) throw new Error('Product module is unavailable');
+      if (
+        (schema.connectionServer && schema.connectionServer !== owner.server) ||
+        (schema.connectionEnvironment &&
+          schema.connectionEnvironment !== owner.environment) ||
+        (schema.connectionInstanceId &&
+          schema.connectionInstanceId !== owner.instanceId)
+      )
+        throw new Error('Product localization owner is unavailable');
+      const connection = owner;
       return loadWorkbenchRecords(
         connection,
         schema,
@@ -140,7 +136,7 @@ export function ProductLocalizationPreview(props: ProductLocalizationPreviewProp
       <Alert severity="warning">Select a Product code before opening preview.</Alert>
     );
   }
-  if ((props.bootstrap.moduleConnections.product ?? []).length === 0) {
+  if (!owner) {
     return (
       <Alert severity="error">The Product module is not currently available.</Alert>
     );

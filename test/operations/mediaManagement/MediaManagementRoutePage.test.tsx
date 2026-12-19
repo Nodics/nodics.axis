@@ -524,6 +524,105 @@ function renderPage(path = '/media/items', context = bootstrap) {
 }
 
 describe('MediaManagementRoutePage', () => {
+  it('reviews one Staged image use and waits for separate activation after approval', async () => {
+    const source = {
+      ...mediaConnection,
+      server: 'source',
+      runtimeRole: { code: 'WCMS_STAGED', publication: 'STAGED' },
+    };
+    const user = userEvent.setup();
+    const row = {
+      code: 'ref-1',
+      mediaCode: 'cover',
+      ownerModule: 'cms',
+      ownerSchema: 'page',
+      ownerCode: 'home',
+      status: 'INACTIVE',
+      revision: 1,
+    };
+    const writes: string[] = [];
+    let reads = 0;
+    const checksum = 'a'.repeat(64);
+    const receipt = (data: unknown) =>
+      Promise.resolve(
+        new Response(JSON.stringify({ code: 'SUC_MED_00019', data }), {
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const path = fetchInputUrl(input).pathname;
+      if (path.endsWith('/contexts')) return Promise.resolve(json({ contexts: [] }));
+      if (path.endsWith('/schemas'))
+        return Promise.resolve(
+          json({ moduleName: 'media', schemas: [mediaReferenceSchema] }),
+        );
+      if (path.endsWith('/mediaReference/safe-search'))
+        return Promise.resolve(
+          json({
+            records: [row],
+            totalCount: 1,
+            pageNumber: 1,
+            pageSize: 10,
+            sort: mediaReferenceSchema.queryCapabilities.defaultSort,
+          }),
+        );
+      const base = '/nodics/media/v0/references/ref-1/';
+      if (path === base + 'review') {
+        reads++;
+        return receipt({
+          referenceCode: row.code,
+          mediaCode: 'cover',
+          ownerModule: 'cms',
+          ownerSchema: 'page',
+          targetCode: 'home',
+          versionId: 0,
+          checksum,
+          reviewDigest: (reads === 1 ? 'b' : 'c').repeat(64),
+          decision: writes.length ? 'activate' : 'approve',
+        });
+      }
+      if (
+        init?.method === 'POST' &&
+        (path === base + 'approve' || path === base + 'activate')
+      ) {
+        writes.push(path.slice(base.length));
+        const activated = path.endsWith('/activate');
+        return receipt({
+          referenceCode: row.code,
+          mediaCode: 'cover',
+          approved: true,
+          activated,
+          evidence: {
+            approvalStatus: 'APPROVED',
+            rightsStatus: 'APPROVED',
+            targetCode: 'home',
+            checksum,
+            productionUseAllowed: activated,
+          },
+        });
+      }
+      throw new Error('Unexpected Media request');
+    });
+    renderPage('/media/usage', {
+      ...bootstrap,
+      moduleConnections: { ...bootstrap.moduleConnections, media: [source] },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Review image use' }));
+    expect(
+      await screen.findByRole('button', { name: 'Approve this use' }),
+    ).toBeDisabled();
+    for (const label of ['Rights holder', 'Source', 'Licence'])
+      await user.type(screen.getByRole('textbox', { name: new RegExp(label) }), 'test');
+    await user.click(screen.getByRole('button', { name: 'Approve this use' }));
+    expect(await screen.findByText(/Approved for this use only/)).toBeVisible();
+    expect(writes).toEqual(['approve']);
+    await user.click(screen.getByRole('button', { name: 'Review image use' }));
+    await user.click(await screen.findByRole('button', { name: 'Activate this use' }));
+    expect(await screen.findByText('This use is active.')).toBeVisible();
+    expect(reads).toBe(2);
+    expect(writes).toEqual(['approve', 'activate']);
+  });
+
   it('identifies a transfer with its own code when there is no publication code', async () => {
     const manifestSchema = { ...mediaSchema, schemaName: 'mediaTransferManifest' };
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {

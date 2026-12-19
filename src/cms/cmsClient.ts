@@ -1,9 +1,6 @@
+import { isOwnerResponse } from '../runtime/ownerResponse';
 import { observeEmployeeSessionResponse } from '../auth/employeeSessionEvents';
 import { parseCmsResolvedPage, type CmsResolvedPageContract } from './cmsContract';
-
-interface CmsResponseEnvelope {
-  readonly result?: unknown;
-}
 
 const CMS_ERROR_MESSAGES: Readonly<Record<string, string>> = Object.freeze({
   ERR_CMS_00087:
@@ -53,15 +50,10 @@ function buildDeliveryUrl(input: ResolveCmsPageInput): URL {
 }
 
 function parseEnvelope(value: unknown): unknown {
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    Array.isArray(value) ||
-    !('result' in value)
-  ) {
+  if (!isOwnerResponse(value) || !('result' in value)) {
     throw new Error('CMS returned an invalid response envelope');
   }
-  return (value as CmsResponseEnvelope).result;
+  return value.result;
 }
 
 async function cmsFailure(response: Response): Promise<Error> {

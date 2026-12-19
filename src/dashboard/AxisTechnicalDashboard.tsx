@@ -48,6 +48,7 @@ import {
   loadDataReleases,
   type DataReleaseClientConfiguration,
 } from '../operations/importExport/api/dataReleaseClient';
+import { dataCatalogueSources } from '../operations/importExport/api/dataCatalogueSources';
 import type { DataRelease } from '../operations/importExport/api/dataReleaseContracts';
 import { releaseKey } from '../operations/importExport/importExportPresentation';
 import type { AxisRuntimeConfig } from '../runtime/runtimeConfig';
@@ -165,42 +166,12 @@ function isConfiguredCmsDocumentationSource(
   );
 }
 
-function createPlatformImportConnection(
-  bootstrap: AxisAuthenticatedBootstrap,
-  runtime: AxisRuntimeConfig,
-): AxisModuleConnection {
-  return Object.freeze({
-    moduleName: 'import',
-    instanceId: `${runtime.enterpriseCode}:platformServer:import:fallback`,
-    endpoint: new URL('/nodics/import', runtime.backofficeBaseUrl).toString(),
-    environment: bootstrap.environments[0] ?? runtime.enterpriseCode,
-    server: 'platformServer',
-    runtimeRole: Object.freeze({
-      code: 'PLATFORM',
-      publication: 'OPERATIONAL',
-    }),
-    state: 'UP',
-  });
-}
-
 function selectReleaseCatalogueConnections(
   bootstrap: AxisAuthenticatedBootstrap,
-  runtime: AxisRuntimeConfig,
 ): readonly AxisModuleConnection[] {
-  const importConnections = (bootstrap.moduleConnections.import ?? []).filter(
-    (connection) =>
-      (connection.state === 'UP' || connection.state === 'DEGRADED') &&
-      connection.runtimeRole?.publication !== 'ONLINE',
-  );
-  const values = [...importConnections];
-  if (!values.some((connection) => connection.runtimeRole?.code === 'PLATFORM')) {
-    values.push(createPlatformImportConnection(bootstrap, runtime));
-  }
-  return Object.freeze(
-    Array.from(
-      new Map(values.map((connection) => [connection.instanceId, connection])).values(),
-    ),
-  );
+  return dataCatalogueSources(bootstrap.moduleConnections.import ?? [])
+    .filter((source) => !source.problem)
+    .map((source) => source.connection);
 }
 
 function releaseBelongsToConnection(
@@ -1160,7 +1131,7 @@ export function AxisTechnicalDashboard(props: AxisDashboardRoutePageProps) {
     props.runtime.backofficeBaseUrl,
     props.runtime.clientContractVersion,
     props.bootstrap.operationalReadinessObservation?.mode,
-    selectReleaseCatalogueConnections(props.bootstrap, props.runtime).map((source) => [
+    selectReleaseCatalogueConnections(props.bootstrap).map((source) => [
       source.moduleName,
       source.instanceId,
       source.endpoint,
@@ -1234,8 +1205,8 @@ function AxisTechnicalDashboardContent({
   };
   const backofficeConnection = selectModuleConnection(bootstrap, 'backoffice');
   const releaseConnections = useMemo(
-    () => selectReleaseCatalogueConnections(bootstrap, runtime),
-    [bootstrap, runtime],
+    () => selectReleaseCatalogueConnections(bootstrap),
+    [bootstrap],
   );
   const dataConfiguration = useMemo(
     () => ({

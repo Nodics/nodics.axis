@@ -96,13 +96,10 @@ export function dataCatalogueSourceKey(connection: AxisModuleConnection): string
 /** Keep unavailable authorized sources visible as coverage, but never request Online, invalid or ambiguous destinations. */
 export function dataCatalogueSources(
   connections: readonly AxisModuleConnection[],
-  platformFallback: AxisModuleConnection,
 ): readonly DataCatalogueSource[] {
   const candidates = connections.filter(
     (connection) => connection.runtimeRole?.publication !== 'ONLINE',
   );
-  if (!candidates.some((connection) => connection.runtimeRole?.code === 'PLATFORM'))
-    candidates.push(platformFallback);
   const grouped = new Map<string, AxisModuleConnection[]>();
   for (const connection of candidates)
     grouped.set(connection.instanceId, [

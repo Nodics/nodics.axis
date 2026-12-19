@@ -23,7 +23,6 @@ import { WorkspaceHeading } from '../../app/help/WorkspaceHelp';
 import type { AxisNavigationItem } from '../../bootstrap/publicBootstrap';
 import { WorkspaceContainer } from '../../app/shell/ShellPrimitives';
 import {
-  selectModuleConnection,
   type AxisModuleConnection,
   type AxisAuthenticatedBootstrap,
 } from '../../bootstrap/publicBootstrap';
@@ -148,35 +147,6 @@ function createPlan(
         releases.map((release) => [release.moduleName, release.version]),
       ),
     ),
-  });
-}
-
-function selectDataAdministrationConnection(
-  bootstrap: AxisAuthenticatedBootstrap,
-  moduleName: string,
-) {
-  return (
-    selectModuleConnection(bootstrap, moduleName, {
-      publicationRole: 'STAGED',
-    }) ?? selectModuleConnection(bootstrap, moduleName)
-  );
-}
-
-function createPlatformImportConnection(
-  bootstrap: AxisAuthenticatedBootstrap,
-  runtime: AxisRuntimeConfig,
-): AxisModuleConnection {
-  return Object.freeze({
-    moduleName: 'import',
-    instanceId: `${runtime.enterpriseCode}:platformServer:import:fallback`,
-    endpoint: new URL('/nodics/import', runtime.backofficeBaseUrl).toString(),
-    environment: bootstrap.environments[0] ?? runtime.enterpriseCode,
-    server: 'platformServer',
-    runtimeRole: Object.freeze({
-      code: 'PLATFORM',
-      publication: 'OPERATIONAL',
-    }),
-    state: 'UP',
   });
 }
 
@@ -553,7 +523,18 @@ export function ImportExportRoutePage(props: ImportExportRoutePageProps) {
     'validate' | 'install' | undefined
   >(undefined);
   const queryClient = useQueryClient();
-  const connection = selectDataAdministrationConnection(props.bootstrap, 'import');
+  const catalogueSources = useMemo(
+    () => dataCatalogueSources(props.bootstrap.moduleConnections.import ?? []),
+    [props.bootstrap],
+  );
+  const catalogueConnections = catalogueSources
+    .filter((source) => !source.problem)
+    .map((source) => source.connection);
+  const staged = catalogueConnections.filter(
+    (candidate) => candidate.runtimeRole?.publication === 'STAGED',
+  );
+  const candidates = staged.length ? staged : catalogueConnections;
+  const connection = candidates.length === 1 ? candidates[0] : undefined;
   const historyConnection =
     historyInstance !== null
       ? importHistoryConnection(props.bootstrap, historyInstance)
@@ -562,17 +543,6 @@ export function ImportExportRoutePage(props: ImportExportRoutePageProps) {
     (candidate) =>
       importHistoryConnection(props.bootstrap, candidate.instanceId) === candidate,
   );
-  const catalogueSources = useMemo(
-    () =>
-      dataCatalogueSources(
-        props.bootstrap.moduleConnections.import ?? [],
-        createPlatformImportConnection(props.bootstrap, props.runtime),
-      ),
-    [props.bootstrap, props.runtime],
-  );
-  const catalogueConnections = catalogueSources
-    .filter((source) => !source.problem)
-    .map((source) => source.connection);
   const readActor = useMemo(
     () => ({ token: props.accessToken, id: crypto.randomUUID() }),
     [props.accessToken],

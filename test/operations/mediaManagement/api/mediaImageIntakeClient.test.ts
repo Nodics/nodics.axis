@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
 import type { AxisModuleConnection } from '../../../../src/bootstrap/publicBootstrap';
 import {
+  readMediaReferenceReview,
+  commitMediaReferenceReview,
   imageIntakeCopyKeys,
   parseMediaImageIntake,
   prepareMediaImage,
@@ -324,5 +326,119 @@ describe('Media image intake owner contract', () => {
         presentation: {},
       }),
     ).toBeUndefined();
+  });
+});
+
+describe('Media image use review', () => {
+  const review = {
+    referenceCode: 'ref:1',
+    mediaCode: 'cover',
+    ownerModule: 'cms',
+    ownerSchema: 'page',
+    targetCode: 'home',
+    versionId: 0,
+    checksum: 'a'.repeat(64),
+    reviewDigest: 'b'.repeat(64),
+    decision: 'approve' as const,
+  };
+  const evidence = {
+    targetCode: 'home',
+    approvalStatus: 'APPROVED',
+    rightsStatus: 'APPROVED',
+    productionUseAllowed: false,
+    checksum: review.checksum,
+  };
+  const rights = {
+    assetOwner: 'Holder',
+    sourceSystem: 'Source',
+    licenseType: 'Licence',
+  };
+  const receipt = {
+    approved: true,
+    activated: false,
+    referenceCode: 'ref:1',
+    mediaCode: 'cover',
+    evidence,
+  };
+  it('requires two deliberate submissions with a separate read for activation', async () => {
+    const activation = {
+      ...review,
+      reviewDigest: 'c'.repeat(64),
+      decision: 'activate',
+    };
+    const mock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response(review))
+      .mockResolvedValueOnce(response(receipt))
+      .mockResolvedValueOnce(response(activation))
+      .mockResolvedValueOnce(
+        response({
+          ...receipt,
+          activated: true,
+          evidence: { ...evidence, productionUseAllowed: true },
+        }),
+      );
+    const selection = await readMediaReferenceReview(source, config, 'ref:1', mock);
+    await commitMediaReferenceReview(source, config, selection, rights, mock);
+    expect(mock).toHaveBeenCalledTimes(2);
+    const approved = await readMediaReferenceReview(source, config, 'ref:1', mock);
+    await commitMediaReferenceReview(source, config, approved, undefined, mock);
+    expect(
+      mock.mock.calls.map(([url, init]) => [
+        new URL(url instanceof Request ? url.url : url).pathname.split('/').pop(),
+        init?.method,
+      ]),
+    ).toEqual([
+      ['review', 'GET'],
+      ['approve', 'POST'],
+      ['review', 'GET'],
+      ['activate', 'POST'],
+    ]);
+    expect(JSON.parse(mock.mock.calls[1]?.[1]?.body as string)).toEqual({
+      ...rights,
+      targetCode: 'home',
+      mediaCode: 'cover',
+      checksum: review.checksum,
+      reviewDigest: review.reviewDigest,
+      usageScope: 'TARGET_ONLY',
+    });
+    expect(JSON.parse(mock.mock.calls[3]?.[1]?.body as string)).toEqual({
+      targetCode: 'home',
+      mediaCode: 'cover',
+      checksum: review.checksum,
+      reviewDigest: activation.reviewDigest,
+    });
+  });
+  it('refuses other owners, paths, stale targets, missing rights and uncertain writes without retry', async () => {
+    const mock = vi.fn<typeof fetch>();
+    await expect(
+      readMediaReferenceReview(source, config, '../assets', mock),
+    ).rejects.toThrow();
+    await expect(
+      readMediaReferenceReview(
+        { ...source, runtimeRole: { code: 'online', publication: 'ONLINE' } },
+        config,
+        'ref:1',
+        mock,
+      ),
+    ).rejects.toThrow();
+    await expect(
+      commitMediaReferenceReview(source, config, review, undefined, mock),
+    ).rejects.toThrow();
+    expect(mock).not.toHaveBeenCalled();
+    mock
+      .mockResolvedValueOnce(response({ ...review, referenceCode: 'another' }))
+      .mockResolvedValueOnce(
+        response({ ...receipt, evidence: { ...evidence, targetCode: 'other' } }),
+      )
+      .mockResolvedValueOnce(response({ ...receipt, failed: true }));
+    await expect(
+      readMediaReferenceReview(source, config, 'ref:1', mock),
+    ).rejects.toThrow();
+    for (let i = 0; i < 2; i++)
+      await expect(
+        commitMediaReferenceReview(source, config, review, rights, mock),
+      ).rejects.toThrow();
+    expect(mock).toHaveBeenCalledTimes(3);
   });
 });

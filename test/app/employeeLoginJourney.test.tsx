@@ -2134,7 +2134,7 @@ describe('employee login journey', () => {
                       environment: 'kickoffLocal',
                       clientCallable: true,
                       endpoint: 'https://process.example.com/nodics/process',
-                      server: 'processServer',
+                      runtimeRole: { code: 'PROCESS', publication: 'OPERATIONAL' },
                       state: 'UP',
                     },
                   ],

@@ -1,3 +1,4 @@
+import { isOwnerResponse } from '../runtime/ownerResponse';
 /** Typed transient read failure. Mutating initialization calls never receive automatic retries. */
 export class AxisInitializationUnavailableError extends Error {}
 
@@ -164,6 +165,10 @@ function parseReview(value: unknown): AxisPublicationReview | undefined {
 
 function parseStatus(value: unknown): AxisInitializationStatus {
   const envelope = record(value, 'Axis initialization response');
+  if (!isOwnerResponse(envelope))
+    throw new Error(
+      'The setup result could not be confirmed. Refresh the status before continuing.',
+    );
   const data = record(envelope.data, 'Axis initialization data');
   const readiness = typeof data.readiness === 'string' ? data.readiness : '';
   if (
