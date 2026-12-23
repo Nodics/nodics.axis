@@ -2,7 +2,7 @@ import { SvgIcon, type SvgIconProps } from '@mui/material';
 
 import { axisTokens } from '../axisTheme';
 
-const iconPaths: Readonly<Record<string, string>> = Object.freeze({
+const iconPaths: Readonly<Record<string, string>> = {
   add: 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z',
   assistant: 'M12 2a8 8 0 0 0-6.32 12.9L4 20l5.1-1.68A8 8 0 1 0 12 2Z',
   automation:
@@ -93,9 +93,9 @@ const iconPaths: Readonly<Record<string, string>> = Object.freeze({
   sun: 'M12 4V1h2v3h-2Zm0 19v-3h2v3h-2ZM4.22 5.64 2.1 3.52l1.42-1.42 2.12 2.12-1.42 1.42Zm13.44 13.44-2.12-2.12 1.42-1.42 2.12 2.12-1.42 1.42ZM4 13H1v-2h3v2Zm19 0h-3v-2h3v2ZM3.52 21.9 2.1 20.48l2.12-2.12 1.42 1.42-2.12 2.12Zm15.56-15.56-1.42-1.42 2.12-2.12 1.42 1.42-2.12 2.12ZM13 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z',
   workflow:
     'M5 3h6v6H5V3Zm2 2v2h2V5H7Zm6 10h6v6h-6v-6Zm2 2v2h2v-2h-2ZM9 8h2v3h4a3 3 0 0 1 3 3v1h-2v-1a1 1 0 0 0-1-1h-4a4 4 0 0 1-4-4V8h2Z',
-});
+};
 
-const aliases: Readonly<Record<string, string>> = Object.freeze({
+const aliases: Readonly<Record<string, string>> = {
   price: 'pricing',
   inventory: 'product',
   process: 'automation',
@@ -116,12 +116,13 @@ const aliases: Readonly<Record<string, string>> = Object.freeze({
   recycle: 'waste',
   recycling: 'waste',
   sustainability: 'waste',
-});
+};
 
 interface ShellIconProps extends SvgIconProps {
   readonly name: string;
 }
 
+/** Translate a shell icon identifier into its visual component. */
 export function ShellIcon({ name, ...props }: ShellIconProps) {
   const normalizedName = name.trim().toLocaleLowerCase();
   const resolvedName = aliases[normalizedName] ?? normalizedName;

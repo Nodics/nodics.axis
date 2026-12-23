@@ -11,6 +11,7 @@ export interface AxisSchemaReferenceValuesProps {
   readonly onReferenceClick: (reference: AxisSchemaReferenceValue) => void;
 }
 
+/** Display related record references using the available labels. */
 export function AxisSchemaReferenceValues({
   maxVisible = 3,
   references,

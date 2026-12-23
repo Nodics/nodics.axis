@@ -1,5 +1,6 @@
 import type { WorkbenchField } from '../../workbench/api/workbenchContracts';
 
+/** Recognize fields whose values should be displayed as dates. */
 export function isDateLikeSchemaField(field: WorkbenchField): boolean {
   return (
     field.type === 'date' ||
@@ -7,6 +8,7 @@ export function isDateLikeSchemaField(field: WorkbenchField): boolean {
   );
 }
 
+/** Identify detail values that need room beyond a single row. */
 export function isLongSchemaDetailField(field: WorkbenchField, value: string): boolean {
   return (
     value.length > 72 ||
@@ -14,6 +16,7 @@ export function isLongSchemaDetailField(field: WorkbenchField, value: string): b
   );
 }
 
+/** Format a record date for display without changing its stored value. */
 export function formatAxisRecordDate(
   date: Date,
   locale: string,
@@ -30,6 +33,7 @@ export function formatAxisRecordDate(
   }).format(date);
 }
 
+/** Render a schema value with field-aware date and Boolean labels. */
 export function axisSchemaRecordDisplayValue(
   value: unknown,
   field?: WorkbenchField,

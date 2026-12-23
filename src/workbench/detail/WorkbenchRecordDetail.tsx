@@ -260,7 +260,7 @@ function relatedDefaultColumns(schema: WorkbenchSchema): readonly string[] {
       .filter((field) => field.primary || field.searchable)
       .map((field) => field.name),
   ];
-  return Object.freeze([...new Set(keys)].slice(0, 5));
+  return [...new Set(keys)].slice(0, 5);
 }
 
 function WorkbenchRelatedDetailPanel({
@@ -419,6 +419,7 @@ function WorkbenchRelatedDetailPanel({
   );
 }
 
+/** Render one record with the active schema’s display rules. */
 export function WorkbenchRecordDetail(props: WorkbenchRecordDetailProps) {
   const titleField = props.schema.fields.find(
     (field) => field.name === props.schema.displayProperty,

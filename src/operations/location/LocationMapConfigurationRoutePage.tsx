@@ -44,7 +44,7 @@ interface LocationMapConfigurationRoutePageProps {
   readonly site: string;
 }
 
-const schemaGuidance: Readonly<Record<string, string>> = Object.freeze({
+const schemaGuidance: Readonly<Record<string, string>> = {
   locationMapProviderConfiguration:
     'Maintain project or application settings per map usage. Applications inherit the project selection until overridden. Mapbox requires a frontend-safe public pk.* token.',
   locationMapProvider:
@@ -55,7 +55,7 @@ const schemaGuidance: Readonly<Record<string, string>> = Object.freeze({
     'Maintain provider style presets that customer projects can reuse or override without changing frontend code.',
   locationMapControlPreset:
     'Maintain control presets for navigation, scale, geolocation, and directions behaviour.',
-});
+};
 
 const mapSurfaceCode = 'SHARED';
 const mapUsageCode = 'COLLECTION_CENTRE_MAP';
@@ -669,6 +669,7 @@ function LocationMapSetupForm(props: LocationMapSetupFormProps) {
   );
 }
 
+/** Present the map configuration available for the active application. */
 export function LocationMapConfigurationRoutePage(
   props: LocationMapConfigurationRoutePageProps,
 ) {

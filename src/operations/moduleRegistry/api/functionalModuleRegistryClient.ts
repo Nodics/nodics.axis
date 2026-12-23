@@ -145,6 +145,7 @@ async function request(
   }
 }
 
+/** Read the catalogue of modules available to this deployment. */
 export async function loadAvailableFunctionalModules(
   connection: AxisModuleConnection,
   configuration: FunctionalModuleRegistryClientConfiguration,
@@ -161,6 +162,7 @@ export async function loadAvailableFunctionalModules(
   );
 }
 
+/** Read the functional modules already registered with BackOffice. */
 export async function loadRegisteredFunctionalModules(
   connection: AxisModuleConnection,
   configuration: FunctionalModuleRegistryClientConfiguration,
@@ -177,6 +179,7 @@ export async function loadRegisteredFunctionalModules(
   );
 }
 
+/** Request a lifecycle transition for the selected registration. */
 export async function applyFunctionalModuleLifecycleAction(
   connection: AxisModuleConnection,
   module: FunctionalModuleRegistration,
@@ -208,6 +211,7 @@ export async function applyFunctionalModuleLifecycleAction(
   );
 }
 
+/** Submit the chosen module selection and return the application result. */
 export async function applyFunctionalModuleSelection(
   connection: AxisModuleConnection,
   modules: readonly FunctionalModuleSelectionItem[],
@@ -233,6 +237,7 @@ export async function applyFunctionalModuleSelection(
   );
 }
 
+/** Request Sample installation for the selected functional module. */
 export async function installFunctionalModuleSampleData(
   connection: AxisModuleConnection,
   module: FunctionalModuleRegistration,

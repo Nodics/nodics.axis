@@ -144,6 +144,7 @@ export function dataOperationTargets(
   );
 }
 
+/** Identify the receiver destination used for a data operation. */
 export function dataOperationTargetDestination(
   target: Pick<DataOperationTarget, 'source'>,
 ): string {

@@ -8,6 +8,7 @@ export interface AxisAppearance {
 
 export const AxisAppearanceContext = createContext<AxisAppearance | null>(null);
 
+/** Read and update the employee’s display preferences for the active shell. */
 export function useAxisAppearance(): AxisAppearance {
   const value = use(AxisAppearanceContext);
   if (!value) {

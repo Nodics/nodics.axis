@@ -15,6 +15,7 @@ function clarificationPrompt(value: Readonly<Record<string, unknown>>): string {
   return '';
 }
 
+/** Display the follow-up choices requested for an ambiguous turn. */
 export function AssistantClarificationCard(props: AssistantClarificationCardProps) {
   const [answer, setAnswer] = useState('');
   const prompt = clarificationPrompt(props.clarification);

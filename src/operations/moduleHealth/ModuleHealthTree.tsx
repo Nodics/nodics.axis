@@ -175,6 +175,7 @@ function TreeNode(props: {
   );
 }
 
+/** Display health results in their module hierarchy. */
 export function ModuleHealthTree(props: ModuleHealthTreeProps) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
     () => new Set<string>(),

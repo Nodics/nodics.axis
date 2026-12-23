@@ -45,6 +45,7 @@ const EVENT_TYPES: readonly AssistantEventType[] = [
   'FAILED',
 ];
 
+/** Reject non-record values before reading a named assistant response. */
 export function assistantRecord(value: unknown, name: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error(`${name} must be an object`);
@@ -57,6 +58,7 @@ function booleanValue(value: unknown, name: string): boolean {
   return value;
 }
 
+/** Validate the knowledge availability returned to the assistant. */
 export function parseAssistantKnowledgeStatus(
   value: unknown,
 ): AssistantKnowledgeStatus {
@@ -137,6 +139,7 @@ function positiveInteger(value: unknown, name: string): number {
   return Number(value);
 }
 
+/** Extract the assistant result from its API envelope. */
 export function assistantEnvelopeData(value: unknown): unknown {
   const envelope = assistantRecord(value, 'Assistant response');
   if (
@@ -164,6 +167,7 @@ export function assistantEnvelopeData(value: unknown): unknown {
   throw new Error('Assistant response contains no data');
 }
 
+/** Validate a conversation summary before exposing it to the conversation list. */
 export function parseAssistantConversation(value: unknown): AssistantConversation {
   const item = assistantRecord(value, 'Assistant conversation');
   return Object.freeze({
@@ -175,6 +179,7 @@ export function parseAssistantConversation(value: unknown): AssistantConversatio
   });
 }
 
+/** Decode a page of conversations with its navigation metadata. */
 export function parseConversationPage(value: unknown): AssistantConversationPage {
   const page = assistantRecord(value, 'Assistant conversation page');
   if (!Array.isArray(page.items)) {
@@ -187,6 +192,7 @@ export function parseConversationPage(value: unknown): AssistantConversationPage
   });
 }
 
+/** Validate one turn before adding it to the message timeline. */
 export function parseAssistantTurn(value: unknown): AssistantTurn {
   const item = assistantRecord(value, 'Assistant turn');
   if (!TURN_STATES.includes(item.state as AssistantTurnState)) {
@@ -221,6 +227,7 @@ export function parseAssistantTurn(value: unknown): AssistantTurn {
   });
 }
 
+/** Decode an individual assistant event for timeline playback. */
 export function parseAssistantEvent(value: unknown): AssistantTurnEvent {
   const item = assistantRecord(value, 'Assistant event');
   if (item.contractVersion !== ASSISTANT_API_CONTRACT_VERSION) {
@@ -243,6 +250,7 @@ export function parseAssistantEvent(value: unknown): AssistantTurnEvent {
   });
 }
 
+/** Validate a page of events returned for a conversation. */
 export function parseEventPage(value: unknown): AssistantEventPage {
   const page = assistantRecord(value, 'Assistant event page');
   if (!Array.isArray(page.items)) {
@@ -275,6 +283,7 @@ function parseAssistantMessage(value: unknown): AssistantMessage {
   });
 }
 
+/** Assemble validated turns and events for the requested history. */
 export function parseConversationHistory(value: unknown): AssistantConversationHistory {
   const history = assistantRecord(value, 'Assistant conversation history');
   if (!Array.isArray(history.items)) {
@@ -338,6 +347,7 @@ export function parseAssistantActionOutcomes(
   );
 }
 
+/** Read the pending decision that requires employee confirmation. */
 export function parseAssistantConfirmation(value: unknown): AssistantConfirmation {
   const item = assistantRecord(value, 'Assistant confirmation');
   let recovery: AssistantConfirmation['recovery'];
@@ -404,6 +414,7 @@ export function parseAssistantConfirmation(value: unknown): AssistantConfirmatio
   });
 }
 
+/** Extract the source references attached to the assistant’s answer. */
 export function parseAssistantCitations(value: unknown): readonly AssistantCitation[] {
   const data = assistantRecord(value, 'Assistant citations');
   const raw = data.citations ?? data.items;
@@ -478,6 +489,7 @@ export function parseAssistantUsage(value: unknown): AssistantUsage {
   });
 }
 
+/** Decode reported tool activity for display alongside a turn. */
 export function parseAssistantToolActivity(
   value: unknown,
   state: AssistantToolActivity['state'],
@@ -493,6 +505,7 @@ export function parseAssistantToolActivity(
   });
 }
 
+/** Validate export metadata before offering the artifact to the employee. */
 export function parseAssistantExportArtifact(value: unknown): AssistantExportArtifact {
   const wrapper = assistantRecord(value, 'Assistant export event');
   const item = assistantRecord(wrapper.export ?? wrapper, 'Assistant export artifact');

@@ -11,6 +11,10 @@ import {
   parseEnterpriseAdministrationWorkspace,
 } from '../../src/operations/enterprise/api/enterpriseAdministrationClient';
 import { runtime } from './registrationFixtures';
+import { invokeOperationalOwner } from '../../src/operations/shared/operationalOwnerClient';
+vi.mock('../../src/operations/shared/operationalOwnerClient', () => ({
+  invokeOperationalOwner: vi.fn(),
+}));
 vi.mock(
   '../../src/operations/enterprise/api/enterpriseAdministrationClient',
   async (original) => ({
@@ -174,4 +178,40 @@ it('rejects ambiguous query targets rather than guessing an enterprise authority
   await screen.findByText('Enter a valid enterprise reference.');
   expect(loadEnterpriseAdministrationWorkspace).not.toHaveBeenCalled();
   expect(changeEnterpriseAdministration).not.toHaveBeenCalled();
+});
+
+it('shows only own Enterprise Telegram status without enrollment controls', async () => {
+  const user = userEvent.setup();
+  const response = {
+    enterpriseCode: runtime.enterpriseCode,
+    applicationCode: 'app',
+    readOnly: true,
+    active: true,
+  };
+  const read = vi.mocked(invokeOperationalOwner);
+  read.mockResolvedValueOnce(response);
+  render(
+    <MemoryRouter
+      initialEntries={['/profile/enterprise-administration?task=applications']}
+    >
+      <EnterpriseAdministrationRoutePage
+        bootstrap={{} as AxisAuthenticatedBootstrap}
+        accessToken="operator"
+        runtime={runtime}
+      />
+    </MemoryRouter>,
+  );
+  await user.click(screen.getByRole('combobox'));
+  await user.click(await screen.findByRole('option', { name: 'Telegram sign-in' }));
+  await user.type(screen.getByLabelText('Application code'), 'app');
+  await user.click(screen.getByText('Inspect access'));
+  await screen.findByText('Telegram sign-in is enabled for your Enterprise.');
+  expect(screen.queryByRole('textbox', { name: /credential/i })).toBeNull();
+  expect(read.mock.calls[0]?.[2]).toBe('/identity/external-applications/inspect');
+  read.mockResolvedValueOnce({ ...response, enterpriseCode: 'another' });
+  await user.click(screen.getByText('Inspect access'));
+  await screen.findByText(/Profile could not verify/);
+  expect(
+    screen.queryByText('Telegram sign-in is enabled for your Enterprise.'),
+  ).toBeNull();
 });

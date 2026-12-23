@@ -84,6 +84,7 @@ export const copy: LoyaltyCopy = {
   policyWarning:
     'Framework limits and transaction qualification remain owner-enforced.',
 };
+/** Build a navigation fixture for a particular Loyalty view. */
 export function navigation(view: LoyaltyView): AxisNavigationItem {
   return {
     id: 'loyalty-' + view,
@@ -186,6 +187,7 @@ export const draft = {
   amount: '10.00',
   reason: 'Explicit isolated test allocation',
 };
+/** Model a test credit receipt using the submitted operation identity. */
 export function receipt(command: CreditCommand): CreditReceipt {
   return {
     status: 'CREDITED',

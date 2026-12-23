@@ -62,6 +62,7 @@ function compareProfiles(
   return left.label.localeCompare(right.label);
 }
 
+/** Present setup choices, execution progress and available continuation actions. */
 export function GuidedInitializationWorkspace(props: Props) {
   if (props.isLoading)
     return <Alert severity="info">Loading guided initialization profiles…</Alert>;

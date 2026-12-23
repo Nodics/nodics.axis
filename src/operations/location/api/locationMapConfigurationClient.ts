@@ -331,6 +331,7 @@ async function requestLocationMapConfiguration(
   }
 }
 
+/** Resolve a map position into location details through the configured provider. */
 export async function reverseGeocodeLocation(
   bootstrap: AxisAuthenticatedBootstrap,
   request: LocationMapReverseGeocodeRequest,
@@ -371,6 +372,7 @@ export async function reverseGeocodeLocation(
   }
 }
 
+/** Read the effective map settings for the selected surface. */
 export async function loadLocationMapConfiguration(
   bootstrap: AxisAuthenticatedBootstrap,
   request: LocationMapConfigurationRequest,
@@ -384,6 +386,7 @@ export async function loadLocationMapConfiguration(
   );
 }
 
+/** Request the map settings available for editing by this employee. */
 export async function loadEditableLocationMapConfiguration(
   bootstrap: AxisAuthenticatedBootstrap,
   request: LocationMapConfigurationRequest,
@@ -397,6 +400,7 @@ export async function loadEditableLocationMapConfiguration(
   );
 }
 
+/** Submit map configuration changes to the owning service. */
 export async function saveLocationMapConfiguration(
   bootstrap: AxisAuthenticatedBootstrap,
   request: SaveLocationMapConfigurationRequest,

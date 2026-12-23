@@ -907,6 +907,7 @@ async function invoke(
   }
 }
 
+/** Bind documentation publication requests to the selected receiver. */
 export function createDocumentationPublicationClient(
   options: Options,
   fetchImplementation: typeof fetch = fetch,

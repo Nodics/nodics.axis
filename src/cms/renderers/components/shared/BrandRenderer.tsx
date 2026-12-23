@@ -4,9 +4,9 @@ import { AxisMark } from '../../../../app/shell/AxisMark';
 import { assetPathProperty, stringProperty } from '../../shared/rendererProperties';
 import type { CmsComponentRendererProps } from '../../shared/rendererTypes';
 
-const BRAND_ASSET_ALIASES = Object.freeze({
+const BRAND_ASSET_ALIASES = {
   'axis-brand-mark': '/brand/favicon.svg',
-});
+} as const;
 
 function BrandLogo({
   alt,
@@ -34,6 +34,7 @@ function BrandLogo({
   );
 }
 
+/** Show the brand configured for the current CMS page. */
 export function BrandRenderer({ component, actions }: CmsComponentRendererProps) {
   const displayMode = stringProperty(component, 'displayMode', 'workspace');
   const productName = stringProperty(component, 'productName');

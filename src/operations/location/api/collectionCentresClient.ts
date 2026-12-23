@@ -350,6 +350,7 @@ function referencePageUnavailableSources(
   );
 }
 
+/** Load the centre records and context required by the collection workspace. */
 export async function loadCollectionCentreWorkspaceData(
   bootstrap: AxisAuthenticatedBootstrap,
   configuration: CollectionCentreWorkspaceConfiguration,

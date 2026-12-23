@@ -69,6 +69,7 @@ export interface PublicationInspection {
       }>[]
     | undefined;
 }
+/** Check whether a value can identify a publication resource. */
 export function validPublicationCode(value: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,511}$/.test(value);
 }

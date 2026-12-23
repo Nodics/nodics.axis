@@ -19,7 +19,7 @@ export interface BusinessAccessEmployee {
   readonly loginId: string;
   readonly name: string;
   readonly assignmentCode?: string;
-  readonly reviewFingerprint: string;
+  readonly reviewFingerprint?: string;
   readonly selections: readonly EmployeeBusinessAccessSelection[];
   readonly otherGroupCodes: readonly string[];
 }
@@ -129,7 +129,9 @@ export function parseEnterpriseBusinessAccessWorkspace(
           ...(item.assignmentCode === undefined
             ? {}
             : { assignmentCode: text(item.assignmentCode, 128) }),
-          reviewFingerprint: fingerprint(item.reviewFingerprint),
+          ...(item.reviewFingerprint === undefined
+            ? {}
+            : { reviewFingerprint: fingerprint(item.reviewFingerprint) }),
           selections: selected,
           otherGroupCodes: Object.freeze(otherGroupCodes),
         });

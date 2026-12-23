@@ -31,6 +31,7 @@ function metadataValue(value: unknown): string {
   return '—';
 }
 
+/** Present metadata supplied for the current asset. */
 export function MediaMetadataViewer(props: {
   readonly fields: readonly MediaMetadataField[];
   readonly hiddenPathNotice?: string | undefined;

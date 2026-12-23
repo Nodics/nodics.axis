@@ -65,6 +65,7 @@ interface Props {
   readonly locale: string;
   readonly channel: string;
 }
+/** Present program settings and wallet operations for the selected participant. */
 export function LoyaltyParticipationRoutePage(props: Props) {
   if (!loyaltyView(props.navigation))
     return <Alert severity="warning">{props.navigation.label}</Alert>;

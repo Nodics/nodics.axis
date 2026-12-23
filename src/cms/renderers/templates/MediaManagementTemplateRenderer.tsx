@@ -11,6 +11,7 @@ interface MediaManagementTemplateRendererProps {
   readonly slots: MediaManagementTemplateSlots;
 }
 
+/** Lay out the Media workspace using the resolved template slots. */
 export function MediaManagementTemplateRenderer({
   slots,
 }: MediaManagementTemplateRendererProps) {

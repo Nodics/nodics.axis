@@ -931,6 +931,7 @@ async function multipartRequest(
   }
 }
 
+/** Retrieve the release catalogue visible to the current actor. */
 export async function loadDataReleases(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,
@@ -949,6 +950,7 @@ export async function loadDataReleases(
   );
 }
 
+/** Load the guided setup profiles offered by the selected receiver. */
 export async function loadInitializationProfiles(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,
@@ -966,6 +968,7 @@ export async function loadInitializationProfiles(
   return Object.freeze(value.map(parseInitializationProfile));
 }
 
+/** Execute the selected initialization profile with the supplied choices. */
 export async function runInitializationProfile(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,
@@ -1001,6 +1004,7 @@ export async function runInitializationProfile(
   });
 }
 
+/** Ask the receiver to check the selected releases before installation. */
 export async function preflightDataReleases(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,
@@ -1016,6 +1020,7 @@ export async function preflightDataReleases(
   );
 }
 
+/** Submit the selected releases for installation through the import owner. */
 export async function installDataReleases(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,
@@ -1031,6 +1036,7 @@ export async function installDataReleases(
   );
 }
 
+/** Request the import receipts available on this connection. */
 export async function loadImportHistory(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,
@@ -1076,6 +1082,7 @@ export async function loadImportRun(
   return run;
 }
 
+/** Read export operations and their retained artifacts from history. */
 export async function loadExportHistory(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,
@@ -1106,6 +1113,7 @@ export async function loadExportHistory(
   );
 }
 
+/** Find previous import attempts for the uploaded Media code. */
 export async function loadImportHistoryForMediaCode(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,
@@ -1225,6 +1233,7 @@ function parseDataExportResult(value: unknown): DataExportResult {
   });
 }
 
+/** Stage an import file through Media for subsequent validation. */
 export async function uploadImportMedia(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,
@@ -1252,6 +1261,7 @@ export async function uploadImportMedia(
   );
 }
 
+/** Request a validation pass over the staged import file. */
 export async function validateMediaImport(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,
@@ -1266,6 +1276,7 @@ export async function validateMediaImport(
   );
 }
 
+/** Submit a staged import to the selected receiver for installation. */
 export async function installMediaImport(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,
@@ -1336,6 +1347,7 @@ export async function loadDataExportWorkspace(
   });
 }
 
+/** Request an export from the selected data owner. */
 export async function generateDataExport(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,
@@ -1369,6 +1381,7 @@ export interface DataExportDownload {
   readonly fileName: string;
 }
 
+/** Retrieve the retained export identified by its Media reference. */
 export async function downloadDataExportMedia(
   connection: AxisModuleConnection,
   configuration: DataReleaseClientConfiguration,

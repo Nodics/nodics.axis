@@ -3,6 +3,7 @@ import {
   type AxisNavigationItem,
 } from '../../bootstrap/publicBootstrap';
 import type { AxisLocalizationState } from '../../localization/localizationContracts';
+/** Apply localized copy to a navigation entry while keeping its destination. */
 export function localizeNavigationItem<T extends AxisNavigationItem>(
   item: T,
   format: AxisLocalizationState['format'],
@@ -19,6 +20,7 @@ export function localizeNavigationItem<T extends AxisNavigationItem>(
       : item.label;
   return label === item.label ? item : { ...item, label };
 }
+/** Localize the group heading and its child destinations. */
 export function localizeNavigationGroup(
   id: string,
   label: string,

@@ -221,6 +221,7 @@ export interface LocalBuildReceipt {
   readonly artifactCount: number;
 }
 
+/** Validate the local builder result before displaying its output. */
 export function parseLocalBuildReceipt(
   data: Record<string, unknown>,
   expectedRun: string,

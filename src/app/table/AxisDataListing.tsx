@@ -147,6 +147,7 @@ function downloadCsv<TRecord>(
   URL.revokeObjectURL(url);
 }
 
+/** Display supplied rows with the caller’s listing controls and selection callbacks. */
 export function AxisDataListing<TRecord>({
   ariaLabel,
   records,

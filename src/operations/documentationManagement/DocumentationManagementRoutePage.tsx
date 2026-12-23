@@ -178,79 +178,79 @@ const navigationRootParentValue = '__documentation_root__';
 const navigationNewParentValue = '__documentation_new_parent__';
 const navigationNewParentPrefix = '__new_parent__:';
 
-const fallbackTabs: readonly DocumentationWorkspaceTab[] = Object.freeze([
-  Object.freeze({
+const fallbackTabs: readonly DocumentationWorkspaceTab[] = [
+  {
     id: 'pages',
     label: 'Pages and Topic Content',
     icon: 'content',
     route: '/docs/designer',
     schemaName: 'cmsDocumentationPage',
     order: 0,
-  }),
-  Object.freeze({
+  },
+  {
     id: 'navigation',
     label: 'Navigation Builder',
     icon: 'list-tree',
     route: '/docs/designer/navigation',
     schemaName: 'cmsDocumentationNode',
     order: 10,
-  }),
-  Object.freeze({
+  },
+  {
     id: 'dashboards',
     label: 'Landing Sections',
     icon: 'dashboard',
     route: '/docs/designer/dashboards',
     schemaName: 'cmsDocumentationDashboard',
     order: 30,
-  }),
-  Object.freeze({
+  },
+  {
     id: 'access',
     label: 'Audience and Access Policies',
     icon: 'security',
     route: '/docs/designer/access-policies',
     schemaName: 'cmsDocumentationAccessPolicy',
     order: 40,
-  }),
-  Object.freeze({
+  },
+  {
     id: 'preview',
     label: 'Preview Staged Content',
     icon: 'visible',
     route: '/docs/designer/preview',
     order: 45,
-  }),
-  Object.freeze({
+  },
+  {
     id: 'publication',
     label: 'Review and Publication Queue',
     icon: 'workflow',
     route: '/docs/designer/publication',
     schemaName: 'cmsDocumentationPublicationState',
     order: 50,
-  }),
-  Object.freeze({
+  },
+  {
     id: 'search',
     label: 'Search Metadata Preview',
     icon: 'search',
     route: '/docs/designer/search',
     schemaName: 'cmsDocumentationSearchMetadata',
     order: 60,
-  }),
-  Object.freeze({
+  },
+  {
     id: 'sourceEvidence',
     label: 'Source Evidence Review',
     icon: 'validation',
     route: '/docs/designer/source-evidence',
     schemaName: 'cmsDocumentationPage',
     order: 70,
-  }),
-  Object.freeze({
+  },
+  {
     id: 'governance',
     label: 'Governance and Readiness',
     icon: 'validation',
     route: '/docs/designer/governance',
     schemaName: 'cmsDocumentationPublicationState',
     order: 80,
-  }),
-]);
+  },
+];
 
 const fallbackModel: DocumentationAuthoringModel = Object.freeze({
   contract: 'cms.documentation.authoring/v1',
@@ -1112,22 +1112,19 @@ function documentationNavigationParentOptions({
     if (link.parentNodeCode && link.parentLabel) {
       const sectionOrder =
         link.parentOrder ?? documentationSectionOrder(link.parentLabel);
-      sectionOptions.set(
-        `section:${link.parentNodeCode}`,
-        Object.freeze({
-          value: `section:${link.parentNodeCode}`,
-          label: link.parentLabel,
-          title: link.parentLabel,
-          description: 'Topic in the current documentation navigation.',
-          parentLabel: link.parentLabel,
-          parentNodeCode: link.parentNodeCode,
-          order: sectionOrder,
-          depth: 1,
-          kind: 'section',
-          searchText: `${link.parentLabel} existing navigation parent section topic ${rootLabel}`,
-          sortKey: sectionOrder,
-        }),
-      );
+      sectionOptions.set(`section:${link.parentNodeCode}`, {
+        value: `section:${link.parentNodeCode}`,
+        label: link.parentLabel,
+        title: link.parentLabel,
+        description: 'Topic in the current documentation navigation.',
+        parentLabel: link.parentLabel,
+        parentNodeCode: link.parentNodeCode,
+        order: sectionOrder,
+        depth: 1,
+        kind: 'section',
+        searchText: `${link.parentLabel} existing navigation parent section topic ${rootLabel}`,
+        sortKey: sectionOrder,
+      });
     }
     if (link.id !== currentLink.id && link.pageId !== currentLink.pageId) {
       const page = pageById.get(link.pageId);
@@ -1144,31 +1141,28 @@ function documentationNavigationParentOptions({
         const title = link.label || page?.title || pageNodeCode;
         const pathLabel =
           parentKey === navigationRootParentValue ? title : `${parentLabel} / ${title}`;
-        pageOptions.set(
-          `page:${pageNodeCode}`,
-          Object.freeze({
-            value: `page:${pageNodeCode}`,
-            label: pathLabel,
-            title,
-            description: page?.slug || `Child page under ${parentLabel}`,
-            parentLabel: title,
-            parentNodeCode: pageNodeCode,
-            order: pageOrder,
-            depth: parentKey === navigationRootParentValue ? 1 : 2,
-            kind: 'page',
-            searchText: [
-              link.label,
-              pathLabel,
-              page?.title,
-              page?.slug,
-              parentLabel,
-              page?.summary,
-              'existing page link',
-            ].join(' '),
-            parentKey,
-            sortKey: 100_000 + parentOrder * 1_000 + pageOrder,
-          }),
-        );
+        pageOptions.set(`page:${pageNodeCode}`, {
+          value: `page:${pageNodeCode}`,
+          label: pathLabel,
+          title,
+          description: page?.slug || `Child page under ${parentLabel}`,
+          parentLabel: title,
+          parentNodeCode: pageNodeCode,
+          order: pageOrder,
+          depth: parentKey === navigationRootParentValue ? 1 : 2,
+          kind: 'page',
+          searchText: [
+            link.label,
+            pathLabel,
+            page?.title,
+            page?.slug,
+            parentLabel,
+            page?.summary,
+            'existing page link',
+          ].join(' '),
+          parentKey,
+          sortKey: 100_000 + parentOrder * 1_000 + pageOrder,
+        });
       }
     }
   });
@@ -1189,7 +1183,7 @@ function documentationNavigationParentOptions({
   const orderedOptions: Array<
     DocumentationNavigationParentOption & { readonly sortKey?: number }
   > = [
-    Object.freeze({
+    {
       value: navigationRootParentValue,
       label: `Top level (${rootLabel})`,
       title: 'Top level',
@@ -1201,7 +1195,7 @@ function documentationNavigationParentOptions({
       kind: 'root' as const,
       searchText: `top level root ${rootLabel}`,
       sortKey: 0,
-    }),
+    },
   ];
   const pushPages = (parentKey: string) => {
     const childPages = pagesByParent.get(parentKey) ?? [];
@@ -1229,37 +1223,31 @@ function documentationNavigationParentOptions({
         left.sortKey - right.sortKey || left.title.localeCompare(right.title),
     )
     .forEach((option) => orderedOptions.push(option));
-  orderedOptions.push(
-    Object.freeze({
-      value: navigationNewParentValue,
-      label: 'Create new parent topic',
-      title: 'Create new parent topic',
-      description: 'Create a new top-level topic and place this page under it.',
-      parentLabel: 'New topic',
-      parentNodeCode: navigationNewParentValue,
-      order: 100,
-      depth: 0,
-      kind: 'new' as const,
-      searchText: 'create new parent topic',
-      sortKey: 1_000_000,
-    }),
-  );
-  return Object.freeze(
-    orderedOptions.map((option) =>
-      Object.freeze({
-        value: option.value,
-        label: option.label,
-        title: option.title,
-        description: option.description,
-        parentLabel: option.parentLabel,
-        parentNodeCode: option.parentNodeCode,
-        order: option.order,
-        depth: option.depth,
-        kind: option.kind,
-        searchText: option.searchText,
-      }),
-    ),
-  );
+  orderedOptions.push({
+    value: navigationNewParentValue,
+    label: 'Create new parent topic',
+    title: 'Create new parent topic',
+    description: 'Create a new top-level topic and place this page under it.',
+    parentLabel: 'New topic',
+    parentNodeCode: navigationNewParentValue,
+    order: 100,
+    depth: 0,
+    kind: 'new' as const,
+    searchText: 'create new parent topic',
+    sortKey: 1_000_000,
+  });
+  return orderedOptions.map((option) => ({
+    value: option.value,
+    label: option.label,
+    title: option.title,
+    description: option.description,
+    parentLabel: option.parentLabel,
+    parentNodeCode: option.parentNodeCode,
+    order: option.order,
+    depth: option.depth,
+    kind: option.kind,
+    searchText: option.searchText,
+  }));
 }
 
 function selectedNavigationParentValue(
@@ -1284,15 +1272,13 @@ function navigationPathSegments(
 ): readonly string[] {
   const rootLabel = `${selectedSource?.label ?? 'Documentation'} root`;
   const parentLabel = link.parentLabel.trim();
-  return Object.freeze(
-    [
-      'Wiki home',
-      parentLabel && parentLabel !== rootLabel ? parentLabel : '',
-      link.label,
-    ]
-      .map((item) => item.trim())
-      .filter(Boolean),
-  );
+  return [
+    'Wiki home',
+    parentLabel && parentLabel !== rootLabel ? parentLabel : '',
+    link.label,
+  ]
+    .map((item) => item.trim())
+    .filter(Boolean);
 }
 
 function documentationDesignerHeadingAnchor(value: string): string {
@@ -3082,7 +3068,7 @@ function DocumentationPageDesignerPanel({
           pages,
           selectedSource,
         })
-      : Object.freeze([]);
+      : [];
 
   const updateSelectedPage = (next: DocumentationDraftPage) => {
     if (next.title.trim()) setInvalidTitlePageId(undefined);

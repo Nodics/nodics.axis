@@ -279,9 +279,10 @@ function publicationChecklistItems(
     ['Media', summary.media],
   ]
     .filter((item): item is [string, string] => Boolean(item[1]))
-    .map(([label, value]) => Object.freeze({ label, value }));
+    .map(([label, value]) => ({ label, value }));
 }
 
+/** Display capability readiness and the reported reasons for unavailable actions. */
 export function CapabilityReadinessPanel({
   actionSlot,
   canOpenRoute,

@@ -2,6 +2,7 @@ import { parseRuntimeConfig, type AxisRuntimeConfig } from './runtimeConfig';
 
 const RUNTIME_CONFIG_PATH = '/axis-config.json';
 
+/** Load the public Axis configuration for this deployment. */
 export async function loadRuntimeConfig(
   fetchImplementation: typeof fetch = fetch,
 ): Promise<AxisRuntimeConfig> {

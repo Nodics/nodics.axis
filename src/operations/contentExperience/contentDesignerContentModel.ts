@@ -18,6 +18,7 @@ export function designerContentKey(
   return JSON.stringify([scope, slot, locale]);
 }
 
+/** Identify component properties that participate in language editing. */
 export function isLocalizedContentProperty(
   schema: Readonly<Record<string, unknown>> | undefined,
   property: string,

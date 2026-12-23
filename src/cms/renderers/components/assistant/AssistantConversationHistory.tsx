@@ -13,6 +13,7 @@ interface AssistantConversationHistoryProps {
   readonly onLoadMore: () => Promise<void>;
 }
 
+/** Offer previous conversations for selection in the workspace. */
 export function AssistantConversationHistory(props: AssistantConversationHistoryProps) {
   const busy = ['SUBMITTING', 'STREAMING', 'CANCELLING'].includes(props.state.status);
   return (

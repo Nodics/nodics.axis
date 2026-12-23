@@ -18,6 +18,7 @@ export class AxisApiError extends Error implements AxisLocalizedErrorContract {
   }
 }
 
+/** Decode the backend failure into a form usable by localized error messages. */
 export async function parseAxisApiError(
   response: Response,
   fallback: string,

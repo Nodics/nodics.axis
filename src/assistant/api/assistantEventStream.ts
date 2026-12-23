@@ -26,6 +26,7 @@ export interface StreamAssistantTurnInput {
   readonly onReconnect?: ((attempt: number, afterSequence: number) => void) | undefined;
 }
 
+/** Deliver streamed turn events to the caller and propagate transport failures. */
 export async function streamAssistantTurn(
   configuration: AssistantEventStreamConfiguration,
   input: StreamAssistantTurnInput,

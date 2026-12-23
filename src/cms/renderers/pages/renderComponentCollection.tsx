@@ -6,6 +6,7 @@ import { CmsComponentRenderer } from '../CmsComponentRenderer';
 import { CmsRenderBoundary } from '../shared/CmsRenderBoundary';
 import type { CmsRendererActions } from '../shared/rendererTypes';
 
+/** Render the ordered components assigned to a CMS collection. */
 export function renderComponentCollection(
   components: readonly CmsComponentContract[],
   actions?: CmsRendererActions,

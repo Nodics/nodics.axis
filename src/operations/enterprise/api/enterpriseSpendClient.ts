@@ -43,6 +43,7 @@ export interface SpendCommand {
   perPurchaseLimit: string | null;
   expectedRevision: number | null;
 }
+/** Validate the labels and guidance supplied for spend controls. */
 export function parseSpendCopy(page: CmsResolvedPageContract): SpendCopy {
   const components = page.page.components.filter(
     (c) => c.code === 'checkoutEnterpriseSpendCopy',
@@ -62,6 +63,7 @@ export function parseSpendCopy(page: CmsResolvedPageContract): SpendCopy {
     }),
   ) as SpendCopy;
 }
+/** Decode the selected spend configuration returned by the owner. */
 export function parseSpendSelection(
   value: unknown,
   c: OperationalOwnerConfiguration,
@@ -101,6 +103,7 @@ function checkoutConfiguration(
     timeoutMs: configuration.timeoutMs,
   };
 }
+/** Fetch the current spending rules for the selected scope. */
 export async function readSpend(
   c: OperationalOwnerConfiguration,
   actorCode: string,
@@ -115,6 +118,7 @@ export async function readSpend(
   );
   return parseSpendSelection(result, c, actorCode, currency);
 }
+/** Submit the spend decision and return the updated owner selection. */
 export async function updateSpend(
   c: OperationalOwnerConfiguration,
   command: SpendCommand,

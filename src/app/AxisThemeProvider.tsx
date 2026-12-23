@@ -5,6 +5,7 @@ import { type PropsWithChildren, useMemo, useState } from 'react';
 import { AxisAppearanceContext } from './AxisAppearanceContext';
 import { createAxisTheme } from './axisTheme';
 
+/** Apply the selected appearance to the component tree. */
 export function AxisThemeProvider({ children }: PropsWithChildren) {
   const [mode, setMode] = useState<PaletteMode>('light');
   const theme = useMemo(() => createAxisTheme(mode), [mode]);

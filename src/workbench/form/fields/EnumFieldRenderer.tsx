@@ -2,6 +2,7 @@ import { Autocomplete, MenuItem, TextField } from '@mui/material';
 
 import type { WorkbenchFieldProps } from '../WorkbenchFieldProps';
 
+/** Offer the values allowed by the enumeration. */
 export function EnumFieldRenderer({
   error,
   field,

@@ -391,6 +391,7 @@ async function invoke(
   );
 }
 
+/** Load the authoring workspace from its Editorial receiver. */
 export async function loadEditorialWorkspace(
   source: AxisModuleConnection,
   schema: WorkbenchSchema,
@@ -544,6 +545,7 @@ function commandResult(
   });
 }
 
+/** Submit a command against the selected editorial record. */
 export async function executeEditorialCommand(
   source: AxisModuleConnection,
   schema: WorkbenchSchema,
@@ -566,6 +568,7 @@ export async function executeEditorialCommand(
   );
 }
 
+/** Inspect an editorial operation before committing the change. */
 export async function inspectEditorialCommand(
   source: AxisModuleConnection,
   schema: WorkbenchSchema,

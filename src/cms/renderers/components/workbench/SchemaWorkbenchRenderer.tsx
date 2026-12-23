@@ -165,6 +165,7 @@ function isEditorialArticleAuthoringDetail(
   return moduleName === 'editorial' && schemaName === 'editorialArticle';
 }
 
+/** Mount record management for the schema selected by the workbench component. */
 export function SchemaWorkbenchRenderer({
   component,
   actions,

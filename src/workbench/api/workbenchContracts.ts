@@ -703,6 +703,7 @@ function parseRelationship(value: unknown): WorkbenchRelationship {
   });
 }
 
+/** Validate a schema definition before constructing workbench controls. */
 export function parseWorkbenchSchema(value: unknown): WorkbenchSchema {
   const schema = record(value, 'Workbench schema');
   const moduleName = text(schema.moduleName, 'Workbench module name');
@@ -926,6 +927,7 @@ export function isWorkbenchAuthoringSchema(schema: WorkbenchSchema): boolean {
   );
 }
 
+/** Decode the collection of available schema definitions. */
 export function parseWorkbenchSchemaList(value: unknown): readonly WorkbenchSchema[] {
   const data = record(value, 'Workbench schema response');
   if (!Array.isArray(data.schemas)) {
@@ -934,6 +936,7 @@ export function parseWorkbenchSchemaList(value: unknown): readonly WorkbenchSche
   return Object.freeze(data.schemas.map(parseWorkbenchSchema));
 }
 
+/** Extract and check the records returned by a workbench query. */
 export function parseWorkbenchRecords(value: unknown): readonly WorkbenchRecord[] {
   const records: unknown[] = Array.isArray(value)
     ? (value as unknown[])
@@ -946,6 +949,7 @@ export function parseWorkbenchRecords(value: unknown): readonly WorkbenchRecord[
   );
 }
 
+/** Decode record results and the paging information needed for navigation. */
 export function parseWorkbenchRecordPage(value: unknown): WorkbenchRecordPage {
   const page = record(value, 'Workbench record page');
   if (!Array.isArray(page.records)) {
@@ -968,6 +972,7 @@ export function parseWorkbenchRecordPage(value: unknown): WorkbenchRecordPage {
   });
 }
 
+/** Validate the reported effects of deleting the selected records. */
 export function parseWorkbenchDeleteImpact(value: unknown): WorkbenchDeleteImpact {
   const impact = record(value, 'Workbench delete impact');
   if (!Array.isArray(impact.relationships)) {

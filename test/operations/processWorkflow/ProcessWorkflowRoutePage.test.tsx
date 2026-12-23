@@ -289,7 +289,6 @@ describe('ProcessWorkflowRoutePage', () => {
       if (url.includes('/operations/requeue-admission'))
         return jsonResponse({
           enabled: true,
-          revision: 2,
           maximumRequeues: 2,
           mayManage: false,
         });
@@ -333,48 +332,154 @@ describe('ProcessWorkflowRoutePage', () => {
     );
   });
 
-  it('checks the selected Enterprise before changing its Workflow access', async () => {
-    const commands: unknown[] = [];
+  it('inspects a published definition independently of Enterprise directory access', async () => {
     const user = userEvent.setup();
-    const target = { scope: 'remoteActionEnterprises', code: 'enterprise-b' };
+    const target = { scope: 'ownedStarts', code: 'review', version: 1 };
+    const commands: unknown[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = requestUrl(input);
-      if (url.endsWith('/operations/delegations'))
-        return jsonResponse({ enterprises: ['enterprise-b'] });
-      if (url.includes('/operations/delegations/')) {
-        commands.push(JSON.parse(await new Response(init?.body).text()));
+      const path = new URL(requestUrl(input)).pathname;
+      if (path.endsWith('/operations/delegations'))
+        return new Response('', { status: 403 });
+      if (path.endsWith('/definitions'))
+        return jsonResponse([
+          {
+            code: 'review',
+            name: 'Example review',
+            status: 'PUBLISHED',
+            currentVersion: 1,
+            draftRevision: 1,
+            graph: { nodes: [], transitions: [] },
+          },
+          {
+            code: 'manual',
+            name: 'Manual only',
+            status: 'PUBLISHED',
+            currentVersion: 3,
+            draftRevision: 2,
+            graph: { nodes: [], transitions: [] },
+          },
+        ]);
+      if (path.includes('/operations/delegations/')) {
+        const body: unknown = JSON.parse(await new Response(init?.body).text());
+        if (body && typeof body === 'object' && 'candidates' in body) {
+          expect(body).toEqual({
+            scope: 'ownedStarts',
+            candidates: [
+              { code: 'review', version: 1 },
+              { code: 'manual', version: 3 },
+            ],
+          });
+          return jsonResponse({ starts: [{ code: 'review', version: 1 }] });
+        }
+        commands.push(body);
         return jsonResponse({
           ...target,
           expectedCode: 'operation-1',
-          revision: commands.length > 1 ? 1 : 0,
-          enabled: commands.length > 1,
+          revision: 1,
+          enabled: true,
+          canChange: false,
         });
       }
       return jsonResponse([]);
     });
     renderPage();
     await user.click(await screen.findByLabelText('Review or Enterprise'));
-    await user.click(await screen.findByRole('option', { name: /enterprise-b/ }));
-    const allow = await screen.findByRole('button', { name: 'Allow this access' });
-    expect(allow).toBeDisabled();
-    await user.type(
-      screen.getByLabelText('Reason for changing workflow access'),
-      'Owner confirmed',
-    );
-    await user.click(allow);
-    await screen.findByRole('button', { name: 'Suspend this access' });
-    expect(commands).toEqual([
-      target,
-      {
-        ...target,
-        expectedCode: 'operation-1',
-        expectedRevision: 0,
-        enabled: true,
-        reason: 'Owner confirmed',
-      },
-      target,
-    ]);
+    expect(screen.queryByRole('option', { name: /Manual only/ })).toBeNull();
+    await user.click(await screen.findByRole('option', { name: /Example review/ }));
+    await screen.findByText('Currently allowed');
+    expect(screen.queryByLabelText('Reason for changing workflow access')).toBeNull();
+    expect(screen.queryByText('Suspend this access')).toBeNull();
+    expect(commands).toEqual([target]);
   });
+
+  it('keeps dispatch separate when the start response contains a different revision', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const path = new URL(requestUrl(input)).pathname;
+      if (path.endsWith('/operations/delegations'))
+        return jsonResponse({ enterprises: ['enterprise-b'] });
+      if (path.endsWith('/definitions'))
+        return jsonResponse([
+          {
+            code: 'review',
+            name: 'Example review',
+            status: 'PUBLISHED',
+            currentVersion: 1,
+            draftRevision: 1,
+            graph: { nodes: [], transitions: [] },
+          },
+        ]);
+      if (path.endsWith('/operations/delegations/inspect')) {
+        expect(JSON.parse(await new Response(init?.body).text())).toEqual({
+          scope: 'ownedStarts',
+          candidates: [{ code: 'review', version: 1 }],
+        });
+        return jsonResponse({ starts: [{ code: 'review', version: 2 }] });
+      }
+      return jsonResponse([]);
+    });
+    renderPage();
+    await screen.findByText(/Some workflow choices could not be confirmed/);
+    await user.click(await screen.findByLabelText('Review or Enterprise'));
+    expect(await screen.findByRole('option', { name: /enterprise-b/ })).toBeVisible();
+    expect(screen.queryByRole('option', { name: /Example review/ })).toBeNull();
+  });
+
+  it.each([true, false])(
+    'checks the selected Enterprise before changing Workflow participation or access (%s)',
+    async (participation) => {
+      const commands: unknown[] = [];
+      const user = userEvent.setup();
+      const target = { scope: 'remoteActionEnterprises', code: 'enterprise-b' };
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const url = requestUrl(input);
+        if (url.endsWith('/operations/delegations'))
+          return jsonResponse({ enterprises: ['enterprise-b'] });
+        if (url.includes('/operations/delegations/')) {
+          commands.push(JSON.parse(await new Response(init?.body).text()));
+          return jsonResponse({
+            ...target,
+            participation,
+            expectedCode: 'operation-1',
+            canChange: true,
+            revision: commands.length > 1 ? 1 : 0,
+            enabled: commands.length > 1,
+          });
+        }
+        return jsonResponse([]);
+      });
+      renderPage();
+      await user.click(await screen.findByLabelText('Review or Enterprise'));
+      await user.click(await screen.findByRole('option', { name: /enterprise-b/ }));
+      const allow = await screen.findByRole('button', {
+        name: participation
+          ? 'Resume actions for this Enterprise'
+          : 'Allow this access',
+      });
+      expect(allow).toBeDisabled();
+      await user.type(
+        screen.getByLabelText('Reason for changing workflow access'),
+        'Owner confirmed',
+      );
+      await user.click(allow);
+      await screen.findByRole('button', {
+        name: participation
+          ? 'Pause actions for this Enterprise'
+          : 'Suspend this access',
+      });
+      expect(commands).toEqual([
+        target,
+        {
+          ...target,
+          expectedCode: 'operation-1',
+          expectedRevision: 0,
+          enabled: true,
+          reason: 'Owner confirmed',
+        },
+        target,
+      ]);
+    },
+  );
 
   it('changes only the observed recovery control revision as an administrator', async () => {
     const commands: unknown[] = [];

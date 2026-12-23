@@ -68,6 +68,7 @@ function workbenchConnectionModuleName(schema: WorkbenchSchema): string {
   return schema.connectionModuleName ?? schema.moduleName;
 }
 
+/** Identify a schema for reuse in dashboard queries. */
 export function schemaKey(moduleName: string, schemaName: string): string {
   return `${moduleName}:${schemaName}`;
 }
@@ -97,6 +98,7 @@ function findSchemaConnection(
   );
 }
 
+/** Fetch the records requested for a dashboard schema. */
 export async function loadSchemaRecords(
   bootstrap: AxisAuthenticatedBootstrap,
   configuration: WorkbenchClientConfiguration,

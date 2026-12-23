@@ -36,6 +36,7 @@ type PageState =
     }
   | { readonly status: 'failed'; readonly message: string; readonly scope: object };
 
+/** Render the CMS page selected by the current Axis route. */
 export function CmsRoutePage(props: CmsRoutePageProps) {
   // In-memory delivery identity; no token is placed in storage, URLs or cache keys.
   const scope = useMemo(

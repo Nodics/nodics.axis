@@ -32,6 +32,12 @@ type State = {
   sites?: { code: string; origin: string }[];
   available?: boolean;
 };
+type EnrollmentStatus = {
+  applicationCode: string;
+  enterpriseCode: string;
+  readOnly: true;
+  active: boolean;
+};
 type Props = {
   target: string;
   bootstrap: AxisAuthenticatedBootstrap;
@@ -100,7 +106,27 @@ export function ApplicationAccess({ target, bootstrap, runtime, accessToken }: P
         );
         return;
       }
-      const result = await api<State>('inspect', { ...payload, includeChoices: true });
+      const result = await api<State | EnrollmentStatus>('inspect', {
+        ...payload,
+        includeChoices: true,
+      });
+      if ('readOnly' in result) {
+        if (
+          signup ||
+          result.readOnly !== true ||
+          result.applicationCode !== applicationCode ||
+          result.enterpriseCode !== runtime.enterpriseCode ||
+          target !== runtime.enterpriseCode ||
+          typeof result.active !== 'boolean'
+        )
+          throw Error();
+        report(
+          result.active
+            ? 'Telegram sign-in is enabled for your Enterprise.'
+            : 'Telegram sign-in is unavailable for your Enterprise.',
+        );
+        return;
+      }
       if (
         result?.enterpriseCode !== target ||
         result.applicationCode !== applicationCode ||
@@ -160,7 +186,13 @@ export function ApplicationAccess({ target, bootstrap, runtime, accessToken }: P
       </Button>
       {message && (
         <Alert
-          severity={message.startsWith('Profile confirmed') ? 'success' : 'warning'}
+          severity={
+            message.startsWith('Telegram')
+              ? 'info'
+              : message.startsWith('Profile confirmed')
+                ? 'success'
+                : 'warning'
+          }
         >
           {message}
         </Alert>

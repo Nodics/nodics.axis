@@ -83,6 +83,7 @@ function mediaDetailPresentationFromComponent(
   });
 }
 
+/** Mount the Media workspace in its configured CMS slot. */
 export function MediaManagementWorkspaceRenderer({
   actions,
   component,

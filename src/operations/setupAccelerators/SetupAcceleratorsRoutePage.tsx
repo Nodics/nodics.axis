@@ -1116,6 +1116,7 @@ function RowIconAction({
   );
 }
 
+/** Present accelerator setup choices and current application readiness. */
 export function SetupAcceleratorsRoutePage(props: SetupAcceleratorsRoutePageProps) {
   const { format: workflowText } = useAxisLocalization();
   const queryClient = useQueryClient();

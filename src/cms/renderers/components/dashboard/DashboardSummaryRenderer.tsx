@@ -8,7 +8,7 @@ import {
 } from '../../shared/rendererProperties';
 import type { CmsComponentRendererProps } from '../../shared/rendererTypes';
 
-const placeholderMetrics = Object.freeze([
+const placeholderMetrics = [
   { label: 'Pending approvals', hint: 'Waiting for Workflow', accent: 'warning.main' },
   {
     label: 'Modules available',
@@ -17,8 +17,9 @@ const placeholderMetrics = Object.freeze([
   },
   { label: 'Scheduled jobs', hint: 'Waiting for CronJob', accent: 'info.main' },
   { label: 'Operational alerts', hint: 'Waiting for monitoring', accent: 'error.main' },
-]);
+];
 
+/** Display the dashboard summary provided by the selected CMS component. */
 export function DashboardSummaryRenderer({ component }: CmsComponentRendererProps) {
   const placeholder = booleanProperty(component, 'placeholder');
   const title = stringProperty(component, 'title');

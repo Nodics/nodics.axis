@@ -49,6 +49,7 @@ const methodColors: Readonly<
   DELETE: 'error',
 };
 
+/** Render the selected API specification in the documentation workspace. */
 export function OpenApiDocumentationRenderer({
   accessToken,
   connection,
@@ -384,12 +385,12 @@ function buildOperationTree(
       moduleCatalog[metadata.parentModule]
         ? metadata.parentModule
         : undefined;
-    const group: OperationGroup = Object.freeze({
+    const group: OperationGroup = {
       moduleName,
       displayName: moduleDisplayName(moduleName, moduleCatalog),
-      children: Object.freeze([]),
-      operations: Object.freeze([]),
-    });
+      children: [],
+      operations: [],
+    };
     groups.set(moduleName, { group, parent });
     if (parent) ensureGroup(parent);
     return group;
@@ -412,30 +413,22 @@ function buildOperationTree(
     }
   });
 
-  const materialize = (group: OperationGroup): OperationGroup =>
-    Object.freeze({
-      ...group,
-      children: Object.freeze(
-        (childrenByParent.get(group.moduleName) ?? [])
-          .sort((left, right) => left.displayName.localeCompare(right.displayName))
-          .map(materialize),
-      ),
-      operations: Object.freeze(
-        (operationsByModule.get(group.moduleName) ?? []).sort(
-          (left, right) =>
-            left.path.localeCompare(right.path) ||
-            left.method.localeCompare(right.method),
-        ),
-      ),
-    });
-
-  return Object.freeze(
-    [...groups.values()]
-      .filter((entry) => !entry.parent)
-      .map((entry) => entry.group)
+  const materialize = (group: OperationGroup): OperationGroup => ({
+    ...group,
+    children: (childrenByParent.get(group.moduleName) ?? [])
       .sort((left, right) => left.displayName.localeCompare(right.displayName))
       .map(materialize),
-  );
+    operations: (operationsByModule.get(group.moduleName) ?? []).sort(
+      (left, right) =>
+        left.path.localeCompare(right.path) || left.method.localeCompare(right.method),
+    ),
+  });
+
+  return [...groups.values()]
+    .filter((entry) => !entry.parent)
+    .map((entry) => entry.group)
+    .sort((left, right) => left.displayName.localeCompare(right.displayName))
+    .map(materialize);
 }
 
 function countOperations(group: OperationGroup): number {

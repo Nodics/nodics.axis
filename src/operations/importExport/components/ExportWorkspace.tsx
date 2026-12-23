@@ -100,14 +100,14 @@ function recordKey(record: WorkbenchRecord, index: number): string {
 }
 
 function previewColumns(schema: WorkbenchSchema | undefined): readonly string[] {
-  if (!schema) return Object.freeze([]);
+  if (!schema) return [];
   const primary = schema.displayProperties.length
     ? schema.displayProperties
     : [schema.displayProperty];
   const fallback = schema.fields
     .filter((field) => !field.readOnly && field.type !== 'object')
     .map((field) => field.name);
-  return Object.freeze([...new Set([...primary, ...fallback])].slice(0, 6));
+  return [...new Set([...primary, ...fallback])].slice(0, 6);
 }
 
 function formatBytes(value: number | undefined): string | undefined {
@@ -117,6 +117,7 @@ function formatBytes(value: number | undefined): string | undefined {
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Collect export choices and request an artifact from its owner. */
 export function ExportWorkspace(props: ExportWorkspaceProps) {
   return <ExportWorkspaceContent key={props.enterpriseCode.trim()} {...props} />;
 }

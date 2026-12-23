@@ -51,6 +51,7 @@ interface AssistantMessageTimelineProps {
   readonly onReconcile?: (() => Promise<void>) | undefined;
 }
 
+/** Render conversation turns in the order provided by the assistant. */
 export function AssistantMessageTimeline(props: AssistantMessageTimelineProps) {
   const activeCode = props.state.activeConversationCode;
   const active = activeCode ? props.state.conversations[activeCode] : undefined;

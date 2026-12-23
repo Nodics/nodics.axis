@@ -91,10 +91,10 @@ const allEnterprises = '__ALL_ENTERPRISES__';
 const emptyCollectionCentreRecords: readonly CollectionCentreRecord[] = Object.freeze(
   [],
 );
-const defaultDubaiLocation = Object.freeze({
+const defaultDubaiLocation = {
   longitude: 55.481747846041145,
   latitude: 25.3233379650232,
-});
+};
 
 type MapFilterState = Readonly<Record<string, boolean>>;
 const defaultMapFilters: MapFilterState = Object.freeze({});
@@ -1717,110 +1717,109 @@ function SelectedCentrePanel({
   );
 }
 
-const columns: readonly AxisDataListingColumn<CollectionCentreRecord>[] = Object.freeze(
-  [
-    {
-      key: 'name',
-      label: 'Collection centre',
-      minWidth: 250,
-      render: (record) => (
-        <Stack spacing={0.25}>
-          <Typography sx={{ fontWeight: 700 }} variant="body2">
-            {record.name}
-          </Typography>
-          <Typography
-            color="text.secondary"
-            sx={{ overflowWrap: 'anywhere' }}
-            variant="caption"
-          >
-            {record.code}
-          </Typography>
-        </Stack>
-      ),
-      exportValue: (record) => record.name,
-    },
-    {
-      key: 'type',
-      label: 'Type',
-      minWidth: 100,
-      render: (record) => {
-        const tag = markerTag(record);
-        return (
-          <Chip
-            label={tag.label}
-            size="small"
-            sx={{
-              bgcolor: `${markerColor(record)}18`,
-              borderColor: `${markerColor(record)}55`,
-              color: markerColor(record),
-              fontWeight: 700,
-            }}
-            variant="outlined"
-          />
-        );
-      },
-      exportValue: (record) => markerTag(record).label,
-    },
-    {
-      key: 'operator',
-      label: 'Operator',
-      minWidth: 160,
-      render: (record) => record.operatorEnterpriseName,
-      exportValue: (record) => record.operatorEnterpriseName,
-    },
-    {
-      key: 'assetOwner',
-      label: 'Asset owner',
-      minWidth: 170,
-      render: (record) => record.assetOwnerEnterpriseName || '-',
-      exportValue: (record) => record.assetOwnerEnterpriseName,
-    },
-    {
-      key: 'address',
-      label: 'Address',
-      minWidth: 220,
-      render: (record) => (
+const columns: readonly AxisDataListingColumn<CollectionCentreRecord>[] = [
+  {
+    key: 'name',
+    label: 'Collection centre',
+    minWidth: 250,
+    render: (record) => (
+      <Stack spacing={0.25}>
+        <Typography sx={{ fontWeight: 700 }} variant="body2">
+          {record.name}
+        </Typography>
         <Typography
           color="text.secondary"
           sx={{ overflowWrap: 'anywhere' }}
-          variant="body2"
+          variant="caption"
         >
-          {record.addressLine || record.city || record.locationCode}
+          {record.code}
         </Typography>
-      ),
-      exportValue: (record) => record.addressLine,
-    },
-    {
-      key: 'status',
-      label: 'Status',
-      minWidth: 112,
-      render: (record) => (
-        <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap' }}>
-          <Chip label={record.operatingStatus} size="small" />
-          <Chip label={record.publicVisibility} size="small" variant="outlined" />
-        </Stack>
-      ),
-      exportValue: (record) => record.operatingStatus,
-    },
-    {
-      key: '__actions',
-      label: '',
-      minWidth: 84,
-      exportable: false,
-      render: (record) => (
-        <Button
-          component={RouterLink}
+      </Stack>
+    ),
+    exportValue: (record) => record.name,
+  },
+  {
+    key: 'type',
+    label: 'Type',
+    minWidth: 100,
+    render: (record) => {
+      const tag = markerTag(record);
+      return (
+        <Chip
+          label={tag.label}
           size="small"
-          to={collectionPointWorkbenchRoute(record)}
+          sx={{
+            bgcolor: `${markerColor(record)}18`,
+            borderColor: `${markerColor(record)}55`,
+            color: markerColor(record),
+            fontWeight: 700,
+          }}
           variant="outlined"
-        >
-          Open
-        </Button>
-      ),
+        />
+      );
     },
-  ],
-);
+    exportValue: (record) => markerTag(record).label,
+  },
+  {
+    key: 'operator',
+    label: 'Operator',
+    minWidth: 160,
+    render: (record) => record.operatorEnterpriseName,
+    exportValue: (record) => record.operatorEnterpriseName,
+  },
+  {
+    key: 'assetOwner',
+    label: 'Asset owner',
+    minWidth: 170,
+    render: (record) => record.assetOwnerEnterpriseName || '-',
+    exportValue: (record) => record.assetOwnerEnterpriseName,
+  },
+  {
+    key: 'address',
+    label: 'Address',
+    minWidth: 220,
+    render: (record) => (
+      <Typography
+        color="text.secondary"
+        sx={{ overflowWrap: 'anywhere' }}
+        variant="body2"
+      >
+        {record.addressLine || record.city || record.locationCode}
+      </Typography>
+    ),
+    exportValue: (record) => record.addressLine,
+  },
+  {
+    key: 'status',
+    label: 'Status',
+    minWidth: 112,
+    render: (record) => (
+      <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap' }}>
+        <Chip label={record.operatingStatus} size="small" />
+        <Chip label={record.publicVisibility} size="small" variant="outlined" />
+      </Stack>
+    ),
+    exportValue: (record) => record.operatingStatus,
+  },
+  {
+    key: '__actions',
+    label: '',
+    minWidth: 84,
+    exportable: false,
+    render: (record) => (
+      <Button
+        component={RouterLink}
+        size="small"
+        to={collectionPointWorkbenchRoute(record)}
+        variant="outlined"
+      >
+        Open
+      </Button>
+    ),
+  },
+];
 
+/** Present collection locations and the available centre operations. */
 export function CollectionCentresRoutePage(props: CollectionCentresRoutePageProps) {
   const localization = useAxisLocalization();
   const [query, setQuery] = useState('');
@@ -1880,19 +1879,17 @@ export function CollectionCentresRoutePage(props: CollectionCentresRoutePageProp
   );
   const enterpriseOptions = useMemo(
     () =>
-      Object.freeze(
-        [
-          ...new Map(
-            records.flatMap((record) => [
-              [record.operatorEnterpriseCode, record.operatorEnterpriseName],
-              [record.assetOwnerEnterpriseCode, record.assetOwnerEnterpriseName],
-            ]),
-          ).entries(),
-        ]
-          .map(([code, label]) => ({ code, label }))
-          .filter((record) => record.code)
-          .sort((left, right) => left.label.localeCompare(right.label)),
-      ),
+      [
+        ...new Map(
+          records.flatMap((record) => [
+            [record.operatorEnterpriseCode, record.operatorEnterpriseName],
+            [record.assetOwnerEnterpriseCode, record.assetOwnerEnterpriseName],
+          ]),
+        ).entries(),
+      ]
+        .map(([code, label]) => ({ code, label }))
+        .filter((record) => record.code)
+        .sort((left, right) => left.label.localeCompare(right.label)),
     [records],
   );
   const filteredRecords = useMemo(

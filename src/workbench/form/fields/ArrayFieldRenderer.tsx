@@ -2,6 +2,7 @@ import { Autocomplete, TextField } from '@mui/material';
 
 import type { WorkbenchFieldProps } from '../WorkbenchFieldProps';
 
+/** Edit a list of values for an array field. */
 export function ArrayFieldRenderer({
   error,
   field,

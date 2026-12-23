@@ -54,10 +54,12 @@ export function resolveWorkbenchRelationshipSchema(
       : undefined;
 }
 
+/** Retrieve related drafts associated with this in-memory record. */
 export function relatedDraftsFor(model: WorkbenchRecord | undefined) {
   return model ? drafts.get(model) : undefined;
 }
 
+/** Associate pending related records with their parent draft. */
 export function rememberRelatedDrafts(
   model: WorkbenchRecord,
   relationships: Record<string, WorkbenchRelationshipDraft>,

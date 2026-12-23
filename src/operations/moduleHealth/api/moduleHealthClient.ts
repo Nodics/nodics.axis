@@ -86,6 +86,7 @@ async function request(
   }
 }
 
+/** Read a page of module health reports. */
 export async function loadModuleHealth(
   connection: AxisModuleConnection,
   configuration: ModuleHealthClientConfiguration,
@@ -125,6 +126,7 @@ export async function loadModuleHealth(
   return Object.freeze(items);
 }
 
+/** Request details for a selected module health entry. */
 export async function loadModuleHealthDetail(
   connection: AxisModuleConnection,
   moduleName: string,
@@ -142,6 +144,7 @@ export async function loadModuleHealthDetail(
   );
 }
 
+/** Ask the health owner to refresh its observations. */
 export async function refreshModuleHealth(
   connection: AxisModuleConnection,
   moduleName: string,

@@ -4,11 +4,12 @@ import type { CmsPagePresentationProps } from '../shared/rendererTypes';
 import { renderComponentCollection } from './renderComponentCollection';
 import { assetPathProperty } from '../shared/rendererProperties';
 
-const AUTHENTICATION_ASSET_ALIASES = Object.freeze({
+const AUTHENTICATION_ASSET_ALIASES = {
   'axis-auth-microservices': '/brand/axis-auth-microservices.jpg',
   'axis-brand-mark': '/brand/favicon.svg',
-});
+} as const;
 
+/** Arrange the authentication page around its configured access components. */
 export function AuthenticationPageRenderer({
   page,
   actions,

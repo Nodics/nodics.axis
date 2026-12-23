@@ -156,6 +156,10 @@ Never execute a row's returned command path or infer a version from CMS.
   an old route. Aggregate actions require a validated, active owning API.
   Never hardcode Product/Pricing selection or create a parallel operation registry.
 
+- For Media, distinguish removing a link, retiring the object and physical
+  cleanup. Use advertised owner actions and effective permissions. Never infer
+  deletion rights from a record flag or offer generic Workbench deletion.
+
 - Collection discovery uses `/schemas`; details use an advertised capability or
   `/schemas/:schema`. Never fallback to Workbench discovery after missing routes,
   denied requests or invalid metadata. Keep shared discovery callers and fixtures

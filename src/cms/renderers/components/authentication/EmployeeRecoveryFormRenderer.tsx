@@ -5,6 +5,7 @@ import { stringProperty } from '../../shared/rendererProperties';
 import type { CmsComponentRendererProps } from '../../shared/rendererTypes';
 import { AuthenticationField } from './AuthenticationField';
 
+/** Present the employee recovery steps for the current access state. */
 export function EmployeeRecoveryFormRenderer({
   component,
   actions,

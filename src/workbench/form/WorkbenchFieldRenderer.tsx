@@ -23,6 +23,7 @@ const FIELD_RENDERERS: Readonly<Record<string, ComponentType<WorkbenchFieldProps
     string: StringFieldRenderer,
   });
 
+/** Choose a control from the field’s schema type and editing mode. */
 export function WorkbenchFieldRenderer(props: WorkbenchFieldProps) {
   if (props.field.readOnly || props.field.fixedValue !== undefined) {
     return <ReadOnlyFieldRenderer {...props} />;

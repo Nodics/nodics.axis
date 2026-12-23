@@ -2,9 +2,10 @@ import type { WorkbenchSchema } from '../api/workbenchContracts';
 import { workbenchRecordValue } from '../record/workbenchRecordPaths';
 
 function unique(values: readonly string[]): readonly string[] {
-  return Object.freeze([...new Set(values)]);
+  return [...new Set(values)];
 }
 
+/** Format a relationship value for display in the current field. */
 export function displayWorkbenchRelationshipValue(
   value: unknown,
   fallback: string,
@@ -21,12 +22,14 @@ function truncateWords(value: string, limit: number): string {
     : words.join(' ');
 }
 
+/** Choose the descriptive value to show for a related record. */
 export function workbenchRelationshipDescriptionValue(
   record: Readonly<Record<string, unknown>>,
 ): string {
   return displayWorkbenchRelationshipValue(record.description, '').trim();
 }
 
+/** Resolve a related record label from its schema and fallback. */
 export function workbenchRelationshipRecordLabel(
   record: Readonly<Record<string, unknown>>,
   schema: WorkbenchSchema,

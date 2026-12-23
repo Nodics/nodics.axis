@@ -43,6 +43,7 @@ export interface AxisMapboxCanvasProps {
 const mapboxTrackpadZoomRate = 1 / 260;
 const mapboxWheelZoomRate = 1 / 900;
 
+/** Host the selected map and its location interactions inside Axis. */
 export function AxisLocationMapFrame({
   ariaLabel,
   children,
@@ -69,6 +70,7 @@ export function AxisLocationMapFrame({
   );
 }
 
+/** Manage the Mapbox canvas and its markers for the supplied locations. */
 export function AxisMapboxCanvas({
   interaction,
   minimumZoom = 0,

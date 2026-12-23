@@ -1,6 +1,7 @@
 import type { CmsPagePresentationProps } from '../shared/rendererTypes';
 import { renderComponentCollection } from './renderComponentCollection';
 
+/** Compose platform workspace slots for the resolved CMS page. */
 export function PlatformPageRenderer({ page, actions }: CmsPagePresentationProps) {
   if (
     page.templateContract.renderer !== 'axis.template.platform' ||

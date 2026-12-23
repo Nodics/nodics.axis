@@ -16,6 +16,7 @@ export interface ProcessApprovalUnavailableContext {
   readonly reconciliationMessage?: string | undefined;
 }
 
+/** Check whether a task is eligible for an approval action. */
 export function isActionableProcessApprovalTask(
   task: ProcessApprovalTaskStatus,
 ): boolean {
@@ -24,12 +25,14 @@ export function isActionableProcessApprovalTask(
   );
 }
 
+/** Find the matching actionable review task in the current results. */
 export function findActionableProcessApprovalTask<
   Task extends ProcessApprovalTaskStatus,
 >(tasks: readonly Task[]): Task | undefined {
   return tasks.find(isActionableProcessApprovalTask);
 }
 
+/** Explain why the requested review action is unavailable. */
 export function processApprovalUnavailableMessage(
   context: ProcessApprovalUnavailableContext,
 ): string {

@@ -814,6 +814,7 @@ export async function request(
   }
 }
 
+/** Build an example process graph for the supplied operation. */
 export function createSampleGraph(operation = 'review'): ProcessGraph {
   return Object.freeze({
     nodes: Object.freeze([
@@ -832,6 +833,7 @@ export function createSampleGraph(operation = 'review'): ProcessGraph {
   });
 }
 
+/** List process definitions visible on the receiver. */
 export async function loadProcessDefinitions(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -880,6 +882,7 @@ export async function loadProcessDesignerActions(
   });
 }
 
+/** Read saved versions of a selected process definition. */
 export async function loadProcessDefinitionVersions(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -947,6 +950,7 @@ export async function loadPublishedProcessScheduleVersions(
   return Object.freeze(parsed.filter((row) => row.status === 'PUBLISHED'));
 }
 
+/** Submit a new process definition for authoring. */
 export async function createProcessDefinition(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -962,6 +966,7 @@ export async function createProcessDefinition(
   );
 }
 
+/** Ask Process to check a draft before publication. */
 export async function validateProcessDraft(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -979,6 +984,7 @@ export async function validateProcessDraft(
   ) as ProcessValidationResult;
 }
 
+/** Persist edits to the selected process draft. */
 export async function updateProcessDraft(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1004,6 +1010,7 @@ export async function updateProcessDraft(
   );
 }
 
+/** Request publication of the selected process draft. */
 export async function publishProcessDraft(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1019,6 +1026,7 @@ export async function publishProcessDraft(
   );
 }
 
+/** Start an instance using the chosen process definition. */
 export async function startProcessInstance(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1055,6 +1063,7 @@ export async function startProcessInstance(
   return instance;
 }
 
+/** Prepare an editable successor to the selected process version. */
 export async function prepareNextProcessDraft(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1070,6 +1079,7 @@ export async function prepareNextProcessDraft(
   );
 }
 
+/** Claim the selected task as the current employee. */
 export async function claimProcessTask(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1085,6 +1095,7 @@ export async function claimProcessTask(
   );
 }
 
+/** Request assignment of the selected task to a participant. */
 export async function assignProcessTask(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1104,6 +1115,7 @@ export async function assignProcessTask(
   );
 }
 
+/** Submit the task outcome for continuation by Process. */
 export async function completeProcessTask(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1125,6 +1137,7 @@ export async function completeProcessTask(
   );
 }
 
+/** Retrieve tasks in the selected process scope. */
 export async function loadProcessTasks(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1138,6 +1151,7 @@ export async function loadProcessTasks(
   return Object.freeze(listPayload(value).map(parseHumanTask));
 }
 
+/** Request cancellation of the specified task. */
 export async function cancelProcessTask(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1156,6 +1170,7 @@ export async function cancelProcessTask(
   );
 }
 
+/** Request cancellation of the specified process instance. */
 export async function cancelProcessInstance(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1174,12 +1189,13 @@ export async function cancelProcessInstance(
   );
 }
 
-export interface RequeueAdmission {
+export type RequeueAdmission = {
   readonly enabled: boolean;
-  readonly mayManage: boolean;
   readonly maximumRequeues: number;
-  readonly revision: number;
-}
+} & (
+  | { readonly mayManage: true; readonly revision: number }
+  | { readonly mayManage: false }
+);
 
 /** Reads or conditionally changes availability on the authenticated Process receiver. */
 export async function processRequeueAdmission(
@@ -1202,18 +1218,29 @@ export async function processRequeueAdmission(
   if (
     typeof enabled !== 'boolean' ||
     typeof mayManage !== 'boolean' ||
-    typeof revision !== 'number' ||
-    !Number.isSafeInteger(revision) ||
-    revision < 0 ||
     typeof maximumRequeues !== 'number' ||
     !Number.isSafeInteger(maximumRequeues) ||
     maximumRequeues < 1 ||
     maximumRequeues > 10
   )
     throw new Error('Recovery availability could not be confirmed.');
+  if (!mayManage) {
+    if (command || Object.hasOwn(value, 'revision'))
+      throw new Error('Recovery availability could not be confirmed.');
+    return { enabled, mayManage, maximumRequeues };
+  }
+  if (
+    typeof revision !== 'number' ||
+    !Number.isSafeInteger(revision) ||
+    revision < 0 ||
+    (command &&
+      (enabled !== command.enabled || revision !== command.expectedRevision + 1))
+  )
+    throw new Error('Recovery availability could not be confirmed.');
   return { enabled, mayManage, maximumRequeues, revision };
 }
 
+/** Ask Process to retry the selected instance. */
 export async function retryProcessInstance(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1237,6 +1264,7 @@ export async function retryProcessInstance(
   );
 }
 
+/** Request compensation for work performed by the selected instance. */
 export async function compensateProcessInstance(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1252,6 +1280,7 @@ export async function compensateProcessInstance(
   );
 }
 
+/** Read instance state and execution details from Process. */
 export async function loadProcessInstanceDetail(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1269,6 +1298,7 @@ export async function loadProcessInstanceDetail(
   return detail;
 }
 
+/** Create a trigger associated with the selected definition. */
 export async function createProcessTrigger(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1282,6 +1312,7 @@ export async function createProcessTrigger(
   );
 }
 
+/** Persist edits to an existing process trigger. */
 export async function updateProcessTrigger(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1347,6 +1378,7 @@ export async function pinProcessTriggerVersion(
     );
 }
 
+/** Archive the selected trigger through its owner. */
 export async function archiveProcessTrigger(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1362,6 +1394,7 @@ export async function archiveProcessTrigger(
   );
 }
 
+/** Ask Process to execute the specified trigger. */
 export async function executeProcessTrigger(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1383,6 +1416,7 @@ export async function executeProcessTrigger(
   );
 }
 
+/** Request deletion or archival according to the definition’s lifecycle. */
 export async function deleteOrArchiveProcessDefinition(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1398,6 +1432,7 @@ export async function deleteOrArchiveProcessDefinition(
   );
 }
 
+/** Read the operation counts and current state supplied by Process. */
 export async function loadProcessOperationsSummary(
   connection: AxisModuleConnection,
   configuration: ProcessDefinitionClientConfiguration,
@@ -1508,6 +1543,36 @@ export async function processDelegationOptions(
   return enterprises;
 }
 
+/** Accept only the current versions confirmed by Workflow for this signed definition page. */
+export async function processServiceStartOptions(
+  connection: AxisModuleConnection,
+  configuration: ProcessDefinitionClientConfiguration,
+  candidates: readonly { code: string; version: number }[],
+): Promise<{ code: string; version: number }[]> {
+  const { starts } = record(
+    envelopeData(
+      await request(connection, '/operations/delegations/inspect', configuration, {
+        method: 'POST',
+        body: JSON.stringify({ scope: 'ownedStarts', candidates }),
+      }),
+    ),
+    'Workflow access',
+  );
+  if (!Array.isArray(starts)) throw new Error('Service starts could not be confirmed.');
+  const requested = new Map(candidates.map((item) => [item.code, item.version]));
+  return starts.map((item) => {
+    const { code, version } = record(item, 'Workflow access');
+    if (
+      typeof code !== 'string' ||
+      typeof version !== 'number' ||
+      requested.get(code) !== version ||
+      !requested.delete(code)
+    )
+      throw new Error('Service starts could not be confirmed.');
+    return { code, version };
+  });
+}
+
 export type WorkflowTarget =
   | { scope: 'ownedStarts'; code: string; version: number }
   | { scope: 'remoteActionEnterprises'; code: string };
@@ -1552,5 +1617,12 @@ export async function processDelegation(
         revision !== change.expectedRevision + 1))
   )
     throw new Error('Workflow access could not be confirmed.');
-  return { enabled, revision, expectedCode };
+  return {
+    enabled,
+    revision,
+    expectedCode,
+    canChange: value.canChange === true,
+    participation:
+      target.scope === 'remoteActionEnterprises' && value.participation === true,
+  };
 }

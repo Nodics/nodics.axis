@@ -145,10 +145,22 @@ it.each(['carbon', 'material', 'wallet', 'reviews', 'feedback', 'delivery'] as c
           new Response(
             JSON.stringify({
               data: {
+                canChange: true,
                 enabled: revision === 1,
                 revision,
                 enterpriseCode: wallet ? 'retail' : runtime.enterpriseCode,
                 selection: kind === 'delivery' && !revision ? null : selection,
+                ...(kind === 'delivery' && {
+                  delivery: {
+                    inherited: revision === 0,
+                    transport:
+                      revision === 0
+                        ? 'UNSELECTED'
+                        : revision === 1
+                          ? 'SELECTED'
+                          : 'DISABLED',
+                  },
+                }),
                 expectedCode,
               },
             }),
@@ -174,5 +186,148 @@ it.each(['carbon', 'material', 'wallet', 'reviews', 'feedback', 'delivery'] as c
     }
     await screen.findByText('Enable access');
     expect(revision).toBe(2);
+  },
+);
+
+it('shows receiver status without granting controls to a reader', async () => {
+  const user = userEvent.setup();
+  const read = vi.fn().mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        data: {
+          enterpriseCode: runtime.enterpriseCode,
+          expectedCode: 'operation-' + 'c'.repeat(64),
+          enabled: false,
+          revision: 0,
+          selection: null,
+          delivery: { inherited: true, transport: 'DISABLED' },
+          canChange: false,
+        },
+      }),
+    ),
+  );
+  vi.stubGlobal('fetch', read);
+  workspace('delivery');
+  await user.click(screen.getByText('Check current access'));
+  await screen.findByText(/Inherited from deployment.*Delivery disabled/);
+  expect(screen.queryByLabelText('Credential reference')).toBeNull();
+  expect(screen.queryByLabelText('Reason for change')).toBeNull();
+  expect(screen.queryByText('Enable access')).toBeNull();
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
+it.each(['reviews', 'feedback'] as const)(
+  'limits %s actions to the Enterprise when the owner returns participation',
+  async (kind) => {
+    const user = userEvent.setup();
+    const read = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            enterpriseCode: runtime.enterpriseCode,
+            canChange: true,
+            participation: true,
+            enabled: true,
+            expectedCode: 'operation-' + 'a'.repeat(64),
+            revision: 0,
+            selection: null,
+          },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', read);
+    workspace(kind);
+    await user.click(screen.getByText('Check current access'));
+    await screen.findByText('Pause for this Enterprise');
+    expect(screen.queryByText('Withdraw access')).toBeNull();
+    read.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            enterpriseCode: runtime.enterpriseCode,
+            canChange: false,
+            participation: true,
+            enabled: false,
+            expectedCode: 'operation-' + 'b'.repeat(64),
+            revision: 0,
+            selection: null,
+          },
+        }),
+      ),
+    );
+    await user.click(screen.getByText('Check current access'));
+    await screen.findByText(/while shared access is off/);
+    expect(screen.queryByText('Resume for this Enterprise')).toBeNull();
+    expect(screen.queryByText('Enable access')).toBeNull();
+  },
+);
+
+it.each(['carbon', 'material'] as const)(
+  'reads %s qualifications without editor fields',
+  async (kind) => {
+    const user = userEvent.setup();
+    const read = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            data: {
+              enterpriseCode: runtime.enterpriseCode,
+              canChange: false,
+              enabled: false,
+              selection: 'qualified',
+            },
+          }),
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', read);
+    workspace(kind);
+    await user.click(screen.getByText('Check current access'));
+    await screen.findByText(/Qualification qualified/);
+    await user.click(screen.getByLabelText('Operation'));
+    await user.click(
+      await screen.findByRole('option', { name: 'Use simulated evidence' }),
+    );
+    expect(screen.queryByText(/Qualification qualified/)).toBeNull();
+    await user.click(screen.getByText('Check current access'));
+    await screen.findByText(/Qualification qualified/);
+    expect(screen.queryByLabelText('Reason for change')).toBeNull();
+    expect(screen.queryByText('Enable access')).toBeNull();
+    expect(read).toHaveBeenCalledTimes(2);
+  },
+);
+
+it.each(['Telegram', 'Employee email'])(
+  'shows inherited %s selection without recording a decision',
+  async (channel) => {
+    const user = userEvent.setup();
+    const telegram = channel === 'Telegram';
+    const read = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            enterpriseCode: runtime.enterpriseCode,
+            expectedCode: 'operation-' + 'c'.repeat(64),
+            enabled: false,
+            revision: 0,
+            selection: telegram ? 'reviewedSlot' : 'employeeMail',
+            canChange: true,
+            delivery: { inherited: true, transport: 'SELECTED' },
+          },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', read);
+    workspace('delivery');
+    if (!telegram) {
+      await user.click(screen.getByRole('combobox', { name: 'Operation' }));
+      await user.click(await screen.findByRole('option', { name: channel }));
+    }
+    await user.click(screen.getByText('Check current access'));
+    await screen.findByText(/Inherited from deployment.*Provider selected/);
+    if (telegram) expect(screen.getByDisplayValue('reviewedSlot')).toBeTruthy();
+    else expect(screen.queryByLabelText('Credential reference')).toBeNull();
+    expect(screen.getByText('Record approval').hasAttribute('disabled')).toBe(true);
+    expect(read).toHaveBeenCalledTimes(1);
   },
 );

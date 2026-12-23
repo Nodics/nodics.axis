@@ -17,6 +17,7 @@ function envelope(value: unknown): NotificationOperationsSummary {
   return result;
 }
 
+/** Load the notification data visible on the selected connection. */
 export async function loadNotificationOperations(
   connection: AxisModuleConnection,
   accessToken: string,

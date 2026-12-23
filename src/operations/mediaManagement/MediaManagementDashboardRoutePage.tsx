@@ -38,8 +38,8 @@ interface MediaDashboardData {
   readonly sourceContextCount: number | undefined;
 }
 
-const mediaMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
-  Object.freeze({
+const mediaMetrics: readonly WorkbenchMetricDefinition[] = [
+  {
     id: 'media-items',
     label: 'Media items',
     moduleName: 'media',
@@ -47,8 +47,8 @@ const mediaMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Managed assets delivered through the media module.',
     route: '/media/items',
     icon: 'media',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'media-sets',
     label: 'Media sets',
     moduleName: 'media',
@@ -56,8 +56,8 @@ const mediaMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Grouped media collections for responsive or multi-asset use cases.',
     route: '/media/sets',
     icon: 'collection',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'media-folders',
     label: 'Media folders',
     moduleName: 'media',
@@ -65,8 +65,8 @@ const mediaMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Storage and governance folders available for uploads and imports.',
     route: '/media/folders',
     icon: 'folder',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'media-formats',
     label: 'Media formats',
     moduleName: 'media',
@@ -75,8 +75,8 @@ const mediaMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
       'Approved format contracts for previews, images, documents, and files.',
     route: '/media/formats',
     icon: 'schema',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'media-references',
     label: 'Media references',
     moduleName: 'media',
@@ -84,8 +84,8 @@ const mediaMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Usage evidence linking assets back to owning records.',
     route: '/media/usage',
     icon: 'link',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'media-placements',
     label: 'Media placements',
     moduleName: 'media',
@@ -93,8 +93,8 @@ const mediaMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Physical target evidence for active and replication locations.',
     route: '/media/placements',
     icon: 'server',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'media-artifacts',
     label: 'Physical artifacts',
     moduleName: 'media',
@@ -102,8 +102,8 @@ const mediaMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Provider-governed physical file identities behind media records.',
     route: '/media/artifacts',
     icon: 'file',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'media-transfer-manifests',
     label: 'Transfer manifests',
     moduleName: 'media',
@@ -112,8 +112,8 @@ const mediaMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
       'Path-free physical transfer manifests for Staged, Online, and DR targets.',
     route: '/media/transfer-manifests',
     icon: 'sync',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'media-publication-receipts',
     label: 'Publication receipts',
     moduleName: 'media',
@@ -122,8 +122,8 @@ const mediaMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
       'Target import, publication audit, replication, cleanup, and rollback receipts.',
     route: '/media/publication-receipts',
     icon: 'receipt',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'media-cleanup-candidates',
     label: 'Cleanup candidates',
     moduleName: 'media',
@@ -131,8 +131,8 @@ const mediaMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Unused, expired, passive, and approved media cleanup review records.',
     route: '/media/cleanup-candidates',
     icon: 'cleanup',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'media-replication',
     label: 'Replication queue',
     moduleName: 'media',
@@ -140,11 +140,11 @@ const mediaMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Failed, scheduled, escalated, and synchronized DR media work.',
     route: '/media/replication',
     icon: 'sync',
-  }),
-]);
+  },
+];
 
-const mediaFolderMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
-  Object.freeze({
+const mediaFolderMetrics: readonly WorkbenchMetricDefinition[] = [
+  {
     id: 'content-media',
     label: 'Content media',
     moduleName: 'media',
@@ -153,8 +153,8 @@ const mediaFolderMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     route: '/media/items?folderCode=cmsAssets',
     icon: 'media',
     filter: { field: 'folderCode', value: 'cmsAssets' },
-  }),
-  Object.freeze({
+  },
+  {
     id: 'product-media',
     label: 'Product media',
     moduleName: 'media',
@@ -163,8 +163,8 @@ const mediaFolderMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     route: '/media/items?folderCode=productAssets',
     icon: 'image',
     filter: { field: 'folderCode', value: 'productAssets' },
-  }),
-  Object.freeze({
+  },
+  {
     id: 'import-source-files',
     label: 'Import source files',
     moduleName: 'media',
@@ -173,8 +173,8 @@ const mediaFolderMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     route: '/media/items?folderCode=importSources',
     icon: 'upload',
     filter: { field: 'folderCode', value: 'importSources' },
-  }),
-  Object.freeze({
+  },
+  {
     id: 'export-files',
     label: 'Export files',
     moduleName: 'media',
@@ -183,8 +183,8 @@ const mediaFolderMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     route: '/media/items?folderCode=exportFiles',
     icon: 'download',
     filter: { field: 'folderCode', value: 'exportFiles' },
-  }),
-  Object.freeze({
+  },
+  {
     id: 'utility-files',
     label: 'Utility files',
     moduleName: 'media',
@@ -193,27 +193,27 @@ const mediaFolderMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     route: '/media/items?folderCode=default',
     icon: 'file',
     filter: { field: 'folderCode', value: 'default' },
-  }),
-]);
+  },
+];
 
-const allMetrics = Object.freeze([...mediaMetrics, ...mediaFolderMetrics]);
+const allMetrics = [...mediaMetrics, ...mediaFolderMetrics];
 
-const productionMediaIntakeSteps = Object.freeze([
+const productionMediaIntakeSteps = [
   'Upload or select Nodics-owned asset',
   'Capture checksum and source evidence',
   'Reviewer approves rights and target usage',
   'Activate media reference for content or product',
-]);
+] as const;
 
-const productionMediaEvidenceStates = Object.freeze([
+const productionMediaEvidenceStates = [
   'UPLOADED',
   'CHECKSUM_RECORDED',
   'RIGHTS_APPROVED',
   'TARGET_USAGE_APPROVED',
   'REFERENCE_ACTIVATED',
-]);
+] as const;
 
-const mediaReadinessLanes = Object.freeze([
+const mediaReadinessLanes = [
   {
     title: 'Physical artifact movement',
     owner: 'Media',
@@ -235,9 +235,9 @@ const mediaReadinessLanes = Object.freeze([
       'Bind approved media references to CMS components, product records, documentation pages, or accelerator records through the consuming module revision and approval lifecycle.',
     proof: ['media reference', 'target revision', 'activation audit'],
   },
-]);
+] as const;
 
-const productionMediaControls = Object.freeze([
+const productionMediaControls = [
   {
     title: 'Rights policy check',
     detail:
@@ -258,9 +258,9 @@ const productionMediaControls = Object.freeze([
     detail:
       'Allow operators to deactivate a bad reference without deleting audit history or the owning product/content record.',
   },
-]);
+] as const;
 
-const productionMediaApprovalChecklist = Object.freeze([
+const productionMediaApprovalChecklist = [
   {
     title: 'Replacement intake',
     owner: 'Media operator',
@@ -286,9 +286,9 @@ const productionMediaApprovalChecklist = Object.freeze([
       'recovery note',
     ],
   },
-]);
+] as const;
 
-const mediaReferenceLifecycleActions = Object.freeze([
+const mediaReferenceLifecycleActions = [
   {
     label: 'Approve reference',
     route: 'POST /nodics/media/v0/references/{referenceCode}/approve',
@@ -304,9 +304,9 @@ const mediaReferenceLifecycleActions = Object.freeze([
     route: 'POST /nodics/media/v0/references/{referenceCode}/deactivate',
     permission: 'media.reference.lifecycle.manage',
   },
-]);
+] as const;
 
-const mediaPublicationReadinessPolicies = Object.freeze([
+const mediaPublicationReadinessPolicies = [
   {
     title: 'Publication hook ownership',
     detail:
@@ -332,9 +332,9 @@ const mediaPublicationReadinessPolicies = Object.freeze([
     detail:
       'CDN, DAM, storage, or transformation providers remain externally qualified gates; local acceptance records the policy but cannot certify production provider behavior.',
   },
-]);
+] as const;
 
-const mediaReplicationOperations = Object.freeze([
+const mediaReplicationOperations = [
   {
     label: 'Reconcile manifest media',
     route: 'POST /nodics/cms/v0/publication/target/media/reconcile-replication',
@@ -371,7 +371,7 @@ const mediaReplicationOperations = Object.freeze([
     detail:
       'Target-local import keeps Online media owned by the target provider rather than pointing back to Staged.',
   },
-]);
+] as const;
 
 async function loadMediaDashboardData(
   connections: readonly AxisModuleConnection[],
@@ -394,12 +394,13 @@ async function loadMediaDashboardData(
         () => undefined,
       )
     : undefined;
-  return Object.freeze({
+  return {
     metrics,
     sourceContextCount: sourceContexts?.length,
-  });
+  };
 }
 
+/** Present Media tasks and entry points on the workspace dashboard. */
 export function MediaManagementDashboardRoutePage({
   accessToken,
   bootstrap,

@@ -11,6 +11,7 @@ export interface AxisHelpMetadata {
   readonly documentationFragment?: string | undefined;
 }
 
+/** Build the reader link from help metadata, returning undefined without a route. */
 export function documentationHref(
   help: AxisHelpMetadata | undefined,
 ): string | undefined {

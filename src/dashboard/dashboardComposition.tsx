@@ -89,6 +89,7 @@ export function dashboardAreas(component: CmsComponentContract) {
   return result;
 }
 
+/** Resolve the dashboard sections for the current page. */
 export function dashboardComposition(component: CmsComponentContract) {
   if (component.renderer !== 'axis.component.dashboard-workspace') {
     throw new Error('Dashboard workspace renderer is required');

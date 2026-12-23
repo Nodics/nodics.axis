@@ -40,7 +40,6 @@ interface EnterpriseRelationshipsRoutePageProps {
 }
 
 const emptyCollectionCentres: readonly CollectionCentreRecord[] = Object.freeze([]);
-const emptyLinkedRecords: readonly EnterpriseLinkedRecord[] = Object.freeze([]);
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -60,88 +59,85 @@ function enterpriseName(value: unknown): string {
   return '';
 }
 
-const collectionColumns: readonly AxisDataListingColumn<CollectionCentreRecord>[] =
-  Object.freeze([
-    {
-      key: 'name',
-      label: 'Collection centre',
-      minWidth: 260,
-      render: (record) => record.name,
-      exportValue: (record) => record.name,
-    },
-    {
-      key: 'location',
-      label: 'Location',
-      minWidth: 240,
-      render: (record) => record.locationCode,
-      exportValue: (record) => record.locationCode,
-    },
-    {
-      key: 'coordinates',
-      label: 'Coordinates',
-      minWidth: 190,
-      render: (record) =>
-        `${record.latitude.toFixed(6)}, ${record.longitude.toFixed(6)}`,
-      exportValue: (record) => `${record.latitude},${record.longitude}`,
-    },
-    {
-      key: 'visibility',
-      label: 'Visibility',
-      minWidth: 150,
-      render: (record) => record.publicVisibility,
-      exportValue: (record) => record.publicVisibility,
-    },
-    {
-      key: 'status',
-      label: 'Status',
-      minWidth: 130,
-      render: (record) => record.operatingStatus,
-      exportValue: (record) => record.operatingStatus,
-    },
-  ]);
+const collectionColumns: readonly AxisDataListingColumn<CollectionCentreRecord>[] = [
+  {
+    key: 'name',
+    label: 'Collection centre',
+    minWidth: 260,
+    render: (record) => record.name,
+    exportValue: (record) => record.name,
+  },
+  {
+    key: 'location',
+    label: 'Location',
+    minWidth: 240,
+    render: (record) => record.locationCode,
+    exportValue: (record) => record.locationCode,
+  },
+  {
+    key: 'coordinates',
+    label: 'Coordinates',
+    minWidth: 190,
+    render: (record) => `${record.latitude.toFixed(6)}, ${record.longitude.toFixed(6)}`,
+    exportValue: (record) => `${record.latitude},${record.longitude}`,
+  },
+  {
+    key: 'visibility',
+    label: 'Visibility',
+    minWidth: 150,
+    render: (record) => record.publicVisibility,
+    exportValue: (record) => record.publicVisibility,
+  },
+  {
+    key: 'status',
+    label: 'Status',
+    minWidth: 130,
+    render: (record) => record.operatingStatus,
+    exportValue: (record) => record.operatingStatus,
+  },
+];
 
-const linkedColumns: readonly AxisDataListingColumn<EnterpriseLinkedRecord>[] =
-  Object.freeze([
-    {
-      key: 'name',
-      label: 'Record',
-      minWidth: 260,
-      render: (record) => record.name,
-      exportValue: (record) => record.name,
-    },
-    {
-      key: 'type',
-      label: 'Type',
-      minWidth: 130,
-      render: (record) => record.source,
-      exportValue: (record) => record.source,
-    },
-    {
-      key: 'relationship',
-      label: 'Relationship',
-      minWidth: 180,
-      render: (record) => record.relationship,
-      exportValue: (record) => record.relationship,
-    },
-    {
-      key: 'status',
-      label: 'Status',
-      minWidth: 130,
-      render: (record) => record.status,
-      exportValue: (record) => record.status,
-    },
-    {
-      key: '__actions',
-      label: '',
-      minWidth: 160,
-      exportable: false,
-      render: (record) => (
-        <Button component={RouterLink} size="small" to={record.route} variant="text">
-          Open source
-        </Button>
-      ),
-    },
-  ]);
+const linkedColumns: readonly AxisDataListingColumn<EnterpriseLinkedRecord>[] = [
+  {
+    key: 'name',
+    label: 'Record',
+    minWidth: 260,
+    render: (record) => record.name,
+    exportValue: (record) => record.name,
+  },
+  {
+    key: 'type',
+    label: 'Type',
+    minWidth: 130,
+    render: (record) => record.source,
+    exportValue: (record) => record.source,
+  },
+  {
+    key: 'relationship',
+    label: 'Relationship',
+    minWidth: 180,
+    render: (record) => record.relationship,
+    exportValue: (record) => record.relationship,
+  },
+  {
+    key: 'status',
+    label: 'Status',
+    minWidth: 130,
+    render: (record) => record.status,
+    exportValue: (record) => record.status,
+  },
+  {
+    key: '__actions',
+    label: '',
+    minWidth: 160,
+    exportable: false,
+    render: (record) => (
+      <Button component={RouterLink} size="small" to={record.route} variant="text">
+        Open source
+      </Button>
+    ),
+  },
+];
 
 function Metric({
   label,
@@ -162,6 +158,7 @@ function Metric({
   );
 }
 
+/** Present Enterprise relationships in the selected organization context. */
 export function EnterpriseRelationshipsRoutePage(
   props: EnterpriseRelationshipsRoutePageProps,
 ) {
@@ -188,10 +185,10 @@ export function EnterpriseRelationshipsRoutePage(
   });
   const collectionCentres =
     relationshipQuery.data?.collectionCentres ?? emptyCollectionCentres;
-  const commerceRecords = Object.freeze([
-    ...(relationshipQuery.data?.promotions ?? emptyLinkedRecords),
-    ...(relationshipQuery.data?.coupons ?? emptyLinkedRecords),
-  ]);
+  const commerceRecords = [
+    ...(relationshipQuery.data?.promotions ?? []),
+    ...(relationshipQuery.data?.coupons ?? []),
+  ];
   const missing = relationshipQuery.data?.unavailableSources;
   const centresMissing =
     !missing || missing.some((source) => source.startsWith('waste'));

@@ -134,6 +134,7 @@ async function command(
   }
 }
 
+/** Load administrative capabilities for the current product scope. */
 export async function loadProductAdministrativeCapability(
   c: OperationalOwnerConfiguration,
   connection: AxisModuleConnection,

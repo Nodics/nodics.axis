@@ -121,7 +121,13 @@ function AccessSession({
   const save = useMutation({
     retry: false,
     mutationFn: () => {
-      if (locked || !eligible || !current.isSuccess || current.isFetching)
+      if (
+        locked ||
+        !eligible ||
+        !current.isSuccess ||
+        !current.data.canChange ||
+        current.isFetching
+      )
         throw new Error('Inspect access first.');
       return accessDecision(config, selected, {
         current: current.data,
@@ -208,21 +214,27 @@ function AccessSession({
                 ? format('publish.access.active', 'Service access is allowed.')
                 : format('publish.access.inactive', 'Service access is disabled.')}
             </Typography>
-            <TextField
-              label={format('publish.access.reason', 'Reason for changing access')}
-              value={reason}
-              disabled={save.isPending}
-              onChange={(event) => setReason(event.target.value)}
-            />
-            <Button
-              variant="outlined"
-              disabled={!reason.trim() || reason.trim().length > 1000 || save.isPending}
-              onClick={() => save.mutate()}
-            >
-              {current.data.enabled
-                ? format('publish.access.suspend', 'Suspend service access')
-                : format('publish.access.allow', 'Allow service access')}
-            </Button>
+            {current.data.canChange && (
+              <>
+                <TextField
+                  label={format('publish.access.reason', 'Reason for changing access')}
+                  value={reason}
+                  disabled={save.isPending}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+                <Button
+                  variant="outlined"
+                  disabled={
+                    !reason.trim() || reason.trim().length > 1000 || save.isPending
+                  }
+                  onClick={() => save.mutate()}
+                >
+                  {current.data.enabled
+                    ? format('publish.access.suspend', 'Suspend service access')
+                    : format('publish.access.allow', 'Allow service access')}
+                </Button>
+              </>
+            )}
           </>
         )}
       </Stack>

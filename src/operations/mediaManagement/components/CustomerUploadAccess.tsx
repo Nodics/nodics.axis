@@ -10,6 +10,7 @@ import { selectMediaAuthoringConnection } from '../mediaAuthoringAuthority';
 
 type Path = 'customerUpload' | 'delegatedCustomerUpload';
 interface Decision {
+  canChange: boolean;
   enabled: boolean;
   revision: number;
   expectedCode: string;
@@ -24,6 +25,8 @@ async function decision(
   current?: Decision,
   reason?: string,
 ) {
+  if (current && current.canChange !== true)
+    throw Error('Upload access could not be changed.');
   const body = current
     ? {
         expectedRevision: current.revision,
@@ -91,19 +94,23 @@ function IntakePath({
       {current ? (
         <>
           <Typography>{current.enabled ? 'Allowed' : 'Blocked'}</Typography>
-          <TextField
-            size="small"
-            label={'Reason for changing ' + label.toLowerCase()}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-          <Button
-            color={current.enabled ? 'warning' : 'primary'}
-            disabled={!reason.trim() || reason.trim().length > 1000}
-            onClick={() => action.mutate(current)}
-          >
-            {(current.enabled ? 'Block ' : 'Allow ') + label.toLowerCase()}
-          </Button>
+          {current.canChange === true ? (
+            <>
+              <TextField
+                size="small"
+                label={'Reason for changing ' + label.toLowerCase()}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+              <Button
+                color={current.enabled ? 'warning' : 'primary'}
+                disabled={!reason.trim() || reason.trim().length > 1000}
+                onClick={() => action.mutate(current)}
+              >
+                {(current.enabled ? 'Block ' : 'Allow ') + label.toLowerCase()}
+              </Button>
+            </>
+          ) : null}
         </>
       ) : null}
       <Button disabled={action.isPending} onClick={() => action.mutate(undefined)}>

@@ -6,6 +6,7 @@ export interface ApplicationVisual {
   readonly active: boolean;
 }
 
+/** Validate the setup image reference and its alternative text. */
 export function parseApplicationVisual(value: unknown): ApplicationVisual | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const { mediaCode, alt, runtimeRole, active } = value as Record<string, unknown>;

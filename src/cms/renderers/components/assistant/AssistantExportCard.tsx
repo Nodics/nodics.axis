@@ -1,6 +1,7 @@
 import { Button, Paper, Stack, Typography } from '@mui/material';
 import type { AssistantExportArtifact } from '../../../../assistant/api/assistantContracts';
 
+/** Present the export artifact and its available download action. */
 export function AssistantExportCard({
   artifact,
 }: {

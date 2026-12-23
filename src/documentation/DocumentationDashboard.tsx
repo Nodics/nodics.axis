@@ -123,22 +123,21 @@ const publicationQueryKey = (enterpriseCode: string, profileCode: string) =>
 const packQueryKey = (enterpriseCode: string, packCode: string) =>
   ['documentation-content-pack', enterpriseCode, packCode] as const;
 
-const statusLabels: Readonly<Record<AxisDocumentationCoverage['status'], string>> =
-  Object.freeze({
-    STRONG: 'Strong',
-    PARTIAL: 'Partial',
-    NEEDS_WORK: 'Needs work',
-    REFERENCE: 'Reference',
-  });
+const statusLabels: Readonly<Record<AxisDocumentationCoverage['status'], string>> = {
+  STRONG: 'Strong',
+  PARTIAL: 'Partial',
+  NEEDS_WORK: 'Needs work',
+  REFERENCE: 'Reference',
+};
 
 const statusColors: Readonly<
   Record<AxisDocumentationCoverage['status'], 'success' | 'warning' | 'error' | 'info'>
-> = Object.freeze({
+> = {
   STRONG: 'success',
   PARTIAL: 'warning',
   NEEDS_WORK: 'error',
   REFERENCE: 'info',
-});
+};
 
 function sourceTypeLabel(source: AxisDocumentationSource): string {
   return (
@@ -623,12 +622,12 @@ function HeaderMetric({
 }
 
 function DocumentationApprovalGuide() {
-  const steps = Object.freeze([
+  const steps = [
     'Staged ready',
     'Request approval',
     'Reviewer decision',
     'Online unlocked',
-  ]);
+  ];
 
   return (
     <Box
@@ -1466,6 +1465,7 @@ function CmsDocumentationReadinessCard({
   );
 }
 
+/** Display the available guides and the selected reader content. */
 export function DocumentationDashboard({
   accessToken,
   bootstrap,

@@ -174,6 +174,7 @@ function ImportRunFailureList(props: {
   );
 }
 
+/** Display receipts and available artifact actions for previous data operations. */
 export function ImportExportHistoryPanel(props: ImportExportHistoryPanelProps) {
   const { locale, format } = useAxisLocalization();
   return (

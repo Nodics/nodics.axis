@@ -37,10 +37,21 @@ const bootstrap: AxisAuthenticatedBootstrap = {
       label: 'Approval Queue',
       route: '/process/tasks',
       order: 1,
-      moduleName: 'publish',
+      moduleName: 'workflow',
       availability: 'UP',
       featureState: 'ACTIVE',
       group: { id: 'publishing', label: 'Publishing', order: 1 },
+    },
+    {
+      id: 'publishing-requests',
+      category: 'publishing',
+      icon: 'workflow',
+      label: 'Publication Requests',
+      route: '/publishing/requests',
+      order: 2,
+      moduleName: 'publish',
+      availability: 'UP',
+      eligibleServers: ['platformServer', 'wcmsStagedServer'],
     },
   ],
   environments: ['kickoffLocal'],
@@ -180,6 +191,26 @@ describe('request evidence journey', () => {
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
     expect(fetcher.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true);
   });
+  it('keeps a denied source out of the picker and refuses its direct link', () => {
+    const fetcher = vi.spyOn(globalThis, 'fetch');
+    const context = {
+      ...bootstrap,
+      navigation: bootstrap.navigation.map((item) => ({
+        ...item,
+        eligibleServers: ['platformServer'],
+      })),
+    };
+    show(
+      `/publishing/requests?publicationCode=${code}&sourceServer=wcmsStagedServer&sourceEnvironment=kickoffLocal`,
+      context,
+    );
+    expect(screen.getByRole('button', { name: 'Open request' })).toBeDisabled();
+    expect(
+      screen.getByRole('combobox', { name: 'Source workspace' }),
+    ).not.toHaveTextContent('wcmsStagedServer');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it('holds an unavailable originating source instead of falling back to a different healthy runtime', () => {
     const fetcher = vi.spyOn(globalThis, 'fetch');
     const context = {
@@ -271,6 +302,7 @@ it('keeps declared recovery in the exact inspected workspace with explicit prepa
     label: 'Retry original operation',
     intent: 'RETRY' as const,
     permission: 'publish.lifecycle.retry',
+    eligibleServers: ['wcmsStagedServer'],
     ownerModule: 'publish',
     operationRoute: '/publications/:publicationCode/retry',
     httpMethod: 'POST' as const,
@@ -280,15 +312,11 @@ it('keeps declared recovery in the exact inspected workspace with explicit prepa
   };
   const context = {
     ...bootstrap,
-    navigation: [
-      ...bootstrap.navigation,
-      {
-        ...bootstrap.navigation[0]!,
-        id: 'publication-requests',
-        route: '/publishing/requests',
-        lifecycleActions: [recovery],
-      },
-    ],
+    navigation: bootstrap.navigation.map((item) =>
+      item.id === 'publishing-requests'
+        ? { ...item, lifecycleActions: [recovery] }
+        : item,
+    ),
   };
   const original = {
     code,

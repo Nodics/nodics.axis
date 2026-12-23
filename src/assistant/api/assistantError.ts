@@ -19,6 +19,7 @@ export class AssistantApiError extends Error {
   }
 }
 
+/** Turn a failed HTTP response into an assistant error even without a usable body. */
 export async function assistantApiError(
   response: Response,
 ): Promise<AssistantApiError> {

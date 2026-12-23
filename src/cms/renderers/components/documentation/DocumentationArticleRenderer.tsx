@@ -752,6 +752,7 @@ function DocumentationBlockRenderer({
   return null;
 }
 
+/** Show the selected documentation article in the Axis reader. */
 export function DocumentationArticleRenderer({
   component,
   actions,

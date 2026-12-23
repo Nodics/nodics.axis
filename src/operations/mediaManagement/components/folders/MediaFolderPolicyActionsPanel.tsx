@@ -57,6 +57,7 @@ function parseOptionalNonNegativeInteger(value: string): number | undefined {
     : undefined;
 }
 
+/** Present permitted changes to a Media folder policy. */
 export function MediaFolderPolicyActionsPanel(
   props: MediaFolderPolicyActionsPanelProps,
 ) {

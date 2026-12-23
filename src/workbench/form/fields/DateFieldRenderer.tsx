@@ -11,6 +11,7 @@ function dateInputValue(value: unknown): string {
     : '';
 }
 
+/** Collect a date value using the field’s display format. */
 export function DateFieldRenderer({
   error,
   field,

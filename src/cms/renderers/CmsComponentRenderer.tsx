@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { getComponentRenderer } from './registry/componentRendererRegistry';
 import type { CmsComponentRendererProps } from './shared/rendererTypes';
 
+/** Dispatch an Axis CMS component to its registered renderer. */
 export function CmsComponentRenderer({
   component,
   actions,

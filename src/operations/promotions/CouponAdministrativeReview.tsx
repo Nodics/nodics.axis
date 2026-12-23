@@ -28,6 +28,7 @@ import { searchProfileParticipantEnterprises } from '../shared/profileParticipan
 const display = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
+/** Show the selected coupon terms and available review actions. */
 export function CouponAdministrativeReview({
   configuration,
   labels,

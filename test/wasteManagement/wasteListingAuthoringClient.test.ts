@@ -188,7 +188,8 @@ describe('governed human Product source handoff', () => {
     ).toBeUndefined();
     const approval = {
       ...authorConfiguration.bootstrap.navigation[0]!,
-      id: 'publishing-approval-tasks',
+      id: 'process-tasks',
+      moduleName: 'workflow',
       route: '/process/tasks',
     };
     const configuration = {

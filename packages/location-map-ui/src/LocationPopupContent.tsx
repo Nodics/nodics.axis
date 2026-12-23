@@ -19,6 +19,7 @@ function customerCollectionMessage(record: LocationPopupRecord): string {
   return 'Drop off approved e-waste here for verified recycling.';
 }
 
+/** Present a selected map location and its available actions in the map popup. */
 export function LocationPopupContent({
   directionsEnabled,
   directionsOrigin,

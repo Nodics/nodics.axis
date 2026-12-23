@@ -148,6 +148,7 @@ function linkedRecord(
   });
 }
 
+/** Load the relationship data visible in the current access scope. */
 export async function loadEnterpriseRelationshipData(
   bootstrap: AxisAuthenticatedBootstrap,
   configuration: CollectionCentreWorkspaceConfiguration,

@@ -103,6 +103,7 @@ const recoveryContent: Record<RecoveryKind, RecoveryContent> = {
   },
 };
 
+/** Choose the recovery instructions for the current authentication state. */
 export function getRecoveryContent(kind: RecoveryKind): RecoveryContent {
   return recoveryContent[kind];
 }
@@ -139,10 +140,12 @@ function getAuthenticationErrorMessage(
     : detail;
 }
 
+/** Translate a failed employee sign-in into a message safe to show on the form. */
 export function getSignInErrorMessage(detail?: string): string | undefined {
   return getAuthenticationErrorMessage(detail, 'Sign-in');
 }
 
+/** Explain a failed screen unlock without exposing the credential. */
 export function getUnlockErrorMessage(detail?: string): string | undefined {
   return getAuthenticationErrorMessage(detail, 'Unlock');
 }
@@ -166,6 +169,7 @@ function networkRecoveryMessage(kind: RecoveryKind): string {
   return 'Axis could not reach the required backend service. The service may still be starting, or the network may be temporarily unavailable.';
 }
 
+/** Resolve the detailed guidance shown for the selected recovery step. */
 export function getRecoveryDetailContent(
   kind: RecoveryKind,
   detail?: string,

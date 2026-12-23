@@ -4,6 +4,7 @@ import { alpha } from '@mui/material/styles';
 import { arrayProperty, stringProperty } from '../../shared/rendererProperties';
 import type { CmsComponentRendererProps } from '../../shared/rendererTypes';
 
+/** Display the CMS introduction beside the authentication form. */
 export function AuthenticationShowcaseRenderer({
   component,
 }: CmsComponentRendererProps) {

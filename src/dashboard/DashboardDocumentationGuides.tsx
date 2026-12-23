@@ -37,6 +37,7 @@ function packState({ query }: Entry) {
   return readinessLabels[query.data.readiness];
 }
 
+/** Present the available documentation guides on the dashboard. */
 export function DashboardDocumentationGuides({
   guides,
   sources,

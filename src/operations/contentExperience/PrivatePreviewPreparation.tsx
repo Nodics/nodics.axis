@@ -19,6 +19,7 @@ import {
   type WcmsExperienceResolveRequest,
 } from './api/wcmsExperienceClient';
 
+/** Prepare a private preview of the current content selection. */
 export function PrivatePreviewPreparation({
   connection,
   configuration,

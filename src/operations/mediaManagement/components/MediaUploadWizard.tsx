@@ -172,6 +172,7 @@ function MediaUploadReview(props: {
   );
 }
 
+/** Collect the upload destination, file and descriptive metadata. */
 export function MediaUploadWizard(props: MediaUploadWizardProps) {
   const [selectedSourceType, setSelectedSourceType] = useState('');
   const [selectedFile, setSelectedFile] = useState<File>();

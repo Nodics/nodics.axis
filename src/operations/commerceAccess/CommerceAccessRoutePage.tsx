@@ -29,6 +29,8 @@ const paths = {
 } as const;
 type Owner = keyof typeof paths;
 type Decision = {
+  participation?: boolean;
+  canChange: boolean;
   expectedCode: string;
   enterpriseCode: string;
   revision: number;
@@ -51,6 +53,7 @@ async function review(
   path: string,
   change?: Change,
 ) {
+  if (change && change.current.canChange !== true) throw Error('Check access again.');
   const body = change
     ? {
         expectedRevision: change.current.revision,
@@ -70,6 +73,8 @@ async function review(
   if (
     !valid(row?.enterpriseCode) ||
     (owner !== 'store' && row.enterpriseCode !== config.enterpriseCode) ||
+    (row.participation === true &&
+      (owner !== 'store' || row.enterpriseCode !== config.enterpriseCode)) ||
     typeof row.expectedCode !== 'string' ||
     !/^operation-[a-f0-9]{64}$/.test(row.expectedCode) ||
     !Number.isSafeInteger(row.revision) ||
@@ -83,6 +88,7 @@ async function review(
     (owner === 'store' && row.enabled && row.enterpriseCode !== row.selection) ||
     (change &&
       (row.expectedCode !== change.current.expectedCode ||
+        row.participation !== change.current.participation ||
         row.revision !== change.current.revision + 1 ||
         row.enterpriseCode !== change.current.enterpriseCode ||
         row.enabled !== change.enabled ||
@@ -251,71 +257,93 @@ function Settings({
         {current ? (
           <>
             {owner === 'store' ? (
-              <Typography>Store owner · {current.enterpriseCode}</Typography>
+              <>
+                <Typography>Store owner · {current.enterpriseCode}</Typography>
+                {current.participation && (
+                  <Typography>
+                    Only this activity for this Store is affected. Service access stays
+                    unchanged.
+                  </Typography>
+                )}
+              </>
             ) : null}
             <Alert severity={current.enabled ? 'success' : 'info'}>
               {label} · {current.enabled ? 'Enabled' : 'Disabled'}
             </Alert>
-            {owner === 'digitalCore' ? (
-              <TextField
-                select
-                label="Where customers can redeem"
-                value={choice}
-                onChange={(event) => setChoice(event.target.value)}
-              >
-                <MenuItem value="STORE_REQUIRED">Require an eligible Store</MenuItem>
-                <MenuItem value="ENTERPRISE_ONLY">Redeem at Enterprise level</MenuItem>
-              </TextField>
-            ) : owner === 'product' ? (
-              <TextField
-                label="Staged catalogue code"
-                value={choice}
-                onChange={(event) => setChoice(event.target.value)}
-              />
-            ) : null}
-            <TextField
-              label="Reason for change"
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-            />
-            <Stack direction="row" spacing={2}>
-              <Button
-                variant="contained"
-                disabled={
-                  !ready ||
-                  !valid(selected) ||
-                  (current.enabled && selected === current.selection)
-                }
-                onClick={() => {
-                  if (valid(selected))
-                    action.mutate({
-                      current,
-                      enabled: true,
-                      selection: selected,
-                      reason: reason.trim(),
-                    });
-                }}
-              >
-                {current.enabled ? 'Save change' : 'Enable access'}
-              </Button>
-              {current.enabled ? (
-                <Button
-                  color="warning"
-                  disabled={!ready}
-                  onClick={() => {
-                    if (current.selection)
-                      action.mutate({
-                        current,
-                        enabled: false,
-                        selection: current.selection,
-                        reason: reason.trim(),
-                      });
-                  }}
-                >
-                  Withdraw access
-                </Button>
-              ) : null}
-            </Stack>
+            {current.canChange === true && (
+              <>
+                {owner === 'digitalCore' ? (
+                  <TextField
+                    select
+                    label="Where customers can redeem"
+                    value={choice}
+                    onChange={(event) => setChoice(event.target.value)}
+                  >
+                    <MenuItem value="STORE_REQUIRED">
+                      Require an eligible Store
+                    </MenuItem>
+                    <MenuItem value="ENTERPRISE_ONLY">
+                      Redeem at Enterprise level
+                    </MenuItem>
+                  </TextField>
+                ) : owner === 'product' ? (
+                  <TextField
+                    label="Staged catalogue code"
+                    value={choice}
+                    onChange={(event) => setChoice(event.target.value)}
+                  />
+                ) : null}
+                <TextField
+                  label="Reason for change"
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+                <Stack direction="row" spacing={2}>
+                  {!(current.participation && current.enabled) && (
+                    <Button
+                      variant="contained"
+                      disabled={
+                        !ready ||
+                        !valid(selected) ||
+                        (current.enabled && selected === current.selection)
+                      }
+                      onClick={() => {
+                        if (valid(selected))
+                          action.mutate({
+                            current,
+                            enabled: true,
+                            selection: selected,
+                            reason: reason.trim(),
+                          });
+                      }}
+                    >
+                      {current.participation
+                        ? 'Resume activity'
+                        : current.enabled
+                          ? 'Save change'
+                          : 'Enable access'}
+                    </Button>
+                  )}
+                  {current.enabled ? (
+                    <Button
+                      color="warning"
+                      disabled={!ready}
+                      onClick={() => {
+                        if (current.selection)
+                          action.mutate({
+                            current,
+                            enabled: false,
+                            selection: current.selection,
+                            reason: reason.trim(),
+                          });
+                      }}
+                    >
+                      {current.participation ? 'Pause activity' : 'Withdraw access'}
+                    </Button>
+                  ) : null}
+                </Stack>
+              </>
+            )}
           </>
         ) : null}
       </Stack>

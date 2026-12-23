@@ -234,6 +234,7 @@ function constraintErrors(
   );
 }
 
+/** Collect record edits and submit the resulting draft through the supplied handler. */
 export function WorkbenchRecordForm(props: WorkbenchRecordFormProps) {
   const [activeStep, setActiveStep] = useState(0);
   const [referenceViews, setReferenceViews] = useState<

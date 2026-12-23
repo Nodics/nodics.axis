@@ -19,6 +19,7 @@ export function envelopeData(value: unknown): unknown {
   return value;
 }
 
+/** Extract a readable failure from a response even when its body is not JSON. */
 export async function errorMessage(response: Response): Promise<string> {
   try {
     const value: unknown = await response.json();

@@ -1653,6 +1653,7 @@ function ModuleCard({
   );
 }
 
+/** Present module discovery, selection and activation actions. */
 export function FunctionalModuleRegistryRoutePage(
   props: FunctionalModuleRegistryRoutePageProps,
 ) {

@@ -59,6 +59,36 @@ it.each([0, 2])('offers no command for %i Staged sources', (copies) => {
   view(copies);
   expect(screen.queryByRole('button')).toBeNull();
 });
+it.each([false, undefined])(
+  'offers only inspection without confirmed change access (%s)',
+  async (canChange) => {
+    const user = userEvent.setup();
+    const request = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            data: {
+              scopeCode: 'customerUpload',
+              enterpriseCode: 'shop',
+              expectedCode: 'operation-' + 'b'.repeat(64),
+              enabled: true,
+              revision: 2,
+              canChange,
+            },
+          }),
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', request);
+    view();
+    await user.click(screen.getByText('Check direct customer uploads'));
+    await screen.findByText('Allowed');
+    expect(screen.queryByText('Block direct customer uploads')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(request).toHaveBeenCalledTimes(1);
+  },
+);
+
 it('sends only the observed decision and requires fresh inspection after a lost response', async () => {
   const user = userEvent.setup();
   const expectedCode = 'operation-' + 'a'.repeat(64);
@@ -83,6 +113,7 @@ it('sends only the observed decision and requires fresh inspection after a lost 
               scopeCode,
               enterpriseCode: 'shop',
               expectedCode,
+              canChange: true,
               enabled: writes.length === 1,
               revision: writes.length,
             },

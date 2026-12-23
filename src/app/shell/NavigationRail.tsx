@@ -74,6 +74,7 @@ function navigationSecondaryTextSx() {
   } as const;
 }
 
+/** Render the navigation groups available in the current workspace. */
 export function NavigationRail({
   activePath,
   compact,

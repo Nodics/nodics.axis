@@ -40,6 +40,7 @@ export const PAGE_RENDERER_REGISTRY = Object.freeze({
   ),
 } satisfies Readonly<Record<string, ComponentType<CmsPagePresentationProps>>>);
 
+/** Look up the registered page implementation by its renderer key. */
 export function getPageRenderer(
   renderer: string,
 ): ComponentType<CmsPagePresentationProps> | undefined {

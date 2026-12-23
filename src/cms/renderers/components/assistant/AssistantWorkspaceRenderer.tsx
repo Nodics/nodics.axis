@@ -8,6 +8,7 @@ import { AssistantConversationHistory } from './AssistantConversationHistory';
 import { AssistantMessageTimeline } from './AssistantMessageTimeline';
 import { AssistantKnowledgeStatus } from './AssistantKnowledgeStatus';
 
+/** Connect the CMS assistant component to conversation and confirmation controls. */
 export function AssistantWorkspaceRenderer({
   actions,
   component,

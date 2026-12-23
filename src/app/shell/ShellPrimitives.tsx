@@ -65,6 +65,7 @@ interface NotificationRegionProps {
   readonly onClose: () => void;
 }
 
+/** Expose current notifications to visual and assistive clients. */
 export function NotificationRegion({
   message,
   onClose,

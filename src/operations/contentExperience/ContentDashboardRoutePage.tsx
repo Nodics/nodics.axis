@@ -31,8 +31,8 @@ interface ContentDashboardRoutePageProps {
   readonly runtime: AxisRuntimeConfig;
 }
 
-const authoringMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
-  Object.freeze({
+const authoringMetrics: readonly WorkbenchMetricDefinition[] = [
+  {
     id: 'sites',
     label: 'Websites',
     moduleName: 'cms',
@@ -41,8 +41,8 @@ const authoringMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Authoring sites configured for brands, storefronts, or portals.',
     route: '/content/sites',
     icon: 'cms',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'catalogs',
     label: 'Content catalogs',
     moduleName: 'catalog',
@@ -51,8 +51,8 @@ const authoringMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Governed content catalog containers available to WCMS.',
     route: '/content/catalogs',
     icon: 'catalog',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'pages',
     label: 'Pages',
     moduleName: 'cms',
@@ -61,8 +61,8 @@ const authoringMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Renderable CMS pages backed by approved Axis components.',
     route: '/content/pages',
     icon: 'page',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'routes',
     label: 'Page routes',
     moduleName: 'cms',
@@ -71,8 +71,8 @@ const authoringMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Browser route mappings resolved by backend-owned delivery contracts.',
     route: '/content/routes',
     icon: 'route',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'components',
     label: 'Components',
     moduleName: 'cms',
@@ -81,8 +81,8 @@ const authoringMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Reusable content blocks that Axis renders through safe mappings.',
     route: '/content/components',
     icon: 'component',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'component-media',
     label: 'Component media links',
     moduleName: 'cms',
@@ -91,11 +91,11 @@ const authoringMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Governed references from CMS components to media assets.',
     route: '/content/component-media',
     icon: 'media',
-  }),
-]);
+  },
+];
 
-const governanceMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
-  Object.freeze({
+const governanceMetrics: readonly WorkbenchMetricDefinition[] = [
+  {
     id: 'type-codes',
     label: 'Page and component types',
     moduleName: 'cms',
@@ -104,8 +104,8 @@ const governanceMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Backend type codes that connect content models with renderers.',
     route: '/content/type-codes',
     icon: 'schema',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'renderer-mappings',
     label: 'Renderer mappings',
     moduleName: 'cms',
@@ -114,8 +114,8 @@ const governanceMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Approved renderer contracts Axis can use for CMS content.',
     route: '/content/renderer-mappings',
     icon: 'integration',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'page-templates',
     label: 'Page templates',
     moduleName: 'cms',
@@ -124,8 +124,8 @@ const governanceMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Reusable page structures and controlled content slots.',
     route: '/content/page-templates',
     icon: 'template',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'slot-definitions',
     label: 'Slot definitions',
     moduleName: 'cms',
@@ -134,8 +134,8 @@ const governanceMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Slot contracts that decide where components can appear.',
     route: '/content/slot-definitions',
     icon: 'layout',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'navigation',
     label: 'Navigation nodes',
     moduleName: 'cms',
@@ -144,8 +144,8 @@ const governanceMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Managed navigation entries for CMS-driven experiences.',
     route: '/content/navigation',
     icon: 'navigation',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'restrictions',
     label: 'Restrictions',
     moduleName: 'cms',
@@ -154,8 +154,8 @@ const governanceMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Visibility rules controlling page, component, and navigation access.',
     route: '/content/restrictions',
     icon: 'security',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'experience-placements',
     label: 'Experience placements',
     moduleName: 'wcmsExperience',
@@ -165,11 +165,11 @@ const governanceMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
       'Targeted CMS component placements for category, collection, brand, and fallback journeys.',
     route: '/content/experience-studio/placements',
     icon: 'experience',
-  }),
-]);
+  },
+];
 
-const publishingMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
-  Object.freeze({
+const publishingMetrics: readonly WorkbenchMetricDefinition[] = [
+  {
     id: 'publishing-requests',
     includeSourceContext: true,
     label: 'Publishing requests',
@@ -179,8 +179,8 @@ const publishingMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Governed requests moving staged content toward delivery.',
     route: '/publishing/requests',
     icon: 'workflow',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'publishing-status',
     label: 'Publishing status',
     moduleName: 'cms',
@@ -189,8 +189,8 @@ const publishingMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Operational status for staged-to-online publication flow.',
     route: '/publishing/status',
     icon: 'status',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'publishing-manifests',
     label: 'Publication manifests',
     moduleName: 'cms',
@@ -199,8 +199,8 @@ const publishingMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Generated evidence describing prepared publishing payloads.',
     route: '/publishing/manifests',
     icon: 'file',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'publishing-history',
     label: 'Publishing history',
     moduleName: 'cms',
@@ -209,8 +209,8 @@ const publishingMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Historical publishing receipts and deployment evidence.',
     route: '/publishing/history',
     icon: 'history',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'publishing-audit',
     label: 'Publishing audit',
     moduleName: 'publish',
@@ -219,16 +219,12 @@ const publishingMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Traceability records for publishing operations.',
     route: '/publishing/audit',
     icon: 'audit',
-  }),
-]);
+  },
+];
 
-const allMetrics = Object.freeze([
-  ...authoringMetrics,
-  ...governanceMetrics,
-  ...publishingMetrics,
-]);
+const allMetrics = [...authoringMetrics, ...governanceMetrics, ...publishingMetrics];
 
-const contentFocusSections = Object.freeze([
+const contentFocusSections = [
   {
     id: 'sites-catalogs',
     title: 'Websites and Content Catalogs',
@@ -271,8 +267,9 @@ const contentFocusSections = Object.freeze([
     description: 'Inspect content type contracts and their approved renderer mappings.',
     metrics: ['type-codes', 'renderer-mappings'],
   },
-]);
+];
 
+/** Show content authoring destinations available on the dashboard. */
 export function ContentDashboardRoutePage({
   accessToken,
   bootstrap,

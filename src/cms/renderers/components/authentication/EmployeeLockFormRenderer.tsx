@@ -6,6 +6,7 @@ import { stringProperty } from '../../shared/rendererProperties';
 import type { CmsComponentRendererProps } from '../../shared/rendererTypes';
 import { AuthenticationField } from './AuthenticationField';
 
+/** Collect the employee credential required to unlock the current session. */
 export function EmployeeLockFormRenderer({
   component,
   actions,

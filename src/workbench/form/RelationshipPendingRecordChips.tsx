@@ -32,6 +32,7 @@ interface ActivePendingRecord {
   readonly model: Readonly<Record<string, unknown>>;
 }
 
+/** Show related records that are still drafts in the current form. */
 export function RelationshipPendingRecordChips(
   props: RelationshipPendingRecordChipsProps,
 ) {

@@ -33,6 +33,8 @@ interface Recovery {
     reviewStatus: string;
     reviewInstanceCode?: string;
     notificationStatus: string;
+    mayRetryReview: boolean;
+    mayRetryNotification: boolean;
     canRetireReview?: boolean;
     reviewRetirementAttempts?: readonly RetirementAttempt[];
   };
@@ -148,6 +150,8 @@ function parse(value: unknown, code: string): Recovery {
         ? {}
         : { reviewInstanceCode: item.reviewInstanceCode }),
       notificationStatus: item.notificationStatus,
+      mayRetryReview: item.mayRetryReview === true,
+      mayRetryNotification: item.mayRetryNotification === true,
       canRetireReview:
         item.canRetireReview === true && ['WITHDRAWN', 'EXPIRED'].includes(item.status),
       ...(attempts === undefined ? {} : { reviewRetirementAttempts: attempts }),
@@ -335,6 +339,11 @@ export function ApplicationRecoveryRoutePage({
               ] as const
             )
               .filter((value) =>
+                value === 'RETRY_NOTIFICATION'
+                  ? recovery.application.mayRetryNotification
+                  : recovery.application.mayRetryReview,
+              )
+              .filter((value) =>
                 value === 'RETRY_REVIEW_START'
                   ? recovery.application.status === 'AWAITING_REVIEW'
                   : value === 'RETRY_REVIEW_RETIREMENT'
@@ -367,7 +376,7 @@ export function ApplicationRecoveryRoutePage({
                     {new Date(item.closedAt).toLocaleString()}
                   </Typography>
                 )}
-                {item.canRetireReview && (
+                {recovery.application.mayRetryReview && item.canRetireReview && (
                   <Button
                     disabled={busy}
                     startIcon={<ShellIcon name="refresh" />}

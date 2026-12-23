@@ -234,9 +234,11 @@ const authenticatedData = {
               },
             },
           ],
+          eligibleServers: ['authoring', 'backup'],
           lifecycleActions: [
             {
               id: 'publish-page',
+              eligibleServers: ['authoring'],
               label: 'Publish page',
               intent: 'APPROVE',
               permission: 'cms.publish',
@@ -756,6 +758,10 @@ describe('Axis bootstrap clients', () => {
           documentationFragment: 'pages',
         },
       }),
+    ]);
+    expect(result.navigation[0]?.eligibleServers).toEqual(['authoring', 'backup']);
+    expect(result.navigation[0]?.lifecycleActions?.[0]?.eligibleServers).toEqual([
+      'authoring',
     ]);
     expect(result.navigation[0]?.lifecycleActions?.[0]?.inputFields?.[1]).toMatchObject(
       {

@@ -22,6 +22,7 @@ import type { AxisAuthenticatedBootstrap } from '../../bootstrap/publicBootstrap
 import type { AxisRuntimeConfig } from '../../runtime/runtimeConfig';
 import { editorialWorkingArticlePath } from '../editorial/editorialPublicationPresentation';
 import { ShellIcon } from '../../app/shell/ShellIcon';
+import { publicationSources } from './publicationInspectionNavigation';
 import { PublicationRequestBrowser } from './PublicationRequestBrowser';
 import { PublicationCommandPanel } from './PublicationCommandPanel';
 import {
@@ -70,9 +71,7 @@ function PublicationInspectionScope({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [commandBusy, setCommandBusy] = useState(false);
-  const sources = (bootstrap.moduleConnections.publish ?? []).filter((item) =>
-    ['UP', 'DEGRADED'].includes(item.state),
-  );
+  const sources = publicationSources(bootstrap);
   const params = new URLSearchParams(location.search);
   const contextCode = params.get('publicationCode') ?? '';
   const matches = sources.filter(
@@ -573,7 +572,12 @@ function PublicationInspectionScope({
                       (item.featureState ?? 'ACTIVE') === 'ACTIVE' &&
                       ['UP', 'DEGRADED'].includes(item.availability),
                   )
-                  .flatMap((item) => item.lifecycleActions ?? [])}
+                  .flatMap((item) => item.lifecycleActions ?? [])
+                  .filter(
+                    (action) =>
+                      boundSource.server &&
+                      action.eligibleServers?.includes(boundSource.server),
+                  )}
                 readAvailable={!inspection.isFetching && !inspection.isError}
                 observationEpoch={inspection.dataUpdatedAt}
                 onBusy={setCommandBusy}

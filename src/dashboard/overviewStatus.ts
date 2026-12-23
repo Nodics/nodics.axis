@@ -32,6 +32,7 @@ export function overviewState(entry: Entry) {
   return 'preparing';
 }
 
+/** Identify a documentation destination before choosing its dashboard view. */
 export function isDocumentation(entry: Entry): boolean {
   return (
     entry.profile.kind === 'DOCUMENTATION' ||

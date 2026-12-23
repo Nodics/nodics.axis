@@ -86,6 +86,7 @@ const bootstrap: AxisAuthenticatedBootstrap = {
       ...navigation,
       id: 'publication-requests',
       route: '/publishing/requests',
+      eligibleServers: ['wcmsStagedServer'],
       moduleName: 'publish',
     },
     {

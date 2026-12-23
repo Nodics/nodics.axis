@@ -41,6 +41,7 @@ const quietButtonSx = {
   '&:hover': { borderColor: 'text.secondary', bgcolor: 'action.hover' },
 } as const;
 
+/** Present the engagement operations available to this employee. */
 export function CustomerEngagementRoutePage({
   accessToken,
   bootstrap,

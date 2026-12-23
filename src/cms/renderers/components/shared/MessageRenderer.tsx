@@ -3,6 +3,7 @@ import { Alert, Stack, Typography } from '@mui/material';
 import { stringProperty } from '../../shared/rendererProperties';
 import type { CmsComponentRendererProps } from '../../shared/rendererTypes';
 
+/** Display a CMS message using the configured presentation. */
 export function MessageRenderer({ component }: CmsComponentRendererProps) {
   const tone = stringProperty(component, 'tone', 'default');
   const severity =

@@ -1277,6 +1277,7 @@ function EnterpriseSetupSection({
   );
 }
 
+/** Resolve the selected backend operation in its registered workspace. */
 export function BackendOperationsWorkspaceRoutePage({
   bootstrap,
   workspace,

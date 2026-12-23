@@ -127,6 +127,7 @@ function repairOwnerRoute(
   return undefined;
 }
 
+/** Present information needed to locate the affected readiness check. */
 export function ReadinessRepairMetadata({
   approvalDiagnostic,
   canOpenRoute,

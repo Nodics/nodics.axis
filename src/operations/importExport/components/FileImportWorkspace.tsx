@@ -211,6 +211,7 @@ function importFailureHowToFix(failure: ImportRunFailure): string {
   return 'Review the backend error, correct the source data, and retry the import.';
 }
 
+/** Guide file staging, validation and import for the selected target. */
 export function FileImportWorkspace(props: FileImportWorkspaceProps) {
   return <FileImportWorkspaceContent key={props.enterpriseCode.trim()} {...props} />;
 }

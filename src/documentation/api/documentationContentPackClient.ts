@@ -225,6 +225,7 @@ function createRequest(
     .finally(() => globalThis.clearTimeout(timeout));
 }
 
+/** Bind documentation pack operations to the configured backend. */
 export function createDocumentationContentPackClient(
   options: DocumentationContentPackClientOptions,
   fetchImplementation: typeof fetch = fetch,

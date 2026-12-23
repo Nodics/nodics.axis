@@ -109,8 +109,8 @@ function creationIdentity(scope: string, draft: ContentDesignerDraft): string {
   return JSON.stringify([scope, draft.catalogCode, draft.siteCode, draft.page.code]);
 }
 
-const designerMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
-  Object.freeze({
+const designerMetrics: readonly WorkbenchMetricDefinition[] = [
+  {
     id: 'catalogs',
     label: 'Content catalogs',
     moduleName: 'catalog',
@@ -119,8 +119,8 @@ const designerMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Catalog containers that sit above sites, templates, and pages.',
     route: '/content/catalogs',
     icon: 'catalog',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'sites',
     label: 'Sites',
     moduleName: 'cms',
@@ -129,8 +129,8 @@ const designerMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Website containers available for page composition.',
     route: '/content/sites',
     icon: 'storefront',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'page-templates',
     label: 'Templates',
     moduleName: 'cms',
@@ -139,8 +139,8 @@ const designerMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Reusable page structures and allowed dynamic slots.',
     route: '/content/page-templates',
     icon: 'template',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'pages',
     label: 'Pages',
     moduleName: 'cms',
@@ -150,8 +150,8 @@ const designerMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
       'Authorable pages that connect catalog, site, template, slots, and components.',
     route: '/content/pages',
     icon: 'page',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'components',
     label: 'Components',
     moduleName: 'cms',
@@ -160,8 +160,8 @@ const designerMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Reusable content blocks with text, media, and renderer data.',
     route: '/content/components',
     icon: 'component',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'component-media',
     label: 'Media links',
     moduleName: 'cms',
@@ -170,8 +170,8 @@ const designerMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Governed links from components to media records.',
     route: '/content/component-media',
     icon: 'media',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'routes',
     label: 'Routes',
     moduleName: 'cms',
@@ -180,11 +180,11 @@ const designerMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Browser paths mapped to governed CMS pages.',
     route: '/content/routes',
     icon: 'route',
-  }),
-]);
+  },
+];
 
-const designerSteps: readonly DesignerStep[] = Object.freeze([
-  Object.freeze({
+const designerSteps: readonly DesignerStep[] = [
+  {
     id: 'catalog',
     label: 'Choose catalog',
     description:
@@ -192,8 +192,8 @@ const designerSteps: readonly DesignerStep[] = Object.freeze([
     icon: 'catalog',
     route: '/content/catalogs',
     action: 'Manage catalogs',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'site',
     label: 'Choose or create site',
     description:
@@ -201,8 +201,8 @@ const designerSteps: readonly DesignerStep[] = Object.freeze([
     icon: 'storefront',
     route: '/content/sites',
     action: 'Manage sites',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'template',
     label: 'Select template',
     description:
@@ -210,8 +210,8 @@ const designerSteps: readonly DesignerStep[] = Object.freeze([
     icon: 'template',
     route: '/content/page-templates',
     action: 'Manage templates',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'page',
     label: 'Create page',
     description:
@@ -219,8 +219,8 @@ const designerSteps: readonly DesignerStep[] = Object.freeze([
     icon: 'page',
     route: '/content/pages',
     action: 'Manage pages',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'section',
     label: 'Arrange sections and slots',
     description:
@@ -228,8 +228,8 @@ const designerSteps: readonly DesignerStep[] = Object.freeze([
     icon: 'layout',
     route: '/content/slot-definitions',
     action: 'Manage slots',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'component',
     label: 'Add text/components',
     description:
@@ -237,8 +237,8 @@ const designerSteps: readonly DesignerStep[] = Object.freeze([
     icon: 'component',
     route: '/content/components',
     action: 'Manage components',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'media',
     label: 'Associate media',
     description:
@@ -246,8 +246,8 @@ const designerSteps: readonly DesignerStep[] = Object.freeze([
     icon: 'media',
     route: '/media/items?folderCode=cmsAssets',
     action: 'Open media',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'route',
     label: 'Publish route intent',
     description:
@@ -255,11 +255,10 @@ const designerSteps: readonly DesignerStep[] = Object.freeze([
     icon: 'route',
     route: '/content/routes',
     action: 'Manage routes',
-  }),
-]);
+  },
+];
 
-const emptyDraftDefaults: ContentDesignerDraftDefaults = Object.freeze({});
-const emptyComponentKinds: readonly ContentDesignerComponentKind[] = Object.freeze([]);
+const emptyDraftDefaults: ContentDesignerDraftDefaults = {};
 
 /** Displays a workflow step without exposing a link absent from authorized navigation. */
 function DesignerStepCard({
@@ -1128,15 +1127,11 @@ export function ContentDesignerRoutePage({
     : catalogOptions.length === 1
       ? (catalogOptions[0]?.code ?? '')
       : '';
-  const componentTypeOptions = Object.freeze(
-    (metadata?.componentTypes ?? []).filter(
-      (type) => !type.catalogCode || type.catalogCode === effectiveCatalogIntent,
-    ),
+  const componentTypeOptions = (metadata?.componentTypes ?? []).filter(
+    (type) => !type.catalogCode || type.catalogCode === effectiveCatalogIntent,
   );
-  const componentKinds = Object.freeze(
-    (authoringModel.data?.defaults.componentKinds ?? emptyComponentKinds).filter(
-      (kind) => componentTypeOptions.some((type) => type.code === kind.typeCode),
-    ),
+  const componentKinds = (authoringModel.data?.defaults.componentKinds ?? []).filter(
+    (kind) => componentTypeOptions.some((type) => type.code === kind.typeCode),
   );
   const effectiveComponentIntent = componentKinds.some(
     (kind) => kind.label === componentIntent,
@@ -1145,7 +1140,7 @@ export function ContentDesignerRoutePage({
     : componentKinds[0]?.label || '';
   const supportedLocales = metadata?.localization.supportedLocales.length
     ? metadata.localization.supportedLocales
-    : Object.freeze(['en', 'ar']);
+    : ['en', 'ar'];
   const siteOptions = useMemo(
     () =>
       (metadata?.sites ?? []).filter(
@@ -1161,12 +1156,10 @@ export function ContentDesignerRoutePage({
       ? draftDefaults.siteCode
       : siteOptions[0]?.code) ||
     '';
-  const templateOptions = Object.freeze(
-    (metadata?.pageTemplates ?? []).filter(
-      (template) =>
-        Boolean(effectiveCatalogIntent) &&
-        (!template.catalogCode || template.catalogCode === effectiveCatalogIntent),
-    ),
+  const templateOptions = (metadata?.pageTemplates ?? []).filter(
+    (template) =>
+      Boolean(effectiveCatalogIntent) &&
+      (!template.catalogCode || template.catalogCode === effectiveCatalogIntent),
   );
   const effectiveTemplateIntent = templateOptions.some(
     (template) => template.code === templateIntent,
@@ -1208,8 +1201,7 @@ export function ContentDesignerRoutePage({
   const mediaFolderOptions = metadata?.mediaFolders ?? [];
   const mediaTypeOptions = metadata?.mediaTypes ?? [];
   const navigationNodeOptions = metadata?.navigationNodes ?? [];
-  const publicationParts =
-    metadata?.publicationReadiness.requiredDraftParts ?? Object.freeze([]);
+  const publicationParts = metadata?.publicationReadiness.requiredDraftParts ?? [];
   const activeContentKind = selectedComponentKind(
     effectiveComponentIntent,
     componentKinds,

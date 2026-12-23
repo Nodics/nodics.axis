@@ -21,6 +21,7 @@ export interface WorkspaceHelpActionsProps {
   readonly documentationIcon?: string | undefined;
 }
 
+/** Provide help links for the workspace when a guide is available. */
 export function WorkspaceHelpActions({
   label,
   help,
@@ -81,6 +82,7 @@ export interface WorkspaceHeadingProps {
   readonly actions?: ReactNode | undefined;
 }
 
+/** Group the workspace title, context and available actions. */
 export function WorkspaceHeading({
   title,
   description,

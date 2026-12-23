@@ -22,6 +22,7 @@ export interface AssistantTransport {
   request(path: string, options?: AssistantRequestOptions): Promise<unknown>;
 }
 
+/** Validate the configured assistant endpoint before constructing requests. */
 export function safeAssistantBaseUrl(value: string): string {
   const parsed = new URL(value);
   if (
@@ -36,6 +37,7 @@ export function safeAssistantBaseUrl(value: string): string {
   return parsed.toString().replace(/\/$/, '');
 }
 
+/** Encode a resource identifier as a single assistant API path segment. */
 export function assistantPathSegment(value: string, name: string): string {
   if (!/^[A-Za-z][A-Za-z0-9._-]{0,127}$/.test(value)) {
     throw new Error(`${name} is invalid`);
@@ -43,6 +45,7 @@ export function assistantPathSegment(value: string, name: string): string {
   return encodeURIComponent(value);
 }
 
+/** Bind assistant requests to the selected endpoint and session. */
 export function createAssistantTransport(
   configuration: AssistantTransportConfiguration,
   fetchImplementation: typeof fetch = fetch,

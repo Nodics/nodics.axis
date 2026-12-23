@@ -63,6 +63,7 @@ function articleLanguage(locale: string | undefined) {
   }
 }
 
+/** Arrange the article reader and its documentation navigation. */
 export function DocumentationArticleTemplateRenderer({
   contentLocale,
   embedded = false,

@@ -13,6 +13,7 @@ interface AssistantComposerProps {
   readonly onCancel: () => Promise<void>;
 }
 
+/** Collect employee input and hand submitted messages to the assistant. */
 export function AssistantComposer(props: AssistantComposerProps) {
   const [message, setMessage] = useState('');
   const active = ['CREATING_CONVERSATION', 'SUBMITTING', 'STREAMING'].includes(

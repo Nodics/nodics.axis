@@ -31,7 +31,7 @@ type DiscoveryTab =
 
 const tabTargets: Readonly<
   Record<DiscoveryTab, { moduleName: string; schemaName: string; columns: string[] }>
-> = Object.freeze({
+> = {
   indexes: {
     moduleName: 'discoveryConfig',
     schemaName: 'discoveryIndexConfiguration',
@@ -82,9 +82,9 @@ const tabTargets: Readonly<
     schemaName: 'commerceSearchRule',
     columns: ['code', 'name', 'storeCode', 'locale', 'scopeType', 'status', 'priority'],
   },
-});
+};
 
-const tabs: readonly [DiscoveryTab, string][] = Object.freeze([
+const tabs: readonly [DiscoveryTab, string][] = [
   ['indexes', 'Indexes'],
   ['sources', 'Source mixes'],
   ['queries', 'Query profiles'],
@@ -92,7 +92,7 @@ const tabs: readonly [DiscoveryTab, string][] = Object.freeze([
   ['ranking', 'Ranking profiles'],
   ['publication', 'Publication'],
   ['commerceRules', 'Product rules'],
-]);
+];
 
 /**
  * Renders the governed Discovery workbench tabs. Axis owns only presentation and

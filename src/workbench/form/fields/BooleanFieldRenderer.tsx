@@ -3,6 +3,7 @@ import { useId } from 'react';
 
 import type { WorkbenchFieldProps } from '../WorkbenchFieldProps';
 
+/** Present the current Boolean selection and report changes. */
 export function BooleanFieldRenderer({
   error,
   field,

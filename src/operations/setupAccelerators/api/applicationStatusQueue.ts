@@ -5,6 +5,7 @@ export interface ApplicationReadinessScheduling {
   readonly priorityBurst: number;
 }
 
+/** Decode readiness timing information used to schedule status refreshes. */
 export function parseApplicationReadinessScheduling(
   value: unknown,
 ): ApplicationReadinessScheduling | undefined {
@@ -30,6 +31,7 @@ export function parseApplicationReadinessScheduling(
   });
 }
 
+/** Coordinate queued application status requests. */
 export function createApplicationStatusQueue(
   policy: ApplicationReadinessScheduling | undefined,
 ) {

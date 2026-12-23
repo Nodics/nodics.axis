@@ -29,6 +29,7 @@ interface LoadedReference {
   readonly schema: WorkbenchSchema;
 }
 
+/** Present saved relationship references as selectable labels. */
 export function RelationshipReferenceChips(props: RelationshipReferenceChipsProps) {
   const [loadingReference, setLoadingReference] = useState<string>();
   const [loadedReference, setLoadedReference] = useState<LoadedReference>();

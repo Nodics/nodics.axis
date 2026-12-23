@@ -166,6 +166,7 @@ export function sameInitializationPlan(
   );
 }
 
+/** Order modules by their declared loading index. */
 export function compareModuleIndex(
   left: string | undefined,
   right: string | undefined,
@@ -183,6 +184,7 @@ export function compareModuleIndex(
   return left.localeCompare(right);
 }
 
+/** Order release choices for display in the workbench. */
 export function compareDataReleases(left: DataRelease, right: DataRelease): number {
   const byModuleIndex = compareModuleIndex(left.moduleIndex, right.moduleIndex);
   if (byModuleIndex !== 0) return byModuleIndex;
@@ -191,12 +193,14 @@ export function compareDataReleases(left: DataRelease, right: DataRelease): numb
   return releaseKey(left).localeCompare(releaseKey(right));
 }
 
+/** Recognize release states eligible for installation. */
 export function isInstallableStatus(status: DataReleaseStatus): boolean {
   return (
     status === 'NOT_INSTALLED' || status === 'UPDATE_AVAILABLE' || status === 'FAILED'
   );
 }
 
+/** Explain why the selected release cannot currently be submitted. */
 export function releaseDisabledReason(release: DataRelease): string | undefined {
   if (release.status === 'RUNNING') return 'Import is already running';
   if (release.status === 'CURRENT') return 'Already current';
@@ -210,6 +214,7 @@ export function releaseDisabledReason(release: DataRelease): string | undefined 
   return undefined;
 }
 
+/** Identify a successful operation whose selected releases are already current. */
 export function operationSucceededWithCurrentOnly(
   mode: 'validate' | 'install' | undefined,
   releases: readonly DataRelease[] | undefined,
@@ -221,6 +226,7 @@ export function operationSucceededWithCurrentOnly(
   );
 }
 
+/** Combine receipt fields for filtering history locally. */
 export function historySearchText(run: ImportRunSummary): string {
   return [
     run.runId,
@@ -251,6 +257,7 @@ export function historySearchText(run: ImportRunSummary): string {
     .toLowerCase();
 }
 
+/** Format the operation type for a history row. */
 export function formatRunType(
   dataType: string | undefined,
   format: AxisLocalizationState['format'],
@@ -269,6 +276,7 @@ export function formatRunType(
   return format('axis.import-history.type.import', 'Data import');
 }
 
+/** Convert an operation status into its display label. */
 export function formatStatus(status: string): string {
   return status
     .replaceAll('_', ' ')
@@ -276,6 +284,7 @@ export function formatStatus(status: string): string {
     .replace(/(^|\s)\S/gu, (value) => value.toUpperCase());
 }
 
+/** Summarize the modules represented in the current selection. */
 export function summarizeModules(modules: readonly string[]): string {
   if (modules.length === 0) return 'No module list recorded';
   const visibleModules = modules.slice(0, 6).join(', ');

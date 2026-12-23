@@ -372,6 +372,7 @@ export function loadScoreBandVersions(
   );
 }
 
+/** Persist the current score bands as a draft. */
 export function saveScoreBandDraft(
   configuration: RulesClientConfiguration,
   code: string,
@@ -400,6 +401,7 @@ export function prepareScoreBandDraft(
     expectedDraftRevision,
   });
 }
+/** Request publication of the selected score band revision. */
 export function publishScoreBandDraft(
   configuration: RulesClientConfiguration,
   code: string,
@@ -423,6 +425,7 @@ export interface AuthoringChoice {
   readonly bands: boolean;
 }
 
+/** Load available choices for the authoring form. */
 export async function loadAuthoringChoices(configuration: RulesClientConfiguration) {
   const choices = await invoke<AuthoringChoice[]>(
     configuration,

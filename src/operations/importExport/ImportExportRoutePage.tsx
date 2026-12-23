@@ -492,6 +492,7 @@ function ReleaseTrace({
   );
 }
 
+/** Compose guided setup, release import and export history for the selected receiver. */
 export function ImportExportRoutePage(props: ImportExportRoutePageProps) {
   const [historyParameters, setHistoryParameters] = useSearchParams();
   const location = useLocation();
@@ -573,29 +574,23 @@ export function ImportExportRoutePage(props: ImportExportRoutePageProps) {
   currentReadScope.current = readScope.id;
   const exportConnections = useMemo(
     () =>
-      Object.freeze(
-        (props.bootstrap.moduleConnections.export ?? []).filter(
-          (connection) => connection.state === 'UP' || connection.state === 'DEGRADED',
-        ),
+      (props.bootstrap.moduleConnections.export ?? []).filter(
+        (connection) => connection.state === 'UP' || connection.state === 'DEGRADED',
       ),
     [props.bootstrap.moduleConnections],
   );
   const mediaConnections = useMemo(
     () =>
-      Object.freeze(
-        (props.bootstrap.moduleConnections.media ?? []).filter(
-          (connection) => connection.state === 'UP' || connection.state === 'DEGRADED',
-        ),
+      (props.bootstrap.moduleConnections.media ?? []).filter(
+        (connection) => connection.state === 'UP' || connection.state === 'DEGRADED',
       ),
     [props.bootstrap.moduleConnections],
   );
   const schemaConnections = useMemo(
     () =>
-      Object.freeze(
-        Object.values(props.bootstrap.moduleConnections)
-          .flat()
-          .filter(isAuthoringSchemaConnection),
-      ),
+      Object.values(props.bootstrap.moduleConnections)
+        .flat()
+        .filter(isAuthoringSchemaConnection),
     [props.bootstrap.moduleConnections],
   );
   const fileSourceGraph = JSON.stringify([

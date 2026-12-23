@@ -125,6 +125,7 @@ const keys: Readonly<Record<string, string>> = {
   WITHDRAWN: 'guide.copy.130c31a7c228fe13',
   RETIRED: 'guide.copy.d1ca3344f05366aa',
 };
+/** Resolve translated instructions for publication routes. */
 export function usePublishingGuidanceCopy() {
   const { format } = useAxisLocalization();
   return (

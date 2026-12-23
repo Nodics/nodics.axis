@@ -2595,13 +2595,13 @@ describe('employee login journey', () => {
                       state: 'UP',
                     },
                   ],
-                  aiAssistant: [
+                  copilotApi: [
                     {
-                      moduleName: 'aiAssistant',
+                      moduleName: 'copilotApi',
                       instanceId: 'runtime-1',
                       environment: 'kickoffLocal',
                       clientCallable: true,
-                      endpoint: 'https://assistant.example.com/nodics/aiAssistant',
+                      endpoint: 'https://assistant.example.com/nodics/copilotApi',
                       state: 'UP',
                     },
                   ],
@@ -2658,11 +2658,11 @@ describe('employee login journey', () => {
                       },
                     ],
                   },
-                  aiAssistant: {
+                  copilotApi: {
                     enabled: true,
                     category: 'platform',
                     icon: 'assistant',
-                    requiredPermissions: ['ai.assistant.use'],
+                    requiredPermissions: [],
                     compatibility: { status: 'COMPATIBLE' },
                     navigation: [
                       {
@@ -2670,7 +2670,7 @@ describe('employee login journey', () => {
                         label: 'Axis Assistant',
                         route: '/assistant',
                         order: 50,
-                        requiredPermissions: ['ai.assistant.use'],
+                        requiredPermissions: ['copilot.assistant.use'],
                       },
                     ],
                   },
@@ -2787,7 +2787,7 @@ describe('employee login journey', () => {
                 },
                 availability: {
                   cms: { state: 'UP' },
-                  aiAssistant: { state: 'UP' },
+                  copilotApi: { state: 'UP' },
                   product: { state: 'UP' },
                   payment: { state: 'UP' },
                 },

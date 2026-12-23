@@ -62,6 +62,7 @@ function recordSummary(row: WorkbenchRecord) {
     );
 }
 
+/** Present availability checks for selling the selected product. */
 export function ProductSellabilityWorkspace(props: ProductSellabilityWorkspaceProps) {
   const [input, setInput] = useState('');
   const [productCode, setProductCode] = useState('');

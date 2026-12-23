@@ -69,6 +69,7 @@ function CompatiblePage({ contract, actions }: CmsPageRendererProps) {
   return createElement(PageRenderer, { actions, page, contentLocale: contract.locale });
 }
 
+/** Render a resolved Axis CMS page with the registered template. */
 export function CmsPageRenderer(props: CmsPageRendererProps) {
   return (
     <CmsRenderBoundary>

@@ -76,6 +76,7 @@ function parseIdentifier(value: unknown, fieldName: string): string {
   return value;
 }
 
+/** Validate the runtime settings before creating backend clients. */
 export function parseRuntimeConfig(value: unknown): AxisRuntimeConfig {
   if (!isRecord(value)) {
     throw new Error('Axis runtime configuration must be a JSON object');

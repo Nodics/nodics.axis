@@ -172,6 +172,7 @@ function DocumentationPageLink({
   );
 }
 
+/** Present the documentation hierarchy and article selection controls. */
 export function DocumentationNavigationRenderer({
   actions,
   activePathname,

@@ -57,6 +57,7 @@ const version = (value: unknown): number =>
     ? Number(value)
     : fail();
 
+/** Read the administrative operations offered by Promotion. */
 export async function administrativeCapabilities(
   c: OperationalOwnerConfiguration,
   signal?: AbortSignal,
@@ -88,6 +89,7 @@ export async function administrativeCapabilities(
   };
 }
 
+/** Retrieve the selected offer and its review evidence. */
 export function administrativeOffer(
   value: unknown,
   issuer: string,
@@ -161,6 +163,7 @@ export function administrativeOffer(
   };
 }
 
+/** Request inspection of the selected offer before approval. */
 export async function inspectAdministrativeOffer(
   c: OperationalOwnerConfiguration,
   issuer: string,
@@ -178,6 +181,7 @@ export async function inspectAdministrativeOffer(
   return administrativeOffer(row, issuer, code, c.bootstrap.tenantCode);
 }
 
+/** Submit an offer approval with the reviewer’s reason. */
 export async function approveAdministrativeOffer(
   c: OperationalOwnerConfiguration,
   offer: AdministrativeOffer,

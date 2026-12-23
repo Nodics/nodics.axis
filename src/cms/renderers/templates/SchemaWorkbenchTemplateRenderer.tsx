@@ -15,6 +15,7 @@ interface SchemaWorkbenchTemplateRendererProps {
   readonly slots: SchemaWorkbenchTemplateSlots;
 }
 
+/** Lay out schema browsing and editing regions in the workbench template. */
 export function SchemaWorkbenchTemplateRenderer({
   page,
   slots,

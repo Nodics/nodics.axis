@@ -181,6 +181,7 @@ export interface ParticipantWallet {
   balances: WalletBalance[];
   entries: LedgerEntry[];
 }
+/** Reject malformed evidence before Loyalty can display or apply it. */
 export function invalid(): never {
   throw new Error('Invalid Loyalty owner evidence.');
 }
@@ -200,6 +201,7 @@ function integer(value: unknown): number {
   if (!Number.isSafeInteger(value) || (value as number) < 0) return invalid();
   return value as number;
 }
+/** Require an unsigned decimal string and preserve its precision. */
 export function decimal(value: unknown): string {
   const v = text(value);
   if (!/^\d+(?:\.\d+)?$/.test(v)) return invalid();
@@ -228,6 +230,7 @@ export function stable(value: unknown): string {
     );
   return JSON.stringify(value) ?? 'undefined';
 }
+/** Resolve the requested participation view from the navigation selection. */
 export function loyaltyView(navigation: AxisNavigationItem): LoyaltyView | undefined {
   const binding = navigation.backendWorkspace;
   if (
@@ -247,6 +250,7 @@ export function loyaltyView(navigation: AxisNavigationItem): LoyaltyView | undef
     } as const
   )[binding.viewCode as 'loyalty.wallet'];
 }
+/** Validate the workspace copy supplied by Loyalty. */
 export function parseLoyaltyCopy(page: CmsResolvedPageContract): LoyaltyCopy {
   const found = page.page.components.filter(
     (c) => c.code === 'loyaltyParticipationWorkspaceCopy',
@@ -345,6 +349,7 @@ async function invoke(
     clearTimeout(timer);
   }
 }
+/** Reject unknown settings and validate optional participation limits before display. */
 export function parseSelections(value: unknown): Selections {
   const row = object(value),
     result: Selections = {};
@@ -360,6 +365,7 @@ export function parseSelections(value: unknown): Selections {
   }
   return result;
 }
+/** Decode the effective participation settings returned by Loyalty. */
 export function parseSettings(
   value: unknown,
   enterprise: string,
@@ -401,6 +407,7 @@ export function parseSettings(
     },
   };
 }
+/** Read the settings for the selected loyalty program. */
 export async function readSettings(
   c: LoyaltyConfiguration,
   s: { programCode: string; rewardTypeCode: string },
@@ -414,6 +421,7 @@ export async function readSettings(
     s,
   );
 }
+/** Send updated participation settings to the program owner. */
 export async function saveSettings(
   c: LoyaltyConfiguration,
   command: SettingsCommand,
@@ -430,6 +438,7 @@ export async function saveSettings(
     return invalid();
   return result;
 }
+/** Validate the credit receipt before showing a successful operation. */
 export function parseCreditReceipt(
   value: unknown,
   command: CreditCommand,
@@ -458,12 +467,14 @@ export function parseCreditReceipt(
     creditedAt: date(row.creditedAt),
   };
 }
+/** Submit a credit command and return the verified receipt. */
 export async function credit(
   c: LoyaltyConfiguration,
   command: CreditCommand,
 ): Promise<CreditReceipt> {
   return parseCreditReceipt(await invoke(c, 'credit', command), command);
 }
+/** Fetch wallet details for the selected participant. */
 export async function readWallet(c: LoyaltyConfiguration): Promise<ParticipantWallet> {
   const row = object(await invoke(c, 'wallet')),
     owner = object(row.owner);

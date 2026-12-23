@@ -26,8 +26,8 @@ interface PublishingRouteGuidancePageProps {
   readonly routeNavigation?: AxisNavigationItem | undefined;
   readonly runtime: AxisRuntimeConfig;
 }
-const publishingRouteGuidance = Object.freeze({
-  '/publishing/requests': Object.freeze({
+const publishingRouteGuidance = {
+  '/publishing/requests': {
     title: 'Publication Requests',
     eyebrow: 'Inspect',
     summary:
@@ -38,8 +38,8 @@ const publishingRouteGuidance = Object.freeze({
     primaryRoute: '/process/tasks',
     secondaryAction: 'Open manifests',
     secondaryRoute: '/publishing/manifests',
-  }),
-  '/publishing/status': Object.freeze({
+  },
+  '/publishing/status': {
     title: 'Staged-to-Online Operations',
     eyebrow: 'Verify',
     summary:
@@ -50,8 +50,8 @@ const publishingRouteGuidance = Object.freeze({
     primaryRoute: '/publishing/history',
     secondaryAction: 'Inspect audit',
     secondaryRoute: '/publishing/audit',
-  }),
-  '/publishing/manifests': Object.freeze({
+  },
+  '/publishing/manifests': {
     title: 'Publication Manifests',
     eyebrow: 'Evidence',
     summary:
@@ -62,8 +62,8 @@ const publishingRouteGuidance = Object.freeze({
     primaryRoute: '/publishing/requests',
     secondaryAction: 'Check Online status',
     secondaryRoute: '/publishing/status',
-  }),
-  '/publishing/history': Object.freeze({
+  },
+  '/publishing/history': {
     title: 'Publishing History',
     eyebrow: 'Receipts',
     summary:
@@ -74,8 +74,8 @@ const publishingRouteGuidance = Object.freeze({
     primaryRoute: '/publishing/status',
     secondaryAction: 'Inspect audit',
     secondaryRoute: '/publishing/audit',
-  }),
-  '/publishing/audit': Object.freeze({
+  },
+  '/publishing/audit': {
     title: 'Publishing Audit',
     eyebrow: 'Traceability',
     summary:
@@ -86,8 +86,8 @@ const publishingRouteGuidance = Object.freeze({
     primaryRoute: '/publishing/requests',
     secondaryAction: 'View history',
     secondaryRoute: '/publishing/history',
-  }),
-  '/publishing/scheduled': Object.freeze({
+  },
+  '/publishing/scheduled': {
     title: 'Scheduled Publications',
     eyebrow: 'Planned',
     summary:
@@ -98,8 +98,8 @@ const publishingRouteGuidance = Object.freeze({
     primaryRoute: '/publishing/requests',
     secondaryAction: 'Withdrawals & rollbacks',
     secondaryRoute: '/publishing/withdrawals-rollbacks',
-  }),
-  '/publishing/online': Object.freeze({
+  },
+  '/publishing/online': {
     title: 'Online Publications',
     eyebrow: 'Live',
     summary:
@@ -110,8 +110,8 @@ const publishingRouteGuidance = Object.freeze({
     primaryRoute: '/publishing/status',
     secondaryAction: 'View history',
     secondaryRoute: '/publishing/history',
-  }),
-  '/publishing/dependencies': Object.freeze({
+  },
+  '/publishing/dependencies': {
     title: 'Publication Dependencies',
     eyebrow: 'Readiness',
     summary:
@@ -122,8 +122,8 @@ const publishingRouteGuidance = Object.freeze({
     primaryRoute: '/publishing/manifests',
     secondaryAction: 'View requests',
     secondaryRoute: '/publishing/requests',
-  }),
-  '/publishing/failures': Object.freeze({
+  },
+  '/publishing/failures': {
     title: 'Failures & Recovery',
     eyebrow: 'Recover',
     summary:
@@ -134,8 +134,8 @@ const publishingRouteGuidance = Object.freeze({
     primaryRoute: '/publishing/audit',
     secondaryAction: 'Check Online status',
     secondaryRoute: '/publishing/status',
-  }),
-  '/publishing/withdrawals-rollbacks': Object.freeze({
+  },
+  '/publishing/withdrawals-rollbacks': {
     title: 'Withdrawals & Rollbacks',
     eyebrow: 'Reverse',
     summary:
@@ -146,8 +146,8 @@ const publishingRouteGuidance = Object.freeze({
     primaryRoute: '/publishing/history',
     secondaryAction: 'Inspect audit',
     secondaryRoute: '/publishing/audit',
-  }),
-  '/publishing/configuration': Object.freeze({
+  },
+  '/publishing/configuration': {
     title: 'Publishing Configuration',
     eyebrow: 'Governance',
     summary:
@@ -158,9 +158,10 @@ const publishingRouteGuidance = Object.freeze({
     primaryRoute: '/publishing',
     secondaryAction: 'Module registry',
     secondaryRoute: '/registry',
-  }),
-});
+  },
+} as const;
 
+/** Explain the steps available for the selected publication route. */
 export function PublishingRouteGuidancePage({
   accessToken,
   bootstrap,

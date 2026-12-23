@@ -1,6 +1,6 @@
 /** @owner store, product, digitalCore · Tests receiver selection, withdrawal and uncertain outcomes with stubbed transport. */
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createAxisQueryClient } from '../../src/app/axisQueryClient';
@@ -113,6 +113,7 @@ it.each([
           new Response(
             JSON.stringify({
               data: {
+                canChange: true,
                 expectedCode,
                 enterpriseCode: name === 'store' ? 'owner' : runtime.enterpriseCode,
                 enabled: writes.length === 1,
@@ -148,3 +149,52 @@ it.each([
     ]);
   },
 );
+
+it('lets a merchant pause and resume a Store activity without appointing a caller', async () => {
+  const expectedCode = 'operation-' + 'b'.repeat(64);
+  const user = userEvent.setup();
+  const writes: unknown[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((_url: URL, init: RequestInit) => {
+      if (typeof init.body === 'string') writes.push(JSON.parse(init.body));
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            data: {
+              canChange: true,
+              participation: true,
+              expectedCode,
+              enterpriseCode: runtime.enterpriseCode,
+              enabled: writes.length !== 1,
+              selection: runtime.enterpriseCode,
+              revision: writes.length,
+            },
+          }),
+        ),
+      );
+    }),
+  );
+  workspace('store');
+  await user.type(screen.getByLabelText('Store code'), 'shop');
+  await user.click(screen.getByText('Check current access'));
+  for (const enabled of [false, true]) {
+    const button = await screen.findByText(
+      enabled ? 'Resume activity' : 'Pause activity',
+    );
+    expect(screen.queryByText('Withdraw access')).toBeNull();
+    expect(screen.queryByText('Enable access')).toBeNull();
+    await user.type(screen.getByLabelText('Reason for change'), 'Reviewed');
+    await user.click(button);
+    await waitFor(() =>
+      expect(writes.at(-1)).toEqual({
+        enabled,
+        selection: runtime.enterpriseCode,
+        reason: 'Reviewed',
+        expectedRevision: enabled ? 1 : 0,
+        expectedCode,
+      }),
+    );
+  }
+  await screen.findByText('Pause activity');
+});

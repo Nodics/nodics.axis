@@ -14,6 +14,7 @@ import type {
   AssistantPresentationStatus,
 } from './assistantPresentationContracts';
 
+/** Create the starting view state for a new assistant interaction. */
 export function initialAssistantPresentationState(
   scope: AssistantPresentationScope,
 ): AssistantPresentationState {
@@ -28,6 +29,7 @@ export function initialAssistantPresentationState(
   });
 }
 
+/** Apply one presentation event to the current conversation state. */
 export function assistantPresentationReducer(
   state: AssistantPresentationState,
   action: AssistantPresentationAction,

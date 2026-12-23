@@ -138,6 +138,7 @@ function stringRows(value: unknown): readonly (readonly string[])[] {
     : Object.freeze([]);
 }
 
+/** Convert plain text into editable CMS document blocks. */
 export function textToCmsRichTextDocument(value: string): CmsRichTextDocument {
   const content = boundedText(value)
     .split(/\n{2,}/)
@@ -160,6 +161,7 @@ export function textToCmsRichTextDocument(value: string): CmsRichTextDocument {
   });
 }
 
+/** Adapt documentation blocks to the rich text editor’s document model. */
 export function documentationBlocksToCmsRichTextDocument(
   blocks: unknown,
   fallbackText = '',
@@ -377,6 +379,7 @@ function documentNodeToBlocks(
   return node.content?.flatMap(documentNodeToBlocks) ?? [];
 }
 
+/** Convert editor content back to documentation blocks for authoring. */
 export function cmsRichTextDocumentToDocumentationBlocks(
   document: CmsRichTextDocument,
 ): readonly DocumentationContentBlock[] {
@@ -385,6 +388,7 @@ export function cmsRichTextDocumentToDocumentationBlocks(
   );
 }
 
+/** Extract plain text from a structured CMS document. */
 export function cmsRichTextDocumentToText(document: CmsRichTextDocument): string {
   return document.content
     .map((node) => {
@@ -408,6 +412,7 @@ export function cmsRichTextDocumentToText(document: CmsRichTextDocument): string
     .join('\n\n');
 }
 
+/** Normalize incoming rich text properties before editing. */
 export function normalizeCmsRichTextProperties(
   properties: Readonly<Record<string, unknown>>,
   fallbackText = '',
@@ -424,6 +429,7 @@ export function normalizeCmsRichTextProperties(
   });
 }
 
+/** Build component properties from the editor’s document value. */
 export function cmsRichTextComponentProperties(
   document: CmsRichTextDocument,
 ): CmsRichTextComponentProperties {

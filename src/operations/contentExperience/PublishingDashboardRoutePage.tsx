@@ -38,8 +38,8 @@ interface PublishingDashboardRoutePageProps {
   readonly runtime: AxisRuntimeConfig;
 }
 
-const publishingMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
-  Object.freeze({
+const publishingMetrics: readonly WorkbenchMetricDefinition[] = [
+  {
     id: 'publishing-requests',
     includeSourceContext: true,
     label: 'Publishing requests',
@@ -49,8 +49,8 @@ const publishingMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Governed requests moving staged content toward delivery.',
     route: '/publishing/requests',
     icon: 'workflow',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'publishing-status',
     label: 'Publishing status',
     moduleName: 'cms',
@@ -59,8 +59,8 @@ const publishingMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Operational status for staged-to-online publication flow.',
     route: '/publishing/status',
     icon: 'status',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'publishing-manifests',
     label: 'Publication manifests',
     moduleName: 'cms',
@@ -69,8 +69,8 @@ const publishingMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Generated evidence describing prepared publishing payloads.',
     route: '/publishing/manifests',
     icon: 'file',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'publishing-history',
     label: 'Publishing history',
     moduleName: 'cms',
@@ -79,8 +79,8 @@ const publishingMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Historical publishing receipts and deployment evidence.',
     route: '/publishing/history',
     icon: 'history',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'publishing-audit',
     label: 'Publishing audit',
     moduleName: 'publish',
@@ -89,13 +89,13 @@ const publishingMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Traceability records for publishing operations.',
     route: '/publishing/audit',
     icon: 'audit',
-  }),
-]);
+  },
+];
 
-const approvalTaskStates = Object.freeze(['OPEN', 'CLAIMED', 'ESCALATED']);
+const approvalTaskStates = ['OPEN', 'CLAIMED', 'ESCALATED'];
 
-const operatorPath = Object.freeze([
-  Object.freeze({
+const operatorPath = [
+  {
     eyebrow: 'Prepare',
     title: '1. Prepare setup',
     body: 'Initialize documentation or accelerator packages in Staged before public delivery.',
@@ -105,8 +105,8 @@ const operatorPath = Object.freeze([
     action: 'Open Setup',
     secondaryRoute: '/publishing/requests',
     secondaryAction: 'Review Requests',
-  }),
-  Object.freeze({
+  },
+  {
     eyebrow: 'Inspect',
     title: '2. Inspect request',
     body: 'Review the exact publication request, source version, target site, and dependency evidence.',
@@ -116,8 +116,8 @@ const operatorPath = Object.freeze([
     action: 'View Requests',
     secondaryRoute: '/publishing/manifests',
     secondaryAction: 'Open Manifests',
-  }),
-  Object.freeze({
+  },
+  {
     eyebrow: 'Govern',
     title: '3. Approve change',
     body: 'Use Process approval tasks for every operation that changes Online visibility.',
@@ -127,8 +127,8 @@ const operatorPath = Object.freeze([
     action: 'Review Approvals',
     secondaryRoute: '/publishing/audit',
     secondaryAction: 'Inspect Audit',
-  }),
-  Object.freeze({
+  },
+  {
     eyebrow: 'Verify',
     title: '4. Verify Online',
     body: 'Confirm Online pointers, manifests, receipts, and browser delivery after activation.',
@@ -138,499 +138,499 @@ const operatorPath = Object.freeze([
     action: 'Check Online',
     secondaryRoute: '/publishing/history',
     secondaryAction: 'View History',
-  }),
-]);
+  },
+] as const;
 
-const publishingEvidenceRooms = Object.freeze([
-  Object.freeze({
+const publishingEvidenceRooms = [
+  {
     title: 'Publication Requests',
     body: 'Start here when an accelerator, CMS pack, or content change has been prepared in Staged.',
     route: '/publishing/requests',
     action: 'Open requests',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Approval Queue',
     body: 'Use Process tasks to approve or reject anything that changes Online visibility.',
     route: '/process/tasks',
     action: 'Review approvals',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Staged-to-Online Operations',
     body: 'Inspect Online pointer movement and publication state before declaring the change live.',
     route: '/publishing/status',
     action: 'Check status',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Publication Manifests',
     body: 'Review generated payload evidence: source version, target site, dependencies, and prepared records.',
     route: '/publishing/manifests',
     action: 'Open manifests',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Publishing History',
     body: 'Confirm deployment receipts and previous Online movement when investigating what changed.',
     route: '/publishing/history',
     action: 'View history',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Publishing Audit',
     body: 'Use audit evidence when proving who requested, approved, rejected, retried, or recovered a change.',
     route: '/publishing/audit',
     action: 'Inspect audit',
-  }),
-]);
+  },
+] as const;
 
-const publishingReadinessGates = Object.freeze([
-  Object.freeze({
+const publishingReadinessGates = [
+  {
     title: 'Online readiness',
     body: 'Confirm target scope, active module or accelerator, generated manifest, and dependency health before approving Online movement.',
     route: '/publishing/status',
     action: 'Check readiness',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Staged health',
     body: 'Verify the Staged package can be imported repeatedly without duplicates, stale references, or direct Online writes.',
     route: '/publishing/manifests',
     action: 'Inspect manifests',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Conflict protection',
     body: 'Look for duplicate or concurrent requests, pending approvals, and incompatible target revisions before approval.',
     route: '/publishing/requests',
     action: 'Review requests',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Traceability',
     body: 'Every publish, reject, withdraw, retire, restore, or rollback must keep request, workflow, audit, reason, and browser evidence linked.',
     route: '/publishing/audit',
     action: 'Inspect trace',
-  }),
-]);
+  },
+] as const;
 
-const publicationSideEffectHooks = Object.freeze([
-  Object.freeze({
+const publicationSideEffectHooks = [
+  {
     title: 'Search index publication hook',
     body: 'Approved Online movement must enqueue the affected site, locale, catalog, page, product, or accelerator target for search projection refresh.',
     route: '/publishing/dependencies',
     action: 'Review dependency manifest',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Search reindex after publish',
     body: 'Operators need evidence that Online search was rebuilt or selectively refreshed after publication, with status visible before closure.',
     route: '/publishing/status',
     action: 'Check Online status',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Rollback reindex',
     body: 'Rollback or restore must trigger the same search invalidation path so storefront results return to the selected Online revision.',
     route: '/publishing/withdrawals-rollbacks',
     action: 'Review rollback path',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Publish failure recovery',
     body: 'Failures must show whether Online changed, whether search/media side effects ran, and which retry or compensation action is safe.',
     route: '/publishing/failures',
     action: 'Open recovery',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Search health evidence',
     body: 'Closure requires health evidence for index freshness, projection count, failed documents, and target channel verification.',
     route: '/publishing/audit',
     action: 'Inspect audit trail',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Media promotion readiness',
     body: 'Media assets referenced by CMS, products, categories, or campaigns must be promotable, rights-approved, and recoverable before Online approval.',
     route: '/media',
     action: 'Open Media',
-  }),
-]);
+  },
+] as const;
 
-const publishingOperationalMetricCards = Object.freeze([
-  Object.freeze({
+const publishingOperationalMetricCards = [
+  {
     title: 'Latency',
     signal: 'Request created to Online verified',
     detail:
       'Track preparation, approval wait, activation, side-effect completion, and browser verification time separately.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Failure rate',
     signal: 'Failed publications by target and reason',
     detail:
       'Separate validation failures, approval rejection, activation failure, search/media hook failure, and browser verification failure.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Queue age',
     signal: 'Oldest waiting approval or activation',
     detail:
       'Show stale requests before operators assume publishing is blocked by the backend or already live.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Retry pressure',
     signal: 'Retries and compensations by correlation id',
     detail:
       'High retry volume should point to recovery guidance, audit, and dependency health instead of repeated manual attempts.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Audit volume',
     signal: 'Events per request and per Online movement',
     detail:
       'Healthy publishing should leave enough audit detail to reconstruct requester, approver, decision, reason, and result.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Dependency health',
     signal: 'Blocking and warning dependencies',
     detail:
       'Surface unresolved CMS, media, localization, catalog, search, module, and accelerator dependencies before approval.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Module health correlation',
     signal: 'Publishing status against module availability',
     detail:
       'A request should show whether the owning module is UP, DEGRADED, unavailable, inactive, or missing from navigation.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Accelerator health correlation',
     signal: 'Setup package, approval, and Online target',
     detail:
       'Nexus, Agora, docs, and future accelerators should correlate setup status, publication status, and live verification.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Operator activity',
     signal: 'Creator, approver, retry, recovery, and viewer actions',
     detail:
       'Activity metrics help enterprise administrators see workload and access patterns without weakening role separation.',
-  }),
-]);
+  },
+] as const;
 
-const publishingDiagnosticSignals = Object.freeze([
-  Object.freeze({
+const publishingDiagnosticSignals = [
+  {
     title: 'Structured logs',
     detail:
       'Publication logs should include action, target, state transition, actor, request code, workflow reference, module, and outcome.',
     evidence: 'Log event contract',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Trace correlation IDs',
     detail:
       'Every import, validation, approval, activation, search hook, media hook, retry, and rollback should carry a shared trace id.',
     evidence: 'Trace id',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Request correlation IDs',
     detail:
       'Publication request code should connect manifests, Process tasks, Online pointers, history, audit, and browser evidence.',
     evidence: 'Request code',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Workflow correlation IDs',
     detail:
       'Workflow instance and task codes must remain visible across approval, rejection, escalation, retry, and recovery.',
     evidence: 'Workflow reference',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Import correlation IDs',
     detail:
       'Initializer and accelerator imports should link source package, import job, generated manifest, and publication request.',
     evidence: 'Import job',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Browser evidence registry',
     detail:
       'Final acceptance should record route, actor, timestamp, screenshot or run id, and observed result for every user journey.',
     evidence: 'Browser evidence',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Diagnostic export',
     detail:
       'Inspect the published page request. An authorized download includes publication, receipt and audit fingerprints, route and dependency counts and workflow linkage.',
     evidence: 'Export package',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Support bundle',
     detail:
       'A support bundle should combine diagnostics, safe redaction, topology, module health, accelerator health, and reproduction steps.',
     evidence: 'Support bundle',
-  }),
-]);
+  },
+] as const;
 
-const publishingSupportBundleItems = Object.freeze([
-  Object.freeze({
+const publishingSupportBundleItems = [
+  {
     title: 'Request and workflow',
     detail:
       'Publication request code, workflow instance, task code, actor, decision, reason, and current lifecycle state.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Scope and ownership',
     detail:
       'Tenant, enterprise, environment, site/profile, catalog, module, accelerator, and target Online runtime.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Import and manifest',
     detail:
       'Import job, release code, checksum, generated manifest, changed records, dependency warnings, and idempotency key.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Online movement',
     detail:
       'Pointer transition, deployment receipt, rollback candidate, activation result, failed step, and retry safety.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Safe redaction',
     detail:
       'No tokens, provider paths, passwords, internal storage keys, customer PII, or raw stack traces in exported evidence.',
-  }),
-]);
+  },
+] as const;
 
-const stagedOnlineComparisonRows = Object.freeze([
-  Object.freeze({
+const stagedOnlineComparisonRows = [
+  {
     area: 'CMS and documentation',
     staged: 'Draft pages, components, slots, docs packs, localization readiness',
     online: 'Published routes, rendered content, receipts, rollback revision',
-  }),
-  Object.freeze({
+  },
+  {
     area: 'Accelerators',
     staged:
       'Selected Nexus or Agora profile, required/core/project data, approval task',
     online: 'Live Nexus site or selected Agora storefront profile after verification',
-  }),
-  Object.freeze({
+  },
+  {
     area: 'Catalog and search',
     staged: 'Product/category/price/media readiness and search projection plan',
     online: 'Customer-visible product/search result and reindex evidence',
-  }),
-  Object.freeze({
+  },
+  {
     area: 'Media',
     staged: 'Referenced media, checksum, rights, provider readiness, retention',
     online: 'Deliverable asset reference without leaking storage path or secret',
-  }),
-  Object.freeze({
+  },
+  {
     area: 'Navigation',
     staged: 'Proposed group/link/content panel composition and source trace',
     online: 'Effective approved composition available to authenticated Axis users',
-  }),
-]);
+  },
+] as const;
 
-const publishingScopeIsolationCards = Object.freeze([
-  Object.freeze({
+const publishingScopeIsolationCards = [
+  {
     title: 'Tenant scope',
     detail:
       'Requests must declare tenant ownership and prevent Online movement from leaking across tenant boundaries.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Enterprise scope',
     detail:
       'Enterprise administrators need visibility across enterprise data while enterprise users remain constrained to their own enterprise.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Site and profile scope',
     detail:
       'Nexus, Agora, documentation, and future accelerators should publish only to the selected site, profile, storefront, or channel.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Environment scope',
     detail:
       'Staged, Online, Local, and future non-local targets must stay explicit so approvals do not accidentally cross runtime environments.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Rollback and import isolation',
     detail:
       'Rollback and import jobs should restore or prepare only the same scope that was approved, audited, and browser-verified.',
-  }),
-]);
+  },
+] as const;
 
-const publishingAccessRoles = Object.freeze([
-  Object.freeze({
+const publishingAccessRoles = [
+  {
     role: 'Super admin',
     scope: 'All enterprises and tenants',
     responsibility:
       'Emergency recovery, cross-enterprise support, release ownership, and production certification decisions.',
-  }),
-  Object.freeze({
+  },
+  {
     role: 'Enterprise admin',
     scope: 'Assigned enterprise only',
     responsibility:
       'Enterprise setup, module visibility, accelerator activation, user oversight, and publication governance.',
-  }),
-  Object.freeze({
+  },
+  {
     role: 'Creator',
     scope: 'Assigned enterprise, module, and content scope',
     responsibility:
       'Prepare data, validate dependencies, submit publication requests, and respond to rejection feedback.',
-  }),
-  Object.freeze({
+  },
+  {
     role: 'Approver',
     scope: 'Assigned enterprise and approval queue',
     responsibility:
       'Review impact, approve or reject publication, and preserve maker-checker separation from the creator.',
-  }),
-  Object.freeze({
+  },
+  {
     role: 'Product manager',
     scope: 'Product/catalog publishing scope',
     responsibility:
       'Own catalog readiness, product publication impact, sellability gates, and product-side rollback decisions.',
-  }),
-  Object.freeze({
+  },
+  {
     role: 'Content manager',
     scope: 'CMS, documentation, navigation, and accelerator content scope',
     responsibility:
       'Own content readiness, localization, page/component publication, and business-facing labels.',
-  }),
-  Object.freeze({
+  },
+  {
     role: 'DevOps',
     scope: 'Environment, provider, support, and recovery scope',
     responsibility:
       'Operate managed environments, provider diagnostics, support bundles, soak evidence, and rollback assistance.',
-  }),
-  Object.freeze({
+  },
+  {
     role: 'Viewer',
     scope: 'Read-only assigned enterprise scope',
     responsibility:
       'Inspect status, history, audit, evidence, and Online verification without mutating publication state.',
-  }),
-]);
+  },
+] as const;
 
-const publishingPermissionMatrix = Object.freeze([
-  Object.freeze({
+const publishingPermissionMatrix = [
+  {
     permission: 'publishing.request.view',
     label: 'View requests',
     creator: true,
     approver: true,
     enterpriseAdmin: true,
     viewer: true,
-  }),
-  Object.freeze({
+  },
+  {
     permission: 'publishing.request.create',
     label: 'Create/validate request',
     creator: true,
     approver: false,
     enterpriseAdmin: true,
     viewer: false,
-  }),
-  Object.freeze({
+  },
+  {
     permission: 'publishing.request.submit',
     label: 'Submit for approval',
     creator: true,
     approver: false,
     enterpriseAdmin: true,
     viewer: false,
-  }),
-  Object.freeze({
+  },
+  {
     permission: 'publishing.request.approve',
     label: 'Approve/reject',
     creator: false,
     approver: true,
     enterpriseAdmin: true,
     viewer: false,
-  }),
-  Object.freeze({
+  },
+  {
     permission: 'publishing.rollback.execute',
     label: 'Rollback/restore',
     creator: false,
     approver: true,
     enterpriseAdmin: true,
     viewer: false,
-  }),
-  Object.freeze({
+  },
+  {
     permission: 'publishing.module.activate',
     label: 'Activate module/accelerator',
     creator: false,
     approver: false,
     enterpriseAdmin: true,
     viewer: false,
-  }),
-]);
+  },
+] as const;
 
-const publishingActionVisibilityRules = Object.freeze([
-  Object.freeze({
+const publishingActionVisibilityRules = [
+  {
     title: 'Create and submit',
     detail:
       'Show to creators and enterprise admins only when the active module, target enterprise, environment, and dependency state allow a new request.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Approve and reject',
     detail:
       'Show to approvers and enterprise admins only for actionable Process tasks; enable decisions by tenant scope, task state, and explicit approval permission.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Rollback, restore, retire',
     detail:
       'Show only when an Online revision, impact preview, approval requirement, and audit target are available for the same tenant and enterprise scope.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Module or accelerator activation',
     detail:
       'Show to enterprise admins only when the module is registered, compatible, not protected from the operation, and required init/core data is ready.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Read-only evidence',
     detail:
       'Keep status, history, audit, manifests, and evidence visible to viewers when allowed, but remove mutation buttons instead of leaving risky dead actions.',
-  }),
-]);
+  },
+] as const;
 
-const publishingUxAssuranceCards = Object.freeze([
-  Object.freeze({
+const publishingUxAssuranceCards = [
+  {
     title: 'Responsive desktop journey',
     detail:
       'Desktop operators should see the full cockpit, side navigation, evidence rooms, metrics, diagnostics, and action links without hidden prerequisites.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Responsive tablet journey',
     detail:
       'Tablet layouts should keep cards readable, actions reachable, and publishing sequence understandable when columns collapse.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Responsive mobile journey',
     detail:
       'Mobile layouts should preserve the same journey order: prepare, inspect, approve, verify, recover, and record evidence.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Empty state',
     detail:
       'Empty requests, tasks, receipts, or pointers must explain why no data is present and where the operator should go next.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Loading state',
     detail:
       'Loading and partial data states should distinguish backend fetch progress from missing permissions or unavailable modules.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Error state',
     detail:
       'Errors should provide the failed evidence room, safe recovery path, and support bundle expectation without implying Online changed.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'No-permission state',
     detail:
       'No-permission messaging should explain the missing capability and preserve read-only evidence when the user is allowed to view it.',
-  }),
-]);
+  },
+] as const;
 
-const publishingApiAcceptanceCards = Object.freeze([
-  Object.freeze({
+const publishingApiAcceptanceCards = [
+  {
     title: 'API contract inventory',
     detail:
       'Inventory publication request, manifest, status, history, audit, dependency, workflow, import, search, media, and accelerator endpoints before final release.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Data migration dry-run',
     detail:
       'Dry-runs should prove imports, migration transforms, duplicate protection, rollback candidates, and version-zero assumptions before real Online movement.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Production readiness checklist',
     detail:
       'Release readiness must include topology, module activation, approval workflow, observability, browser journeys, rollback, security, and support evidence.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Final acceptance',
     detail:
       'The framework is accepted only when local journeys, backend authorities, product decisions, external gates, and release evidence are all explicitly closed.',
-  }),
-]);
+  },
+] as const;
 
-const canonicalPublicationStates = Object.freeze([
+const canonicalPublicationStates = [
   'DRAFT',
   'VALIDATING',
   'VALIDATED',
@@ -644,7 +644,7 @@ const canonicalPublicationStates = Object.freeze([
   'RETIRED',
   'RESTORED',
   'ROLLED_BACK',
-]);
+];
 
 function taskIsActionable(task: ProcessHumanTask): boolean {
   return (
@@ -655,6 +655,7 @@ function taskIsActionable(task: ProcessHumanTask): boolean {
   );
 }
 
+/** Show publication work and available review destinations. */
 export function PublishingDashboardRoutePage({
   accessToken,
   bootstrap,
@@ -720,9 +721,7 @@ export function PublishingDashboardRoutePage({
     processSummary.data &&
     (processSummary.data.pagination.hasNext ||
       processSummary.data.tasks.length !== processSummary.data.pagination.total);
-  const approvalTasks = Object.freeze(
-    (processSummary.data?.tasks ?? []).filter(taskIsActionable),
-  );
+  const approvalTasks = (processSummary.data?.tasks ?? []).filter(taskIsActionable);
 
   return (
     <WorkspaceContainer>

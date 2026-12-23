@@ -302,6 +302,7 @@ export function EnterpriseBusinessAccessPanel({
                               busy ||
                               disabled ||
                               Boolean(selected) ||
+                              !employee.reviewFingerprint ||
                               !workspace.businessAccess.businessAreas.length
                             }
                             onClick={() => {
@@ -480,7 +481,7 @@ export function EnterpriseBusinessAccessPanel({
             }
             onClick={() => {
               if (review) void confirm();
-              else if (selected && changes.length)
+              else if (selected?.employee.reviewFingerprint && changes.length)
                 setReview(
                   Object.freeze({
                     employeeCode: selected.employee.employeeCode,

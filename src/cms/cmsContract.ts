@@ -163,6 +163,7 @@ function parseComponents(
   );
 }
 
+/** Validate the page envelope and its component structure. */
 export function parseCmsResolvedPage(value: unknown): CmsResolvedPageContract {
   if (!isRecord(value)) {
     throw new Error('CMS response must be an object');

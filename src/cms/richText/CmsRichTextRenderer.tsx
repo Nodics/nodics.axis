@@ -232,6 +232,7 @@ function renderRichNode(node: CmsRichTextNode, key: string): ReactNode {
   return <Box key={key}>{renderInline(node.content, key)}</Box>;
 }
 
+/** Render the rich text supplied by a CMS component. */
 export function CmsRichTextRenderer({ component }: CmsComponentRendererProps) {
   const richText = normalizeCmsRichTextProperties(component.properties);
   return (
@@ -239,6 +240,7 @@ export function CmsRichTextRenderer({ component }: CmsComponentRendererProps) {
   );
 }
 
+/** Render a structured document using the supported block and inline types. */
 export function CmsRichTextDocumentRenderer({
   code,
   document,

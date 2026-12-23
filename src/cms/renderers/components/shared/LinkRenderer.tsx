@@ -4,6 +4,7 @@ import { Link as RouterLink } from 'react-router';
 import { stringProperty } from '../../shared/rendererProperties';
 import type { CmsComponentRendererProps } from '../../shared/rendererTypes';
 
+/** Render the destination and caption supplied by the CMS link component. */
 export function LinkRenderer({ component }: CmsComponentRendererProps) {
   const route = stringProperty(component, 'route');
   if (!route.startsWith('/') || route.startsWith('//')) {

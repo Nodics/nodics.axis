@@ -30,6 +30,7 @@ function confirmationKey(view: EmployeeSessionView): string {
   return view.key + ':logout:' + view.marker;
 }
 
+/** Identify the current employee session for screen lock comparisons. */
 export function currentEmployeeSessionMarker(
   key: string | undefined,
 ): string | null | undefined {

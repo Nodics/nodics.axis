@@ -176,7 +176,7 @@ export function listingPublicationRoute(
     return undefined;
   const process = row.publicationReferences.some((reference) => reference.processCode);
   const destinations = process
-    ? ['publishing-approval-tasks', 'publishing-requests']
+    ? ['process-tasks', 'publishing-requests']
     : ['publishing-requests'];
   for (const id of destinations) {
     const items = configuration.bootstrap.navigation.filter(
@@ -184,8 +184,8 @@ export function listingPublicationRoute(
         item.id === id &&
         ['UP', 'DEGRADED'].includes(item.availability) &&
         !['HIDDEN', 'DISABLED'].includes(item.featureState ?? 'ACTIVE') &&
-        (id === 'publishing-approval-tasks'
-          ? item.route === '/process/tasks'
+        (id === 'process-tasks'
+          ? item.moduleName === 'workflow' && item.route === '/process/tasks'
           : item.route === '/publishing/requests' &&
             item.workbenchTarget?.moduleName === 'publish' &&
             item.workbenchTarget.schemaName === 'publicationRequest'),

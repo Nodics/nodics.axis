@@ -315,3 +315,31 @@ Media administration and its dashboard bind discovery and operations to the same
 Media folder records and runtime intake policies are separate resources. The folder workspace reads configured source contexts before offering policy changes, uses actual policy values and holds updates for missing, denied or conflicting evidence. A saved folder record does not automatically enable uploads or change source-context configuration.
 
 Content group links open focused inventory for websites/catalogs, templates/layout, pages/routes, components/media bindings, navigation, visibility/experience rules or type/renderer contracts. Each view reads only its metric selection, shows a loading state while counts are pending and offers All content to return to the full workspace. Unknown fragments keep the complete overview.
+
+## Review service access
+
+In Service access, Publishing access and Workflow access, select the
+responsibility, Enterprise or published review to inspect. A read-only
+decision hides the change controls. Axis requires an explicit `canChange`
+from the selected owner. The owner checks authority again on submission.
+
+Runtime access shows which entries are required for startup. Check the optional
+entries before confirming enrollment. Axis reloads the responsibilities after
+enrollment. If a response is lost, refresh access before trying another change.
+An existing fixed grant can be withdrawn without adding it again. Sender
+choices exclude current grants. A single remaining choice still needs review.
+
+For Telegram and employee email, compare the saved decision with the provider
+selection. An inherited provider may be selected before any decision is saved.
+Selection cannot confirm delivery. Confirm a suggested reference only after
+checking it. Never enter a credential value. A presentation extension can
+relabel these states or group the rows. Keep the selected receiver, signed
+request, explicit edit capability and owner-supplied options unchanged.
+A published Workflow review can be inspected without loading the Enterprise
+directory.
+
+Service access shows only eligible receiver workspaces. Workflow checks service
+starts separately from Enterprise dispatch. Retry operators can see recovery
+availability without receiving the editor revision. In Carbon and Material
+Value, check the qualification and status separately for generation and use.
+Only editors receive change details. Refresh access after a change of user or Enterprise.

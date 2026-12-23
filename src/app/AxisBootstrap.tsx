@@ -13,6 +13,7 @@ type BootstrapState =
   | { readonly status: 'ready'; readonly config: AxisRuntimeConfig }
   | { readonly status: 'failed' };
 
+/** Connect the Axis application to its startup providers. */
 export function AxisBootstrap() {
   const [state, setState] = useState<BootstrapState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);

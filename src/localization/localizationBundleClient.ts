@@ -42,6 +42,7 @@ function parseBundle(value: unknown): AxisLocalizationBundle {
   });
 }
 
+/** Request the published language bundle for the selected locale. */
 export async function loadLocalizationBundle(
   endpoint: string,
   enterpriseCode: string,

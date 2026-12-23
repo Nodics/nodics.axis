@@ -23,6 +23,7 @@ export function fileImportRuntimeService(
   return dataOperationRuntimeService(source, moduleName, connections);
 }
 
+/** Collect the available destinations for file-based imports. */
 export function fileImportTargets(
   schemas: readonly WorkbenchSchema[],
   schemaConnections: readonly AxisModuleConnection[],
@@ -44,6 +45,7 @@ export function fileImportTargets(
   );
 }
 
+/** Resolve the backend destination for a selected file import target. */
 export function fileImportTargetDestination(target: FileImportTarget): string {
   return dataOperationTargetDestination(target);
 }

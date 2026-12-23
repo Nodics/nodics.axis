@@ -45,12 +45,13 @@ function cachedBundle(
   }
 }
 
+/** Coordinate language selection and loading of translated Axis copy. */
 export function useAxisLocalizationController(
   bootstrap: AxisPublicBootstrap | undefined,
   runtime: AxisRuntimeConfig,
 ): AxisLocalizationState {
   const supportedLocales = useMemo(
-    () => bootstrap?.uiComposition.supportedLocales ?? Object.freeze(['en']),
+    () => bootstrap?.uiComposition.supportedLocales ?? ['en'],
     [bootstrap],
   );
   const defaultLocale = bootstrap?.uiComposition.locale ?? 'en';
@@ -215,6 +216,7 @@ const AxisLocalizationContext = createContext<AxisLocalizationState>(
   DEFAULT_LOCALIZATION_STATE,
 );
 
+/** Supply localization state to the enclosed workspace. */
 export function AxisLocalizationBoundary({
   children,
   value,
@@ -228,6 +230,7 @@ export function AxisLocalizationBoundary({
   );
 }
 
+/** Read localization state within the Axis provider. */
 export function useAxisLocalization(): AxisLocalizationState {
   return useContext(AxisLocalizationContext);
 }

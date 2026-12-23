@@ -63,6 +63,7 @@ export const dashboardComponentGap = workspaceComponentGap;
 export const dashboardContentGap = workspaceContentGap;
 export const dashboardCardPadding = workspacePanelPadding;
 
+/** Identify the receiver connection used by a dashboard metric. */
 export function connectionKey(connections: readonly AxisModuleConnection[]): string {
   return connections
     .map(
@@ -73,6 +74,7 @@ export function connectionKey(connections: readonly AxisModuleConnection[]): str
     .join('|');
 }
 
+/** Select active connections for dashboard requests. */
 export function activeConnections(
   bootstrap: AxisAuthenticatedBootstrap,
 ): readonly AxisModuleConnection[] {
@@ -167,6 +169,7 @@ function metricPageSize(schema: WorkbenchSchema): number {
   return allowed ?? schema.queryCapabilities.defaultPageSize;
 }
 
+/** Read the value of a single configured metric. */
 export async function loadWorkbenchMetric(
   definition: WorkbenchMetricDefinition,
   schemas: readonly WorkbenchSchema[],
@@ -242,6 +245,7 @@ export async function loadWorkbenchMetric(
   }
 }
 
+/** Collect results for the requested workbench metrics. */
 export async function loadWorkbenchMetrics(
   connections: readonly AxisModuleConnection[],
   bootstrap: AxisAuthenticatedBootstrap,
@@ -325,6 +329,7 @@ export async function loadWorkbenchMetrics(
   return Object.freeze(metrics);
 }
 
+/** Index dashboard metric results by their identifiers. */
 export function metricsById(
   metrics: readonly WorkbenchMetric[] | undefined,
   definitions: readonly WorkbenchMetricDefinition[],
@@ -344,12 +349,14 @@ export function metricsById(
   );
 }
 
+/** Count the metrics whose values are ready for display. */
 export function totalReadyMetrics(
   metrics: readonly WorkbenchMetric[] | undefined,
 ): number {
   return (metrics ?? []).filter((metric) => metric.status === 'ready').length;
 }
 
+/** Sum available metric values for the dashboard. */
 export function totalMetricValue(
   metrics: readonly WorkbenchMetric[] | undefined,
 ): number {

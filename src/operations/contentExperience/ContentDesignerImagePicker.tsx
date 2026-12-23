@@ -18,6 +18,7 @@ interface Props {
   readonly onChoose: (code: string, altText: string) => void;
 }
 
+/** Select an existing Media image for a content component. */
 export function ContentDesignerImagePicker({
   cachePartition,
   connection,

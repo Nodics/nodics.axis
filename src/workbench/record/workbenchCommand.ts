@@ -7,6 +7,7 @@ export function rememberWorkbenchCommand(record: WorkbenchRecord, key: string): 
   commandKeys.set(record, key);
 }
 
+/** Build a command identifier for workbench writes. */
 export function workbenchCommandKey(record: WorkbenchRecord): string {
   let key = commandKeys.get(record);
   if (!key) {

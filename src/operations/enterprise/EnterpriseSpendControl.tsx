@@ -32,6 +32,7 @@ interface Props {
   disabled?: boolean;
   onHeldChange: (held: boolean) => void;
 }
+/** Display spend controls and submit changes for the selected Enterprise. */
 export function EnterpriseSpendControl(props: Props) {
   const connection = selectModuleConnection(
     props.configuration.bootstrap,

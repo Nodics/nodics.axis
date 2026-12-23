@@ -3,6 +3,7 @@ import { SetupAcceleratorsRoutePage } from '../../../../operations/setupAccelera
 import { stringProperty } from '../../shared/rendererProperties';
 import type { CmsComponentRendererProps } from '../../shared/rendererTypes';
 
+/** Mount the selected platform operation from its CMS component. */
 export function PlatformWorkspaceRenderer({
   component,
   actions,

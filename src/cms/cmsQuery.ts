@@ -10,6 +10,7 @@ export interface CmsPageQueryContext {
   readonly sessionGeneration?: number | undefined;
 }
 
+/** Build the query identity for a CMS page in the current context. */
 export function cmsPageQueryKey(context: CmsPageQueryContext) {
   if (
     context.access === 'authenticated' &&

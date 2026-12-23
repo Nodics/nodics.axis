@@ -4,6 +4,7 @@ import {
   type AxisNavigationItem,
 } from '../bootstrap/publicBootstrap';
 
+/** Check the authenticated bootstrap before displaying a workbench link. */
 export function canRenderWorkbenchNavigation(
   bootstrap: AxisAuthenticatedBootstrap,
   navigationItem: AxisNavigationItem,

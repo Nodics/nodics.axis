@@ -1,6 +1,7 @@
 import type { CmsComponentContract } from '../../cmsContract';
 import type { AxisHelpMetadata } from '../../../app/help/workspaceHelpModel';
 
+/** Read a string from component properties or return the supplied fallback. */
 export function stringProperty(
   component: CmsComponentContract,
   name: string,
@@ -14,6 +15,7 @@ export function stringProperty(
   return value;
 }
 
+/** Resolve a component asset property for use by its renderer. */
 export function assetPathProperty(
   component: CmsComponentContract,
   name: string,
@@ -35,6 +37,7 @@ export function assetPathProperty(
   return resolved;
 }
 
+/** Read a Boolean component value with a fallback for absent or invalid input. */
 export function booleanProperty(
   component: CmsComponentContract,
   name: string,
@@ -47,6 +50,7 @@ export function booleanProperty(
   return value;
 }
 
+/** Return the component’s array value or the configured fallback. */
 export function arrayProperty(
   component: CmsComponentContract,
   name: string,
@@ -59,6 +63,7 @@ export function arrayProperty(
   return value;
 }
 
+/** Extract optional workspace help metadata from a CMS component. */
 export function helpProperty(
   component: CmsComponentContract,
   name = 'help',

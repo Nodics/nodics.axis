@@ -112,6 +112,7 @@ function MetricCard({
   );
 }
 
+/** Group dashboard content with its section heading and actions. */
 export function DashboardSection({
   metrics,
   loading,

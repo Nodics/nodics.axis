@@ -427,6 +427,7 @@ function FilterGroupEditor({
   );
 }
 
+/** Build a record query using supported schema fields and operators. */
 export function SchemaQueryBuilder({
   capabilities,
   copy,

@@ -105,7 +105,7 @@ function schemaDetailFields(
         referenceDepth < Math.max(0, relationship.maximumDepth ?? 3);
       const references = relationshipCanOpen
         ? axisSchemaRelationshipReferences(rawValue, relationship)
-        : Object.freeze([]);
+        : [];
       // A declared structured value is data, not a relationship merely because
       // it is an object. Keep the full saved value inspectable without entering
       // Edit. React renders the serialization as text; no HTML or links execute.
@@ -151,6 +151,7 @@ function schemaDetailFields(
     });
 }
 
+/** Present a record through the fields declared by its schema. */
 export function AxisSchemaRecordDetail({
   actions,
   falseLabel = 'No',

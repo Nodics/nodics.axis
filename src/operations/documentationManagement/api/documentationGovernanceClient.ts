@@ -512,6 +512,7 @@ async function request(
   }
 }
 
+/** Resolve default destinations for the documentation governance client. */
 export function defaultDocumentationGovernanceRoutes(): DocumentationGovernanceRoutes {
   return Object.freeze({
     authoringModelRoute: '/documentation/governance/model',
@@ -523,6 +524,7 @@ export function defaultDocumentationGovernanceRoutes(): DocumentationGovernanceR
   });
 }
 
+/** Create a client for reviewed changes to documentation records. */
 export function createDocumentationGovernanceClient(
   connection: AxisModuleConnection,
   configuration: DocumentationGovernanceClientConfiguration,

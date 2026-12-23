@@ -44,6 +44,7 @@ const bootstrap = {
       id: 'publishing-requests',
       moduleName: 'publish',
       route: '/publishing/requests',
+      eligibleServers: ['content'],
       featureState: 'ACTIVE',
       availability: 'UP',
     },

@@ -63,60 +63,60 @@ interface StudioTabDefinition {
   readonly summary: string;
 }
 
-const tabs: readonly StudioTabDefinition[] = Object.freeze([
-  Object.freeze({
+const tabs: readonly StudioTabDefinition[] = [
+  {
     id: 'overview',
     label: 'Overview',
     route: '/content/experience-studio',
     icon: 'experience',
     summary: 'Understand targeted CMS experiences before editing records.',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'placements',
     label: 'Placements',
     route: '/content/experience-studio/placements',
     icon: 'target',
     summary: 'Manage page, slot, target, and component placement records.',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'preview',
     label: 'Preview',
     route: '/content/experience-studio/preview',
     icon: 'preview',
     summary: 'Resolve a staged journey exactly as Axis would inspect it.',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'index-status',
     label: 'Index Status',
     route: '/content/experience-studio/index-status',
     icon: 'search',
     summary: 'Inspect the projection state used by storefront delivery.',
-  }),
-]);
+  },
+];
 
-const journeyCards = Object.freeze([
-  Object.freeze({
+const journeyCards = [
+  {
     title: 'Collection journey',
     target: 'COLLECTION / your-collection',
     summary:
       'Show a targeted hero or carousel when a shopper lands from a curated collection.',
     example: '/shop?collection=your-collection&page=1&pageSize=10',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Brand journey',
     target: 'BRAND / your-brand',
     summary:
       'Use brand-specific banners, editorial blocks, or featured products while product search remains commerce-owned.',
     example: '/shop?brand=your-brand&page=1&pageSize=10',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Default fallback',
     target: 'DEFAULT / *',
     summary:
       'Keep storefront pages visually complete when no category, collection, or brand placement matches.',
     example: '/shop?page=1&pageSize=10',
-  }),
-]);
+  },
+] as const;
 
 function activeTabForPath(pathname: string): ExperienceStudioTab {
   if (pathname.includes('/placements')) return 'placements';

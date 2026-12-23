@@ -66,6 +66,7 @@ function loadNavigationRailWidth(storage: Storage): number {
     : axisTokens.spacing.shellRail;
 }
 
+/** Compose navigation, notifications and the active employee workspace. */
 export function AppShell({
   catalog,
   workspaceTools,
@@ -98,7 +99,7 @@ export function AppShell({
   const [notification, setNotification] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const navigationPreferenceLimits = useMemo(
-    () => Object.freeze({ recentItems: recentNavigationLimit }),
+    () => ({ recentItems: recentNavigationLimit }),
     [recentNavigationLimit],
   );
   const navigationPreferenceScope = useMemo(
@@ -164,11 +165,9 @@ export function AppShell({
   );
   const recentNavigationItems = useMemo(
     () =>
-      Object.freeze(
-        navigationPreferences.recents
-          .map((key) => navigationByKey.get(key))
-          .filter((item): item is ShellNavigationItem => item !== undefined),
-      ),
+      navigationPreferences.recents
+        .map((key) => navigationByKey.get(key))
+        .filter((item): item is ShellNavigationItem => item !== undefined),
     [navigationByKey, navigationPreferences.recents],
   );
   const groups = useMemo(() => {
@@ -182,9 +181,7 @@ export function AppShell({
         .map((key) => navigationByKey.get(key))
         .filter((item): item is ShellNavigationItem => item !== undefined)
         .map((item) => ({ ...item, depth: 0, hasChildren: false }));
-      return items.length === 0
-        ? undefined
-        : Object.freeze({ id, label, order, items: Object.freeze(items) });
+      return items.length === 0 ? undefined : { id, label, order, items: items };
     };
     const favourites = axisPresentationFeatures.favourites
       ? quickGroup('favourites', 'Favourites', 50, navigationPreferences.favourites)
@@ -198,12 +195,9 @@ export function AppShell({
         local: true,
       })) ?? []),
     ];
-    const mergedGroups = baseGroups.map((group) =>
-      group.id === 'workspace'
-        ? { ...group, items: Object.freeze(workspaceItems) }
-        : group,
+    return baseGroups.map((group) =>
+      group.id === 'workspace' ? { ...group, items: workspaceItems } : group,
     );
-    return Object.freeze(mergedGroups);
   }, [baseGroups, navigationByKey, navigationPreferences.favourites]);
   const assistant = useMemo(
     () =>

@@ -29,12 +29,12 @@ export interface CommerceProviderReadinessItem {
   readonly cutoverChecklist: readonly string[];
 }
 
-const labels: Readonly<Record<CommerceProviderDomain, string>> = Object.freeze({
+const labels: Readonly<Record<CommerceProviderDomain, string>> = {
   payment: 'Payment provider',
   carrier: 'Carrier provider',
   warehouse: 'Warehouse or inspection provider',
   pos: 'POS provider',
-});
+};
 
 const requiredControls: Readonly<Record<CommerceProviderDomain, readonly string[]>> =
   Object.freeze({

@@ -148,6 +148,7 @@ const BUSINESS_GROUPS: BusinessNavigationGroups = Object.freeze({
   },
 });
 
+/** Combine available routes with employee preferences for shell display. */
 export function composeShellNavigation(
   navigation: readonly AxisNavigationItem[],
 ): readonly ShellNavigationGroup[] {
@@ -285,10 +286,12 @@ function compactNavigationLabel(label: string): string {
   return label.replace(/\band\b/gi, '&');
 }
 
+/** Resolve the group key used to nest a navigation entry. */
 export function navigationParentKey(moduleName: string, id: string): string {
   return `${moduleName}:${id}`;
 }
 
+/** Describe whether the selected destination is available. */
 export function availabilityLabel(state: AxisModuleAvailability): string {
   switch (state) {
     case 'UP':

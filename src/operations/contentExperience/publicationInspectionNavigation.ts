@@ -20,6 +20,25 @@ export function publicationInspectionSource(
     : undefined;
 }
 
+/** Filter by the owner's current receiver projection before offering inspection or a direct handoff. */
+export function publicationSources(bootstrap: AxisAuthenticatedBootstrap) {
+  const entries = bootstrap.navigation.filter(
+    (item) =>
+      item.moduleName === 'publish' &&
+      item.route === '/publishing/requests' &&
+      ['UP', 'DEGRADED'].includes(item.availability) &&
+      ['ACTIVE', 'PREVIEW'].includes(item.featureState ?? 'ACTIVE'),
+  );
+  const servers = entries.length === 1 ? entries[0]?.eligibleServers : undefined;
+  return (bootstrap.moduleConnections.publish ?? []).filter(
+    (item) =>
+      item.moduleName === 'publish' &&
+      item.server &&
+      servers?.includes(item.server) &&
+      ['UP', 'DEGRADED'].includes(item.state),
+  );
+}
+
 /** A held submission can open its exact workspace even before a request code is known. */
 export function publicationWorkspaceSource(
   bootstrap: AxisAuthenticatedBootstrap,
@@ -31,7 +50,7 @@ export function publicationWorkspaceSource(
     !publishingDestination(bootstrap, '/publishing/requests')
   )
     return undefined;
-  const sources = (bootstrap.moduleConnections.publish ?? []).filter(
+  const sources = publicationSources(bootstrap).filter(
     (item) =>
       item.moduleName === 'publish' &&
       item.server === origin.server &&
@@ -99,6 +118,7 @@ export function publishingDestination(
       : 'publish';
     if (item.moduleName !== owner) return false;
   }
+  if (route === '/publishing/requests') return publicationSources(bootstrap).length > 0;
   const receiver = selectModuleConnection(bootstrap, item.moduleName);
   return receiver?.moduleName === item.moduleName;
 }

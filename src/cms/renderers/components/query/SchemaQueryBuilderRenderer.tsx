@@ -2,6 +2,7 @@ import { SchemaQueryBuilder } from '../../../../schema/query/SchemaQueryBuilder'
 import { stringProperty } from '../../shared/rendererProperties';
 import type { CmsComponentRendererProps } from '../../shared/rendererTypes';
 
+/** Render schema query controls inside the configured workspace slot. */
 export function SchemaQueryBuilderRenderer({
   component,
   actions,

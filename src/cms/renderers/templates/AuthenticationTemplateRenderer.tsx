@@ -15,6 +15,7 @@ export interface AuthenticationTemplateSlots {
   readonly legal: ReactNode;
 }
 
+/** Lay out sign-in and recovery components in the authentication template. */
 export function AuthenticationTemplateRenderer({
   showcaseBackgroundAsset,
   showcaseLogoAsset,

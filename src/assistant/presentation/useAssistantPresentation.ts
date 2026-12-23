@@ -27,6 +27,7 @@ export interface UseAssistantPresentationConfiguration {
   readonly stream?: AssistantStreamStarter | undefined;
 }
 
+/** Expose assistant presentation state and transitions to the workspace. */
 export function useAssistantPresentation(
   configuration: UseAssistantPresentationConfiguration,
 ) {

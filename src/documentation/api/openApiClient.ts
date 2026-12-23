@@ -257,6 +257,7 @@ function parseOpenApiReference(value: unknown): OpenApiReference {
   });
 }
 
+/** Create the client used to retrieve API definitions for the reader. */
 export function createOpenApiClient(
   options: OpenApiClientOptions,
   fetchImplementation: typeof fetch = fetch,

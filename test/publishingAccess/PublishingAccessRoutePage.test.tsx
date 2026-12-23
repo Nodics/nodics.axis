@@ -85,6 +85,35 @@ function workspace(publication: string, ambiguous = false) {
   );
 }
 
+it('shows the current publishing decision without change controls for an inspector', async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.method).toBe('GET');
+      const path = new URL(input instanceof Request ? input.url : input).pathname;
+      const result = path.endsWith('/enterprise-delegations')
+        ? ['shop']
+        : {
+            enterpriseCode: 'shop',
+            expectedCode: 'operation-' + 'a'.repeat(64),
+            canChange: false,
+            revision: 1,
+            enabled: true,
+          };
+      return Promise.resolve(
+        new Response(JSON.stringify({ code: 'SUC_PUB_00000', result })),
+      );
+    }),
+  );
+  workspace('STAGED');
+  await user.click(await screen.findByRole('combobox', { name: 'Enterprise' }));
+  await user.click(await screen.findByRole('option', { name: 'shop' }));
+  await screen.findByText('Service access is allowed.');
+  expect(screen.queryByLabelText('Reason for changing access')).toBeNull();
+  expect(screen.queryByText('Suspend service access')).toBeNull();
+});
+
 for (const role of ['OPERATIONAL', 'STAGED'])
   it(
     'uses the selected ' + role + ' receiver and reconciles an interrupted suspension',
@@ -114,6 +143,7 @@ for (const role of ['OPERATIONAL', 'STAGED'])
             : {
                 enterpriseCode: 'shop',
                 expectedCode,
+                canChange: true,
                 revision: changes.length,
                 enabled: changes.length === 1,
               };

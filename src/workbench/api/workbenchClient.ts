@@ -435,6 +435,7 @@ function generatedRequest(
   });
 }
 
+/** Discover generated record capabilities for the chosen connection. */
 export async function loadGeneratedSchemaCapabilities(
   connection: AxisModuleConnection,
   schema: Pick<WorkbenchSchema, 'schemaName' | 'apiOperations'>,
@@ -461,6 +462,7 @@ export async function loadGeneratedSchemaCapabilities(
   });
 }
 
+/** Read records matching the selected schema query. */
 export async function loadWorkbenchRecords(
   connection: AxisModuleConnection,
   schema: WorkbenchSchema,
@@ -487,6 +489,7 @@ export async function loadWorkbenchRecords(
   );
 }
 
+/** Submit a new record to the selected schema owner. */
 export async function createWorkbenchRecord(
   connection: AxisModuleConnection,
   schema: WorkbenchSchema,
@@ -531,6 +534,7 @@ export async function createWorkbenchRecord(
   return mutationRecord(schema, result);
 }
 
+/** Send changes for an existing record to its owner. */
 export async function updateWorkbenchRecord(
   connection: AxisModuleConnection,
   schema: WorkbenchSchema,
@@ -574,6 +578,7 @@ export async function updateWorkbenchRecord(
   return saved;
 }
 
+/** Request deletion of a selected record through the schema owner. */
 export async function deleteWorkbenchRecord(
   connection: AxisModuleConnection,
   schema: WorkbenchSchema,
@@ -633,6 +638,7 @@ function recordIdentity(
   return Object.freeze(result);
 }
 
+/** Retrieve relationship impact before confirming a deletion. */
 export async function previewWorkbenchDeleteImpact(
   connection: AxisModuleConnection,
   schema: WorkbenchSchema,
@@ -655,6 +661,7 @@ export async function previewWorkbenchDeleteImpact(
   );
 }
 
+/** Submit the selected record identifiers for bulk deletion. */
 export async function bulkDeleteWorkbenchRecords(
   connection: AxisModuleConnection,
   schema: WorkbenchSchema,
@@ -691,6 +698,7 @@ export async function bulkDeleteWorkbenchRecords(
   confirmRemoval(envelopeResult(result, 'SUC_DEL_00000'), distinct.size);
 }
 
+/** Request an available lifecycle transition for a record. */
 export async function executeWorkbenchLifecycleAction(
   connection: AxisModuleConnection,
   schema: WorkbenchSchema,
@@ -749,6 +757,7 @@ export async function executeWorkbenchLifecycleAction(
   );
 }
 
+/** Run the selected aggregation against the current record scope. */
 export async function executeWorkbenchAggregate(
   connection: AxisModuleConnection,
   schema: WorkbenchSchema,

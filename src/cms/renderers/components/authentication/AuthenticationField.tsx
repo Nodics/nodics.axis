@@ -21,6 +21,7 @@ interface AuthenticationFieldProps {
   readonly type?: 'password' | 'text';
 }
 
+/** Render an authentication input with its label and validation feedback. */
 export function AuthenticationField({
   autoComplete,
   id,

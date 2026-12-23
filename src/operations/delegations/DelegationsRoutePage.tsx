@@ -108,13 +108,51 @@ type Decision =
   | string
   | Record<string, string | string[] | number | Record<string, string>>;
 type Proposal =
+  | { action: string; effect: string; paused: boolean }
   | { action: string; add: true; target?: string; version?: number }
   | { action: string; withdraw: string };
-type Result = { grants: { id: string; entry: Decision }[]; revision: number };
+type Result = {
+  canChange: boolean;
+  canParticipate?: boolean;
+  canAdd?: boolean;
+  options?: string[];
+  refreshActions?: boolean;
+  grants: { id: string; entry: Decision; paused?: boolean; canWithdraw?: boolean }[];
+  revision: number;
+};
+/** Confirm only the exact activity and direction returned by the owner. */
+function mayReview(current: Result | undefined, proposal: Proposal) {
+  if ('effect' in proposal)
+    return (
+      current?.canParticipate === true &&
+      current.canChange === false &&
+      current.grants.some(
+        (row) => row.id === proposal.effect && row.paused === !proposal.paused,
+      )
+    );
+  if (current?.canChange !== true || current.canParticipate === true) return false;
+  if ('withdraw' in proposal)
+    return current.grants.some(
+      (row) => row.id === proposal.withdraw && row.canWithdraw !== false,
+    );
+  return (
+    current.canAdd !== false &&
+    (!current.options ||
+      (!!proposal.target && current.options.includes(proposal.target)))
+  );
+}
+
 const describe = (entry: Decision) =>
   typeof entry === 'string'
     ? entry
     : [
+        entry.requirement === 'startup'
+          ? 'Required for startup'
+          : entry.requirement === 'standard'
+            ? 'Optional integration'
+            : undefined,
+        entry.moduleName,
+        entry.permission,
         entry.actionKey,
         ...(typeof entry.targetAuthority === 'object' &&
         !Array.isArray(entry.targetAuthority)
@@ -185,6 +223,7 @@ function Settings({
   const preview = useMutation({
     retry: false,
     mutationFn: async (proposal: Proposal) => {
+      if (!mayReview(current, proposal)) throw Error('Check access first.');
       const response = await send<{ preview: string; selected: Decision[] }>(proposal);
       if (
         !/^[a-f0-9]{64}$/.test(response?.preview) ||
@@ -199,7 +238,13 @@ function Settings({
     retry: false,
     mutationFn: async () => {
       const review = preview.data;
-      if (!review || !choice) throw Error('Review the change');
+      if (
+        !review ||
+        !choice ||
+        review.proposal.action !== choice.id ||
+        !mayReview(current, review.proposal)
+      )
+        throw Error('Review the change');
       const result = await send<Result>({
         ...review.proposal,
         preview: review.preview,
@@ -213,9 +258,16 @@ function Settings({
         throw Error('Missing receipt');
       return result;
     },
-    onSuccess: () => {
+    onSuccess: async (result) => {
       preview.reset();
       setReason('');
+      setTarget('');
+      if (result.refreshActions === true) {
+        // Enrollment replaces the startup action. Never repeat the change on a failed reload.
+        setChoice(undefined);
+        load.reset();
+        await listing.refetch();
+      }
     },
   });
   const busy = load.isPending || preview.isPending || save.isPending;
@@ -232,6 +284,9 @@ function Settings({
     if (next) load.mutate(next.id);
   };
   const current = save.data ?? load.data;
+  const options = current?.options ?? choice?.options;
+  const single = current?.options?.length === 1 ? current.options[0] : undefined;
+  const selectedTarget = single ?? target.trim();
   const review = preview.data;
   if (listing.isError)
     return (
@@ -261,6 +316,11 @@ function Settings({
             </MenuItem>
           ))}
         </TextField>
+        {!choice && save.isSuccess && save.data.refreshActions && (
+          <Alert severity="success">
+            Access updated. Choose a responsibility to review it.
+          </Alert>
+        )}
         {choice && (
           <Button disabled={busy} onClick={() => select(choice)}>
             Refresh access
@@ -278,87 +338,134 @@ function Settings({
           Array.isArray(current?.grants) && (
             <>
               {save.isSuccess && !review && (
-                <Alert severity="success">Access updated.</Alert>
+                <Alert severity="success">
+                  {current.canParticipate
+                    ? 'Participation updated.'
+                    : 'Access updated.'}
+                </Alert>
               )}
               <Typography variant="h6">
-                Current access, including related responsibilities
+                {current.canParticipate ? 'Your Enterprise' : 'Current access'}
               </Typography>
+              {current.canParticipate && (
+                <Typography>
+                  Pause or resume an approved activity for your Enterprise. Service
+                  access stays unchanged.
+                </Typography>
+              )}
               {!current.grants.length && <Typography>No access granted.</Typography>}
               {current.grants.map((row) => (
                 <Stack key={row.id} spacing={1}>
                   <Typography sx={{ overflowWrap: 'anywhere' }}>
                     {describe(row.entry)}
                   </Typography>
-                  <Button
-                    disabled={!!review}
-                    onClick={() =>
-                      preview.mutate({ action: choice.id, withdraw: row.id })
-                    }
-                  >
-                    Review withdrawal
-                  </Button>
+                  {row.paused === true && (
+                    <Typography>Paused for this Enterprise</Typography>
+                  )}
+                  {current.canParticipate === true &&
+                    current.canChange === false &&
+                    typeof row.paused === 'boolean' && (
+                      <Button
+                        disabled={!!review}
+                        onClick={() =>
+                          preview.mutate({
+                            action: choice.id,
+                            effect: row.id,
+                            paused: !row.paused,
+                          })
+                        }
+                      >
+                        {row.paused ? 'Review resumption' : 'Review pause'}
+                      </Button>
+                    )}
+                  {row.canWithdraw === false && (
+                    <Typography>Required for startup</Typography>
+                  )}
+                  {current.canChange === true &&
+                    !current.canParticipate &&
+                    row.canWithdraw !== false && (
+                      <Button
+                        disabled={!!review}
+                        onClick={() =>
+                          preview.mutate({ action: choice.id, withdraw: row.id })
+                        }
+                      >
+                        Review withdrawal
+                      </Button>
+                    )}
                 </Stack>
               ))}
-              {!review && (
-                <>
-                  {choice.field &&
-                    (choice.options ? (
-                      choice.options.length ? (
+              {current.canChange === true &&
+                !current.canParticipate &&
+                !review &&
+                current.canAdd !== false &&
+                options?.length !== 0 && (
+                  <>
+                    {choice.field &&
+                      (single ? (
+                        <Typography>
+                          {choice.field} · {single}
+                        </Typography>
+                      ) : options ? (
                         <TextField
                           select
                           label={choice.field}
                           value={target}
                           onChange={(e) => setTarget(e.target.value)}
                         >
-                          {choice.options.map((value) => (
+                          {options.map((value) => (
                             <MenuItem key={value} value={value}>
                               {value}
                             </MenuItem>
                           ))}
                         </TextField>
                       ) : (
-                        <Alert severity="info">
-                          No eligible targets are available.
-                        </Alert>
-                      )
-                    ) : (
+                        <TextField
+                          label={choice.field}
+                          value={target}
+                          onChange={(e) => setTarget(e.target.value)}
+                        />
+                      ))}
+                    {choice.versioned && (
                       <TextField
-                        label={choice.field}
-                        value={target}
-                        onChange={(e) => setTarget(e.target.value)}
+                        label="Workflow version"
+                        value={version}
+                        onChange={(e) => setVersion(e.target.value)}
                       />
-                    ))}
-                  {choice.versioned && (
-                    <TextField
-                      label="Workflow version"
-                      value={version}
-                      onChange={(e) => setVersion(e.target.value)}
-                    />
-                  )}
-                  <Button
-                    disabled={
-                      (!!choice.field && !target.trim()) ||
-                      (choice.versioned &&
-                        (!/^[1-9][0-9]*$/.test(version) ||
-                          !Number.isSafeInteger(Number(version))))
-                    }
-                    onClick={() =>
-                      preview.mutate({
-                        action: choice.id,
-                        add: true,
-                        ...(choice.field ? { target: target.trim() } : {}),
-                        ...(choice.versioned ? { version: Number(version) } : {}),
-                      })
-                    }
-                  >
-                    Review new access
-                  </Button>
-                </>
+                    )}
+                    <Button
+                      disabled={
+                        (!!choice.field && !selectedTarget) ||
+                        (choice.versioned &&
+                          (!/^[1-9][0-9]*$/.test(version) ||
+                            !Number.isSafeInteger(Number(version))))
+                      }
+                      onClick={() =>
+                        preview.mutate({
+                          action: choice.id,
+                          add: true,
+                          ...(choice.field ? { target: selectedTarget } : {}),
+                          ...(choice.versioned ? { version: Number(version) } : {}),
+                        })
+                      }
+                    >
+                      Review new access
+                    </Button>
+                  </>
+                )}
+              {current.canChange === true && !review && options?.length === 0 && (
+                <Typography>No additional targets are available.</Typography>
               )}
-              {review && (
+              {review && mayReview(current, review.proposal) && (
                 <>
                   <Typography variant="h6">
-                    {'withdraw' in review.proposal ? 'Withdraw access' : 'Grant access'}
+                    {'effect' in review.proposal
+                      ? review.proposal.paused
+                        ? 'Pause activity'
+                        : 'Resume activity'
+                      : 'withdraw' in review.proposal
+                        ? 'Withdraw access'
+                        : 'Grant access'}
                   </Typography>
                   {review.selected.map((entry) => (
                     <Typography key={describe(entry)}>{describe(entry)}</Typography>

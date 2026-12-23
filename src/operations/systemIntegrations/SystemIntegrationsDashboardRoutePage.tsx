@@ -332,7 +332,7 @@ async function loadSchemaDashboardData(
     const key = `${schema.moduleName}:${schema.schemaName}`;
     if (!uniqueSchemas.has(key)) uniqueSchemas.set(key, schema);
   });
-  const schemas = Object.freeze([...uniqueSchemas.values()]);
+  const schemas = [...uniqueSchemas.values()];
   const moduleCounts = new Map<string, number>();
   schemas.forEach((schema) => {
     moduleCounts.set(schema.moduleName, (moduleCounts.get(schema.moduleName) ?? 0) + 1);
@@ -368,6 +368,7 @@ async function loadSchemaDashboardData(
   });
 }
 
+/** Present available integrations and their reported operational state. */
 export function SystemIntegrationsDashboardRoutePage({
   accessToken,
   bootstrap,

@@ -39,6 +39,7 @@ const guidance = (schemaName: string | undefined) => {
   return 'Use the backend-authorized lifecycle actions for this workspace. Axis presents policy and evidence but does not coordinate delivery owners or providers.';
 };
 
+/** Present notification operations within the available employee scope. */
 export function NotificationManagementRoutePage(
   props: NotificationManagementRoutePageProps,
 ) {

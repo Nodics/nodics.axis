@@ -7,6 +7,7 @@ import {
 } from '../templates/DocumentationArticleTemplateRenderer';
 import { renderComponentCollection } from './renderComponentCollection';
 
+/** Resolve article and navigation slots for the documentation page. */
 export function DocumentationArticlePageRenderer({
   page,
   actions,

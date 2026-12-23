@@ -74,10 +74,12 @@ function boundedKeys(value: unknown, limit: number): readonly string[] {
   );
 }
 
+/** Compute a stable preference key for a navigation destination. */
 export function navigationItemKey(moduleName: string, id: string): string {
   return `${moduleName}:${id}`;
 }
 
+/** Read saved navigation choices for the active preference scope. */
 export function loadNavigationPreferences(
   scope: NavigationPreferenceScope | undefined,
   storage: Pick<Storage, 'getItem'> = window.localStorage,
@@ -104,6 +106,7 @@ export function loadNavigationPreferences(
   }
 }
 
+/** Write the current navigation choices to the supplied storage. */
 export function saveNavigationPreferences(
   preferences: NavigationPreferences,
   scope: NavigationPreferenceScope | undefined,
@@ -128,6 +131,7 @@ export function saveNavigationPreferences(
   }
 }
 
+/** Return preferences with the chosen destination added to or removed from favorites. */
 export function toggleNavigationFavourite(
   preferences: NavigationPreferences,
   key: string,
@@ -143,6 +147,7 @@ export function toggleNavigationFavourite(
   });
 }
 
+/** Update recent destinations for a visit without duplicating the same entry. */
 export function recordRecentNavigation(
   preferences: NavigationPreferences,
   key: string,

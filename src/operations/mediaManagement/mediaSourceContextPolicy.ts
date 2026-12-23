@@ -94,7 +94,7 @@ const mediaSourceContextDescriptors: readonly MediaSourceContextDescriptor[] =
     }),
   ]);
 
-const formatLabelByCode: Readonly<Record<string, string>> = Object.freeze({
+const formatLabelByCode: Readonly<Record<string, string>> = {
   contentImage: 'Content image',
   exportFile: 'Export file',
   importFile: 'Import file',
@@ -103,7 +103,7 @@ const formatLabelByCode: Readonly<Record<string, string>> = Object.freeze({
   productImage: 'Product image',
   thumbnail: 'Thumbnail',
   utilityFile: 'Utility file',
-});
+};
 
 const mediaSourceContextBySourceType: Readonly<
   Record<string, MediaSourceContextDescriptor>
@@ -149,6 +149,7 @@ function backendContextForSourceType(
   );
 }
 
+/** Collect folder policies from the available upload contexts. */
 export function folderUploadPoliciesFromContexts(
   contexts: readonly MediaSourceContext[],
 ): readonly MediaFolderUploadPolicy[] {
@@ -185,6 +186,7 @@ function normalizedPolicyCode(value: string): string {
   return value.trim().toLowerCase();
 }
 
+/** Read the source type associated with a Media context. */
 export function mediaSourceType(
   folderCode: string,
   contexts?: readonly MediaSourceContext[],
@@ -212,6 +214,7 @@ export function mediaSourceType(
   return humanize(normalized);
 }
 
+/** List the source types represented by the available contexts. */
 export function mediaSourceTypesForContexts(
   contexts?: readonly MediaSourceContext[],
 ): readonly string[] {
@@ -219,6 +222,7 @@ export function mediaSourceTypesForContexts(
   return Object.freeze(contexts.map(contextSourceType));
 }
 
+/** Determine which folders support the selected source type. */
 export function folderCodesForSourceType(
   sourceType: string,
   contexts?: readonly MediaSourceContext[],
@@ -228,6 +232,7 @@ export function folderCodesForSourceType(
   return fallbackContextForSourceType(sourceType)?.folderCodes ?? [];
 }
 
+/** Resolve the preferred policy among the available upload choices. */
 export function selectPreferredUploadPolicy(
   policies: readonly MediaFolderUploadPolicy[],
   sourceType: string,
@@ -254,6 +259,7 @@ export function selectPreferredUploadPolicy(
   );
 }
 
+/** Filter upload choices to source types supporting manual input. */
 export function manualUploadSourceTypesForPolicies(
   policies: readonly MediaFolderUploadPolicy[],
   contexts?: readonly MediaSourceContext[],
@@ -280,12 +286,14 @@ export function manualUploadSourceTypesForPolicies(
   );
 }
 
+/** Return the display label for a Media format. */
 export function mediaFormatLabel(formatCode: string): string {
   const normalized = formatCode.trim();
   if (!normalized || normalized === '—') return 'Unassigned format';
   return formatLabelByCode[normalized] ?? humanize(normalized);
 }
 
+/** Choose the initial format for the selected source type. */
 export function defaultFormatForSourceType(
   sourceType: string,
   folderCode: string,
@@ -304,6 +312,7 @@ export function defaultFormatForSourceType(
   );
 }
 
+/** Resolve the module associated with an upload source. */
 export function moduleForSourceType(
   sourceType: string,
   contexts?: readonly MediaSourceContext[],
@@ -314,6 +323,7 @@ export function moduleForSourceType(
   );
 }
 
+/** Resolve the schema associated with an upload source. */
 export function schemaForSourceType(
   sourceType: string,
   contexts?: readonly MediaSourceContext[],
@@ -324,6 +334,7 @@ export function schemaForSourceType(
   );
 }
 
+/** Check whether the selected source requires a target record. */
 export function targetRequiredForSourceType(
   sourceType: string,
   contexts?: readonly MediaSourceContext[],
@@ -331,6 +342,7 @@ export function targetRequiredForSourceType(
   return backendContextForSourceType(contexts, sourceType)?.targetRequired === true;
 }
 
+/** Describe where an upload for this source type will be stored. */
 export function sourceTypeStorageRouteLabel(
   sourceType: string,
   contexts?: readonly MediaSourceContext[],
@@ -342,6 +354,7 @@ export function sourceTypeStorageRouteLabel(
   );
 }
 
+/** Explain the intended use of an upload for this source type. */
 export function sourceTypeUploadPurpose(
   sourceType: string,
   contexts?: readonly MediaSourceContext[],

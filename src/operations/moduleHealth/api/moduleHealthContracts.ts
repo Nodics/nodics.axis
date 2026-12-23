@@ -119,6 +119,7 @@ function parseAvailability(
   });
 }
 
+/** Validate the health report list and pagination data. */
 export function parseModuleHealthPage(value: unknown) {
   const data = record(value, 'Module health list');
   if (!Array.isArray(data.items)) throw new Error('Module health items must be a list');
@@ -153,6 +154,7 @@ export function parseModuleHealthPage(value: unknown) {
   };
 }
 
+/** Decode one module’s health observations for the detail view. */
 export function parseModuleHealthDetail(value: unknown): ModuleHealthDetail {
   const data = record(value, 'Module health detail');
   const moduleName = text(data.moduleName, 'Module health detail module name');

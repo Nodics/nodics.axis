@@ -11,13 +11,14 @@ import {
 } from '../../shared/rendererProperties';
 import type { CmsComponentRendererProps } from '../../shared/rendererTypes';
 
-const placeholderActions = Object.freeze([
+const placeholderActions = [
   { label: 'Review approvals', icon: 'tasks', route: '/process/tasks' },
   { label: 'Create content', icon: 'content' },
   { label: 'Run scheduled job', icon: 'automation' },
   { label: 'Browse schemas', icon: 'module' },
-]);
+];
 
+/** Render the workspace actions contributed to the dashboard. */
 export function DashboardActionsRenderer({
   component,
   actions,

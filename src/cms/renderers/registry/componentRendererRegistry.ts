@@ -115,6 +115,7 @@ export const COMPONENT_RENDERER_REGISTRY = Object.freeze({
 
 export type ComponentRendererKey = keyof typeof COMPONENT_RENDERER_REGISTRY;
 
+/** Look up the registered component implementation by its renderer key. */
 export function getComponentRenderer(
   renderer: string,
 ): ComponentType<CmsComponentRendererProps> | undefined {

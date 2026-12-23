@@ -38,6 +38,7 @@ export function publicationCommandAvailable(
     ].every((value) => typeof value === 'string' && Boolean(value.trim()))
   );
 }
+/** Compare publication sources before reusing the current selection. */
 export function samePublicationSource(
   left: PublicationInspection,
   right: PublicationInspection,

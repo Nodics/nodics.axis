@@ -112,8 +112,8 @@ function CronJobExecutionSummary({ job }: { readonly job: CronJobDefinition }) {
   );
 }
 
-const cronMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
-  Object.freeze({
+const cronMetrics: readonly WorkbenchMetricDefinition[] = [
+  {
     id: 'cron-jobs',
     label: 'Cron jobs',
     moduleName: 'cronjob',
@@ -122,8 +122,8 @@ const cronMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
       'Persisted job definitions owned by the Cron module and executed by the active automation runtime.',
     route: '/cron/jobs',
     icon: 'cronjob',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'cron-job-logs',
     label: 'Job logs',
     moduleName: 'cronjob',
@@ -131,8 +131,8 @@ const cronMetrics: readonly WorkbenchMetricDefinition[] = Object.freeze([
     description: 'Execution evidence and operational history for scheduled jobs.',
     route: '/cron/logs',
     icon: 'history',
-  }),
-]);
+  },
+];
 const cronJobsQueryKey = 'cron-jobs';
 
 function expressionOf(job: CronJobDefinition): string {

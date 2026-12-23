@@ -161,6 +161,7 @@ function parseResolvedComponent(value: unknown): WcmsExperienceResolvedComponent
   });
 }
 
+/** Decode the resolved experience before presenting it in Axis. */
 export function parseWcmsExperienceResolveResult(
   value: unknown,
 ): WcmsExperienceResolveResult {
@@ -203,6 +204,7 @@ export function parseWcmsExperienceResolveResult(
   });
 }
 
+/** Read indexing progress and availability from the WCMS response. */
 export function parseWcmsExperienceIndexStatus(
   value: unknown,
 ): WcmsExperienceIndexStatus {
@@ -278,6 +280,7 @@ async function wcmsExperienceRequest(
   }
 }
 
+/** Request a preview of the selected experience without publishing it. */
 export async function previewWcmsExperience(
   connection: AxisModuleConnection,
   configuration: WcmsExperienceClientConfiguration,
@@ -295,6 +298,7 @@ export async function previewWcmsExperience(
   );
 }
 
+/** Read the current indexing status from the experience owner. */
 export async function loadWcmsExperienceIndexStatus(
   connection: AxisModuleConnection,
   configuration: WcmsExperienceClientConfiguration,

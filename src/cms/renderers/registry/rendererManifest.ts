@@ -148,6 +148,7 @@ export const CMS_RENDERER_MANIFEST = Object.freeze({
 
 export type CmsRendererKey = keyof typeof CMS_RENDERER_MANIFEST;
 
+/** Check renderer registration before attempting to render a CMS contribution. */
 export function isRendererSupported(
   renderer: string,
   kind: CmsRendererKind,

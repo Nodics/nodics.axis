@@ -2,6 +2,7 @@ import { TextField } from '@mui/material';
 
 import type { WorkbenchFieldProps } from '../WorkbenchFieldProps';
 
+/** Collect numeric input and pass edits to the workbench form. */
 export function NumberFieldRenderer({
   error,
   field,

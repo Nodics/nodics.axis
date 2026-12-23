@@ -92,6 +92,7 @@ const owner = 'system';
 const schemaPath = (schemaCode: string) =>
   '/config/runtime/schema/' + encodeURIComponent(schemaCode);
 
+/** List the setting definitions available for governed runtime changes. */
 export async function loadRuntimeConfigurationSchemas(
   configuration: RuntimeConfigurationClientConfiguration,
 ) {
@@ -99,6 +100,7 @@ export async function loadRuntimeConfigurationSchemas(
   return parseRuntimeConfigurationSchemas(result);
 }
 
+/** Read effective settings for the selected runtime scope. */
 export async function loadRuntimeConfigurationEffective(
   configuration: RuntimeConfigurationClientConfiguration,
   schemaCode: string,
@@ -111,6 +113,7 @@ export async function loadRuntimeConfigurationEffective(
   return parseRuntimeConfigurationEffective(result, schemaCode);
 }
 
+/** Check proposed changes without applying them. */
 export function validateRuntimeConfigurationUpdate(
   configuration: RuntimeConfigurationClientConfiguration,
   schemaCode: string,
@@ -124,6 +127,7 @@ export function validateRuntimeConfigurationUpdate(
   );
 }
 
+/** Submit the proposed configuration change to the runtime owner. */
 export function saveRuntimeConfigurationUpdate(
   configuration: RuntimeConfigurationClientConfiguration,
   schemaCode: string,

@@ -4,6 +4,7 @@ import type { WorkbenchRecord } from '../../../../workbench/api/workbenchContrac
 import { formatBytes, humanize, numberValue, textValue } from '../../mediaRecordValues';
 import { formatRetentionDays } from './mediaFolderDetails';
 
+/** Show the impact reported for a proposed folder policy change. */
 export function MediaFolderPolicyImpactPanel(props: {
   readonly record: WorkbenchRecord;
 }) {

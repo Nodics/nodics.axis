@@ -2,7 +2,7 @@ import { isOwnerResponse } from '../runtime/ownerResponse';
 import { observeEmployeeSessionResponse } from '../auth/employeeSessionEvents';
 import { parseCmsResolvedPage, type CmsResolvedPageContract } from './cmsContract';
 
-const CMS_ERROR_MESSAGES: Readonly<Record<string, string>> = Object.freeze({
+const CMS_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ERR_CMS_00087:
     'The requested CMS route is not available for this Site. Install or update the owning content pack, then try again.',
   ERR_CMS_00088:
@@ -13,7 +13,7 @@ const CMS_ERROR_MESSAGES: Readonly<Record<string, string>> = Object.freeze({
     'This page is waiting for published content. Try again later or ask your workspace administrator to check publication and delivery in the Content workspace.',
   ERR_CMS_00089:
     'The CMS page template is not available. Install or update the owning content pack, then try again.',
-});
+};
 
 export interface ResolveCmsPageInput {
   readonly cmsBaseUrl: string;
@@ -74,6 +74,7 @@ async function cmsFailure(response: Response): Promise<Error> {
   return new Error(`CMS page delivery returned HTTP ${String(response.status)}`);
 }
 
+/** Request the current CMS page from its configured receiver. */
 export async function resolveCmsPage(
   input: ResolveCmsPageInput,
   fetchImplementation: typeof fetch = fetch,

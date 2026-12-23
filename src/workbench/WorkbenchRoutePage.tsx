@@ -137,6 +137,7 @@ interface OpenedReferenceRecord {
   readonly schema: WorkbenchSchema;
 }
 
+/** Resolve the workbench destination and coordinate record operations. */
 export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
   const location = useLocation();
   const [selectedSchema, setSelectedSchema] = useState<WorkbenchSchema>();
@@ -783,7 +784,7 @@ export function WorkbenchRoutePage(props: WorkbenchRoutePageProps) {
     const timeout = globalThis.setTimeout(() => {
       consumedDeepLinkKey.current = undefined;
       setSelectedSchema(undefined);
-      setSelectedRecordKeys(Object.freeze([]));
+      setSelectedRecordKeys([]);
     }, 0);
     return () => globalThis.clearTimeout(timeout);
   }, [deepLinkTarget, props.routeSchema, schemas.isLoading]);

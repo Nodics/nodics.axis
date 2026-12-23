@@ -11,6 +11,7 @@ interface AssistantToolActivityCardProps {
   readonly failedLabel: string;
 }
 
+/** Present tool progress and results for a conversation turn. */
 export function AssistantToolActivityCard({
   activity,
   title,

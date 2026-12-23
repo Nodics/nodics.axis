@@ -1,5 +1,6 @@
 import type { WorkbenchRecord } from '../../workbench/api/workbenchContracts';
 
+/** Convert a metadata value into a readable display string. */
 export function displayValue(value: unknown): string {
   if (typeof value === 'string' && value.trim()) return value.trim();
   if (typeof value === 'number' && Number.isFinite(value)) return String(value);
@@ -20,10 +21,12 @@ export function displayValue(value: unknown): string {
   return '—';
 }
 
+/** Extract a text value for use in Media controls. */
 export function textValue(record: WorkbenchRecord | undefined, key: string): string {
   return displayValue(record?.[key]);
 }
 
+/** Read a numeric metadata value for display. */
 export function numberValue(
   record: WorkbenchRecord | undefined,
   key: string,
@@ -32,6 +35,7 @@ export function numberValue(
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
+/** Express an asset size in human-readable units. */
 export function formatBytes(value: number | undefined): string {
   if (value === undefined) return '—';
   if (value < 1024) return `${value} B`;
@@ -39,6 +43,7 @@ export function formatBytes(value: number | undefined): string {
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Turn a technical Media identifier into a display label. */
 export function humanize(value: string): string {
   return value
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
@@ -46,6 +51,7 @@ export function humanize(value: string): string {
     .replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
+/** Summarize a referenced record using its name or code. */
 export function recordNameOrCodeSummary(record: WorkbenchRecord): string {
   const name = textValue(record, 'name');
   if (name !== '—') return name;

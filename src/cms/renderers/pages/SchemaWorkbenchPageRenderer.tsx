@@ -7,6 +7,7 @@ import {
 } from '../templates/SchemaWorkbenchTemplateRenderer';
 import { renderComponentCollection } from './renderComponentCollection';
 
+/** Render the workbench page with its schema-driven components. */
 export function SchemaWorkbenchPageRenderer({
   page,
   actions,

@@ -28,6 +28,7 @@ const iconSx = {
   fontSize: 26,
 } as const;
 
+/** Offer previously visited destinations from the supplied history. */
 export function RecentPagesMenu({ items, onNavigate }: RecentPagesMenuProps) {
   const { format: workflowText, locale } = useAxisLocalization();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);

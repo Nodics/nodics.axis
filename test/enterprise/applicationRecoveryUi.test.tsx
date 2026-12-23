@@ -46,6 +46,8 @@ const application = {
   status: 'AWAITING_REVIEW',
   reviewStatus: 'STARTED',
   notificationStatus: 'NOT_REQUESTED',
+  mayRetryReview: true,
+  mayRetryNotification: false,
   canRetireReview: false,
   reviewRetirementAttempts: [
     {
@@ -117,6 +119,17 @@ it('requires fresh inspection after an unconfirmed retirement without repeating 
   ).toBeNull();
   expect(vi.mocked(invokeOperationalOwner)).toHaveBeenCalledTimes(2);
 });
+it('keeps visible review history read-only when retry authority is absent', async () => {
+  vi.mocked(invokeOperationalOwner).mockResolvedValueOnce({
+    ...recovery,
+    application: { ...application, mayRetryReview: false },
+  });
+  await inspect();
+  await screen.findByText(application.notificationStatus);
+  expect(screen.queryByRole('button', { name: /RETRY_/ })).toBeNull();
+  expect(vi.mocked(invokeOperationalOwner)).toHaveBeenCalledTimes(1);
+});
+
 it('rejects duplicate or malformed attempt selectors without enabling recovery', async () => {
   vi.mocked(invokeOperationalOwner).mockResolvedValueOnce({
     ...recovery,

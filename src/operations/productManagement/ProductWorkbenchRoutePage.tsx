@@ -15,6 +15,7 @@ import {
   type ProductAdministrativeCapability,
 } from './productAdministrativeClient';
 
+/** Coordinate product authoring and the actions offered by Product. */
 export function ProductWorkbenchRoutePage(props: WorkbenchRoutePageProps) {
   if (
     props.routeSchema?.moduleName !== 'product' ||

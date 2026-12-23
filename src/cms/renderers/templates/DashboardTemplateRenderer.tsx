@@ -17,6 +17,7 @@ interface DashboardTemplateRendererProps {
   readonly slots: DashboardTemplateSlots;
 }
 
+/** Arrange dashboard regions and their assigned components. */
 export function DashboardTemplateRenderer({
   page,
   slots,

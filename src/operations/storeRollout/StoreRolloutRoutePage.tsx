@@ -42,6 +42,7 @@ const queryPolicy = {
   refetchOnReconnect: false,
 } as const;
 
+/** Present exact Store rollout selections and the available owner decisions. */
 export function StoreRolloutRoutePage({
   accessToken,
   sessionGeneration,

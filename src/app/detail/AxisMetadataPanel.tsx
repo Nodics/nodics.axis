@@ -18,6 +18,7 @@ export interface AxisMetadataPanelProps {
   readonly title?: ReactNode | undefined;
 }
 
+/** Present the metadata supplied for the current workspace. */
 export function AxisMetadataPanel({
   actions,
   children,

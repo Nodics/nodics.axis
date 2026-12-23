@@ -97,6 +97,7 @@ const originalRequirements = ['REWARDS', 'CERTIFICATES', 'BOTH'] as const;
 export const couponRequirements = [...originalRequirements, 'PAYMENT'] as const;
 type RequirementType = (typeof couponRequirements)[number];
 
+/** Determine whether the offer requires certificates for acquisition. */
 export function requiresCertificates(type: string) {
   return type === 'CERTIFICATES' || type === 'BOTH';
 }

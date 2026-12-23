@@ -1463,6 +1463,7 @@ async function invoke(
   }
 }
 
+/** Bind guided initialization and status requests to the chosen application receiver. */
 export function createApplicationInitializationClient(
   options: ApplicationInitializationClientOptions,
   fetchImplementation: typeof fetch = fetch,

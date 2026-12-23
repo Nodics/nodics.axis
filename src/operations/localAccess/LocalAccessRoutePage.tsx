@@ -22,13 +22,24 @@ import {
   type OperationalOwnerConfiguration,
 } from '../shared/operationalOwnerClient';
 
+/** Selection describes routing only. Credentials and provider readiness stay with Communication. */
+const transportLabel = {
+  SELECTED: 'Provider selected',
+  UNSELECTED: 'No provider selected',
+  DISABLED: 'Delivery disabled',
+  SANDBOX: 'Sandbox only',
+  UNAVAILABLE: 'Provider unavailable',
+};
 type Decision = {
-  expectedCode: string;
+  delivery?: { inherited: boolean; transport: keyof typeof transportLabel };
+  participation?: boolean;
   enterpriseCode: string;
-  revision: number;
   selection: string | null;
   enabled: boolean;
-};
+} & (
+  | { canChange: boolean; expectedCode: string; revision: number }
+  | { canChange: false; expectedCode?: never; revision?: never }
+);
 const valid = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,191}$/.test(value);
 /** Never select a different server when the registered receiver becomes unavailable. */
@@ -169,6 +180,7 @@ function Settings({
   const command = useMutation({
     retry: false,
     mutationFn: async (current?: Decision) => {
+      if (current && current.canChange !== true) throw Error('Check access again.');
       const selection =
         telegram && !current?.enabled ? reference.trim() : current?.selection;
       const path =
@@ -196,19 +208,35 @@ function Settings({
         body,
         body ? 'POST' : 'GET',
       );
+      const reader =
+        (kind === 'carbon' || kind === 'material') && row?.canChange === false;
       if (
         row?.enterpriseCode !== (wallet ? beneficiary : config.enterpriseCode) ||
-        typeof row.expectedCode !== 'string' ||
-        !/^operation-[a-f0-9]{64}$/.test(row.expectedCode) ||
-        !Number.isSafeInteger(row.revision) ||
-        row.revision < 0 ||
+        typeof row.canChange !== 'boolean' ||
+        (reader
+          ? Object.hasOwn(row, 'expectedCode') || Object.hasOwn(row, 'revision')
+          : typeof row.expectedCode !== 'string' ||
+            !/^operation-[a-f0-9]{64}$/.test(row.expectedCode) ||
+            typeof row.revision !== 'number' ||
+            !Number.isSafeInteger(row.revision) ||
+            row.revision < 0) ||
         typeof row.enabled !== 'boolean' ||
+        (delivery &&
+          (!row.delivery ||
+            typeof row.delivery.inherited !== 'boolean' ||
+            !Object.hasOwn(transportLabel, row.delivery.transport) ||
+            (row.delivery.inherited && (row.enabled || row.revision !== 0)) ||
+            (telegram &&
+              row.selection !== null &&
+              (typeof row.selection !== 'string' ||
+                !/^[A-Za-z][A-Za-z0-9._-]{0,127}$/.test(row.selection))))) ||
         (wallet || engagement
           ? row.selection !== null
           : !(telegram && !row.enabled && row.selection === null) &&
             !valid(row.selection)) ||
         (current &&
-          (row.revision !== current.revision + 1 ||
+          (!row.canChange ||
+            row.revision !== current.revision + 1 ||
             row.expectedCode !== current.expectedCode ||
             row.enabled === current.enabled ||
             row.selection !== selection))
@@ -234,7 +262,7 @@ function Settings({
           {delivery
             ? 'Choose an outbound channel. Sender permissions are managed separately.'
             : engagement
-              ? 'Manage this audience for the selected receiver. Individual requests still require their usual permissions.'
+              ? 'Check who can use this service. Each person still needs permission for their own activity.'
               : wallet
                 ? 'Choose who can receive test credits. This does not open a wallet or change a balance.'
                 : 'Generating simulated results and using them are separate choices. Changes apply to this local workspace.'}
@@ -285,37 +313,83 @@ function Settings({
         {current && (
           <>
             <Alert severity="info">
-              {current.enabled ? 'Enabled' : 'Disabled'}
-              {current.selection
-                ? (delivery ? ' · ' : ' · Qualification ') + current.selection
-                : ' · ' + current.enterpriseCode}
+              {delivery && current.delivery ? (
+                <>
+                  {current.delivery.inherited
+                    ? 'Inherited from deployment'
+                    : current.enabled
+                      ? 'Approved for delivery'
+                      : 'Approval withdrawn'}
+                  {' · '}
+                  {transportLabel[current.delivery.transport]}
+                  {current.selection &&
+                    !current.delivery.inherited &&
+                    ' · ' + current.selection}
+                </>
+              ) : (
+                <>
+                  {current.enabled ? 'Enabled' : 'Disabled'}
+                  {current.selection
+                    ? ' · Qualification ' + current.selection
+                    : ' · ' + current.enterpriseCode}
+                </>
+              )}
             </Alert>
-            {telegram && !current.enabled && (
-              <TextField
-                label="Credential reference"
-                helperText="Enter the configured reference name. Never paste a bot token."
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-              />
+            {delivery && (
+              <Typography>
+                This decision affects the whole tenant. Provider selection does not
+                confirm delivery or credential readiness.
+              </Typography>
             )}
-            <TextField
-              label="Reason for change"
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-            />
-            <Button
-              variant="contained"
-              disabled={
-                (telegram &&
-                  !current.enabled &&
-                  !/^[A-Za-z][A-Za-z0-9._-]{0,127}$/.test(reference.trim())) ||
-                !reason.trim() ||
-                reason.trim().length > 1000
-              }
-              onClick={() => command.mutate(current)}
-            >
-              {current.enabled ? 'Withdraw access' : 'Enable access'}
-            </Button>
+            {engagement && (
+              <Typography>
+                {current.participation
+                  ? current.canChange
+                    ? 'This change affects only your Enterprise.'
+                    : 'This service is unavailable for your Enterprise while shared access is off.'
+                  : 'This change affects every Enterprise using this service in the current tenant.'}
+              </Typography>
+            )}
+            {current.canChange === true && (
+              <>
+                {telegram && !current.enabled && (
+                  <TextField
+                    label="Credential reference"
+                    helperText="Confirm the configured reference name. Never paste a bot token."
+                    value={reference}
+                    onChange={(e) => setReference(e.target.value)}
+                  />
+                )}
+                <TextField
+                  label="Reason for change"
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+                <Button
+                  variant="contained"
+                  disabled={
+                    (telegram &&
+                      !current.enabled &&
+                      !/^[A-Za-z][A-Za-z0-9._-]{0,127}$/.test(reference.trim())) ||
+                    !reason.trim() ||
+                    reason.trim().length > 1000
+                  }
+                  onClick={() => command.mutate(current)}
+                >
+                  {current.participation && engagement
+                    ? current.enabled
+                      ? 'Pause for this Enterprise'
+                      : 'Resume for this Enterprise'
+                    : current.enabled
+                      ? 'Withdraw access'
+                      : delivery &&
+                          current.delivery?.inherited &&
+                          current.delivery.transport === 'SELECTED'
+                        ? 'Record approval'
+                        : 'Enable access'}
+                </Button>
+              </>
+            )}
           </>
         )}
       </Stack>

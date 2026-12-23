@@ -338,6 +338,7 @@ async function requestInitialization(
   }
 }
 
+/** Read the current Axis initialization status without starting setup. */
 export function loadAxisInitializationStatus(
   backofficeBaseUrl: string,
   accessToken: string,
@@ -353,6 +354,7 @@ export function loadAxisInitializationStatus(
   );
 }
 
+/** Request Axis initialization from the owning backend. */
 export function initiateAxisInitialization(
   backofficeBaseUrl: string,
   accessToken: string,

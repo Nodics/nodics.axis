@@ -5,6 +5,7 @@ export interface AxisSort {
   readonly direction: AxisSortDirection;
 }
 
+/** Compare sort selections by their effective fields and directions. */
 export function sameAxisSort(
   left: AxisSort | undefined,
   right: AxisSort | undefined,
@@ -14,6 +15,7 @@ export function sameAxisSort(
   );
 }
 
+/** Derive the sort override for the next column interaction. */
 export function nextAxisSortOverride(
   currentOverride: AxisSort | undefined,
   field: string,

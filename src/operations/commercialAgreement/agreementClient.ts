@@ -396,6 +396,7 @@ export function parseAgreementWorkspace(
   if (result.limits.pageSize > result.limits.maximumPageSize) invalid();
   return result;
 }
+/** Load agreement records for the selected operational owner. */
 export async function loadAgreementWorkspace(
   configuration: AgreementConfiguration,
   enterpriseCode: string,

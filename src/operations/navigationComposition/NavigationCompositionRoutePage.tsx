@@ -41,33 +41,33 @@ interface NavigationCompositionRoutePageProps {
   readonly runtime: AxisRuntimeConfig;
 }
 
-const compositionGovernanceLayers = Object.freeze([
-  Object.freeze({
+const compositionGovernanceLayers = [
+  {
     title: 'Module defaults',
     detail:
       'Owning backend modules publish safe defaults for groups, routes, labels, permissions, help, and workbench targets.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Project override',
     detail:
       'Customer projects can add groups such as Business Reports or Financial Reports without changing Axis source.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Enterprise override',
     detail:
       'Enterprise admins can rename, reorder, or hide allowed entries inside their approved enterprise scope.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Persona projection',
     detail:
       'BackOffice resolves tenant, enterprise, role, permission, module activation, and environment visibility.',
-  }),
-  Object.freeze({
+  },
+  {
     title: 'Axis rendering',
     detail:
       'Axis renders the effective composition and owns only responsive behavior, search, collapse, fallback, and safe presentation.',
-  }),
-]);
+  },
+] as const;
 
 function ownerLabel(item: AxisNavigationItem): string {
   return item.routeOwner
@@ -110,6 +110,7 @@ function contributionOwner(item: AxisNavigationItem): string {
   );
 }
 
+/** Present the navigation composition editor for this workspace. */
 export function NavigationCompositionRoutePage(
   props: NavigationCompositionRoutePageProps,
 ) {

@@ -23,6 +23,7 @@ function fixture(
     pending?: boolean;
     disabled?: boolean;
     changedFingerprint?: boolean;
+    readOnly?: boolean;
   } = {},
 ) {
   let complete: ((value: Response) => void) | undefined;
@@ -45,8 +46,9 @@ function fixture(
           ...workspace,
           employees: workspace.employees.map((employee) => ({
             ...employee,
-            reviewFingerprint:
-              inspections > 1 && options.changedFingerprint
+            reviewFingerprint: options.readOnly
+              ? undefined
+              : inspections > 1 && options.changedFingerprint
                 ? 'b'.repeat(64)
                 : employee.reviewFingerprint,
           })),
@@ -89,6 +91,14 @@ async function choose(
   await user.click(screen.getByRole('combobox', { name: `${area}: Access level` }));
   await user.click(screen.getByRole('option', { name: value }));
 }
+
+it('shows a read-only employee without offering a change when Profile omits its fingerprint', async () => {
+  const task = fixture({ readOnly: true });
+  expect(
+    await screen.findByRole('button', { name: 'alex@example.test: Access level' }),
+  ).toBeDisabled();
+  expect(task.mutations()).toHaveLength(0);
+});
 
 it('reviews one employee and batches only changed areas while preserving advanced authority visibly', async () => {
   const task = fixture();

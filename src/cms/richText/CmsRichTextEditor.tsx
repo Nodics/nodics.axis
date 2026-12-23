@@ -96,6 +96,7 @@ function commandButton(
   );
 }
 
+/** Edit the structured document and report changes to the authoring form. */
 export function CmsRichTextEditor({
   label,
   onChange,

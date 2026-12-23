@@ -7,6 +7,7 @@ import {
 } from '../templates/DashboardTemplateRenderer';
 import { renderComponentCollection } from './renderComponentCollection';
 
+/** Assemble dashboard sections from the active page definition. */
 export function DashboardPageRenderer({ page, actions }: CmsPagePresentationProps) {
   if (page.templateContract.renderer !== 'axis.template.dashboard') {
     throw new Error(

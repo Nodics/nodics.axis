@@ -26,6 +26,7 @@ interface AssistantKnowledgeStatusProps {
   readonly onRefresh: (sourceCode: string) => Promise<void>;
 }
 
+/** Show the retrieval availability reported by the Knowledge owner. */
 export function AssistantKnowledgeStatus(props: AssistantKnowledgeStatusProps) {
   if (props.loading) {
     return (

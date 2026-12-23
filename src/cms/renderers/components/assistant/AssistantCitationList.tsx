@@ -16,6 +16,7 @@ interface AssistantCitationListProps {
   readonly emptyLabel: string;
 }
 
+/** Present source citations for a completed assistant response. */
 export function AssistantCitationList(props: AssistantCitationListProps) {
   return (
     <Paper component="section" variant="outlined" sx={{ p: 2 }}>

@@ -572,6 +572,7 @@ function buildBusinessReleasePacks(
     );
 }
 
+/** Present release selection, preflight results and installation controls. */
 export function DataReleaseWorkbench(props: DataReleaseWorkbenchProps) {
   const selectionDisabled =
     props.operationIsPending || !props.catalogueIsSuccess || !props.connectionAvailable;

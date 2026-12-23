@@ -2,6 +2,7 @@ import { TextField } from '@mui/material';
 
 import type { WorkbenchFieldProps } from '../WorkbenchFieldProps';
 
+/** Edit a text field according to its declared constraints. */
 export function StringFieldRenderer({
   error,
   field,

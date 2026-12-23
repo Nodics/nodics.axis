@@ -14,6 +14,7 @@ interface AssistantWorkspaceTemplateRendererProps {
   readonly slots: AssistantWorkspaceTemplateSlots;
 }
 
+/** Lay out the conversation workspace inside the assistant template. */
 export function AssistantWorkspaceTemplateRenderer({
   page,
   slots,

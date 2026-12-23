@@ -34,43 +34,43 @@ interface AxisInitializationWorkspaceProps {
   readonly onLogout: () => void;
 }
 
-const setupWizardSteps = Object.freeze([
-  Object.freeze({
+const setupWizardSteps = [
+  {
     id: 'bootstrap-access',
     number: 1,
     title: 'Bootstrap access',
     summary: 'Temporary recovery login',
     body: 'Use the temporary recovery login only until the first governed admin and enterprise context are ready.',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'import-baseline',
     number: 2,
     title: 'Import baseline',
     summary: 'Staged baseline release',
     body: 'Import Axis CMS baseline, documentation templates, and required init/core data into Staged preparation.',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'review-impact',
     number: 3,
     title: 'Review impact',
     summary: 'Checksum and entity review',
     body: 'Inspect release checksum, entity counts, validation status, target site, catalog, and workflow reference.',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'approve-online',
     number: 4,
     title: 'Approve Online',
     summary: 'Authorized reviewer decision',
     body: 'Approve through the governed Process task; rejection keeps Online unchanged and visible in audit.',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'verify-live-axis',
     number: 5,
     title: 'Verify live Axis',
     summary: 'Confirm Online workspace',
     body: 'Refresh status, confirm Online state, and continue to Setup & Accelerators for Nexus, Agora, and docs packs.',
-  }),
-]);
+  },
+] as const;
 
 /** Renders the bundled recovery workspace until the CMS-driven Axis site has an Online receipt. */
 export function AxisInitializationWorkspace(props: AxisInitializationWorkspaceProps) {

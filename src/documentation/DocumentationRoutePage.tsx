@@ -80,24 +80,24 @@ const documentationSecondaryActionButtonSx = {
   },
 } as const;
 
-const documentationLifecycleSteps = Object.freeze([
-  Object.freeze({
+const documentationLifecycleSteps = [
+  {
     title: '1. Import to Staged',
     body: 'Install or update backend-owned content templates and documentation data from the content pack.',
-  }),
-  Object.freeze({
+  },
+  {
     title: '2. Submit for approval',
     body: 'Create the governed publication request. Online documentation must not change before approval.',
-  }),
-  Object.freeze({
+  },
+  {
     title: '3. Approve and publish',
     body: 'Use Process approval and nPublish to move the approved documentation release Online.',
-  }),
-  Object.freeze({
+  },
+  {
     title: '4. Verify Online',
     body: 'Open the documentation route in the browser, then inspect Publishing status, history, and audit.',
-  }),
-]);
+  },
+] as const;
 
 function documentationPublicationReadinessLabel(
   readiness: DocumentationPublicationReadiness | undefined,

@@ -124,7 +124,7 @@ function schemaFieldColumn(
       const references =
         relationship && referenceClick
           ? axisSchemaRelationshipReferences(value, relationship)
-          : Object.freeze([]);
+          : [];
       if (relationship && referenceClick && references.length > 0) {
         return (
           <AxisSchemaReferenceValues
@@ -155,6 +155,7 @@ function validColumnKeys(
   return (keys ?? []).filter((key) => availableKeys.has(key));
 }
 
+/** Adapt schema-defined fields and records to the shared data listing. */
 export function AxisSchemaDataListing({
   ariaLabel,
   schema,

@@ -108,6 +108,7 @@ export function resolveImportHistoryHandoff(
   return routes.length === 1 ? handoff.route : undefined;
 }
 
+/** Choose the connection used to retrieve import receipts. */
 export function importHistoryConnection(
   bootstrap: AxisAuthenticatedBootstrap,
   instanceId: string,

@@ -27,6 +27,7 @@ export async function listEnterprises(
 }
 
 export interface Delegation {
+  canChange: boolean;
   enterpriseCode: string;
   enabled: boolean;
   revision: number;
@@ -40,7 +41,11 @@ export async function accessDecision(
   change?: { current: Delegation; reason: string },
   signal?: AbortSignal,
 ): Promise<Delegation> {
-  if (!code(enterprise) || (change && change.current.enterpriseCode !== enterprise))
+  if (
+    !code(enterprise) ||
+    (change &&
+      (!change.current.canChange || change.current.enterpriseCode !== enterprise))
+  )
     throw new Error('Check the selected Enterprise.');
   const body = change
     ? {
@@ -73,5 +78,11 @@ export async function accessDecision(
         revision !== body.expectedRevision + 1))
   )
     throw new Error('Publishing access could not be confirmed.');
-  return { enterpriseCode, enabled, revision, expectedCode };
+  return {
+    enterpriseCode,
+    enabled,
+    revision,
+    expectedCode,
+    canChange: result.canChange === true,
+  };
 }

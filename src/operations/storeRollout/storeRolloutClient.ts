@@ -33,6 +33,7 @@ function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) invalid();
   return value as Record<string, unknown>;
 }
+/** Reject unsupported characters and oversized rollout identifiers. */
 export function validCode(v: unknown): v is string {
   return typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,191}$/.test(v);
 }
@@ -49,6 +50,7 @@ const base = '/delivery-policies';
 function route(owner: RolloutOwner) {
   return base + '/' + encodeURIComponent(code(owner.ownerModule));
 }
+/** Load the publication owners available for rollout management. */
 export async function listOwners(
   c: Config,
   signal?: AbortSignal,
@@ -77,6 +79,7 @@ export async function listOwners(
   unique(items.map((item) => item.ownerModule));
   return items;
 }
+/** List the Stores available to the selected rollout owner. */
 export async function listStores(
   c: Config,
   owner: RolloutOwner,
@@ -171,6 +174,7 @@ function policy(raw: unknown, c: Config, owner: RolloutOwner): Rollout {
     stores,
   };
 }
+/** Retrieve the current rollout decision for the selected Store. */
 export async function readRollout(
   c: Config,
   owner: RolloutOwner,
@@ -186,6 +190,7 @@ export async function readRollout(
   );
   return raw === null ? null : policy(raw, c, owner);
 }
+/** Submit the requested rollout change to the publication owner. */
 export async function saveRollout(
   c: Config,
   owner: RolloutOwner,

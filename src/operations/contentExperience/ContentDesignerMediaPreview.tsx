@@ -15,6 +15,7 @@ interface Props {
   readonly altText?: string | undefined;
 }
 
+/** Preview the selected media reference in the content designer. */
 export function ContentDesignerMediaPreview({
   cachePartition,
   connection,

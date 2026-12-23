@@ -32,6 +32,7 @@ interface AssistantRoutePageProps {
   readonly site: string;
 }
 
+/** Present the assistant within the current employee workspace. */
 export function AssistantRoutePage(props: AssistantRoutePageProps) {
   return (
     <ScopedAssistantRoutePage

@@ -122,6 +122,7 @@ function positiveBoundary(
   return value;
 }
 
+/** Bind conversation and knowledge operations to the configured assistant transport. */
 export function createAssistantClient(
   configuration: AssistantClientConfiguration,
   fetchImplementation: typeof fetch = fetch,

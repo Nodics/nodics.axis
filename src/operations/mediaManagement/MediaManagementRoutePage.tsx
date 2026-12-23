@@ -125,13 +125,13 @@ export interface MediaDetailPresentation {
 
 type MediaRecordCrudMode = 'create' | 'delete' | 'edit' | 'none';
 
-const defaultMediaDetailSections: readonly MediaDetailSection[] = Object.freeze([
+const defaultMediaDetailSections: readonly MediaDetailSection[] = [
   'actions',
   'preview',
   'usage',
   'importExport',
   'metadata',
-]);
+];
 
 interface MediaRecordColumn {
   readonly label: string;
@@ -174,7 +174,7 @@ interface MediaRecordFacetFilter {
   ) => string;
 }
 
-const sectionSummaries: Readonly<Record<string, string>> = Object.freeze({
+const sectionSummaries: Readonly<Record<string, string>> = {
   'media-management':
     'Governed entry point for media files, folders, formats, usage, and storage delivery policy.',
   media:
@@ -203,7 +203,7 @@ const sectionSummaries: Readonly<Record<string, string>> = Object.freeze({
     'Operate cleanup scans, passive retention jobs, approval evidence, and cleanup audit outcomes.',
   'storage-delivery':
     'Inspect backend-published folder upload policy and delivery behavior for the active runtime.',
-});
+};
 
 function validEnterpriseCode(value: string): boolean {
   return /^[A-Za-z][A-Za-z0-9_-]{0,127}$/.test(value.trim());
@@ -750,51 +750,50 @@ function MediaSetEntriesPanel(props: {
     [],
   );
   const entryActionColumns = useMemo<readonly AxisDataListingColumn<WorkbenchRecord>[]>(
-    () =>
-      Object.freeze([
-        {
-          key: '__actions',
-          label: 'Actions',
-          exportable: false,
-          minWidth: 260,
-          render: (entry, index) => {
-            const code = textValue(entry, 'code');
-            return (
-              <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap' }}>
-                <Button
-                  disabled={!canOperate || busy || index === 0}
-                  size="small"
-                  onClick={() => moveEntry(code, -1)}
-                >
-                  Up
-                </Button>
-                <Button
-                  disabled={!canOperate || busy || index === sortedEntries.length - 1}
-                  size="small"
-                  onClick={() => moveEntry(code, 1)}
-                >
-                  Down
-                </Button>
-                <Button
-                  disabled={!canOperate || busy || entry.primary === true}
-                  size="small"
-                  onClick={() => primaryMutation.mutate(code)}
-                >
-                  Set primary
-                </Button>
-                <Button
-                  color="warning"
-                  disabled={!canOperate || busy}
-                  size="small"
-                  onClick={() => removeMutation.mutate(code)}
-                >
-                  Remove
-                </Button>
-              </Stack>
-            );
-          },
+    () => [
+      {
+        key: '__actions',
+        label: 'Actions',
+        exportable: false,
+        minWidth: 260,
+        render: (entry, index) => {
+          const code = textValue(entry, 'code');
+          return (
+            <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap' }}>
+              <Button
+                disabled={!canOperate || busy || index === 0}
+                size="small"
+                onClick={() => moveEntry(code, -1)}
+              >
+                Up
+              </Button>
+              <Button
+                disabled={!canOperate || busy || index === sortedEntries.length - 1}
+                size="small"
+                onClick={() => moveEntry(code, 1)}
+              >
+                Down
+              </Button>
+              <Button
+                disabled={!canOperate || busy || entry.primary === true}
+                size="small"
+                onClick={() => primaryMutation.mutate(code)}
+              >
+                Set primary
+              </Button>
+              <Button
+                color="warning"
+                disabled={!canOperate || busy}
+                size="small"
+                onClick={() => removeMutation.mutate(code)}
+              >
+                Remove
+              </Button>
+            </Stack>
+          );
         },
-      ]),
+      },
+    ],
     [
       busy,
       canOperate,
@@ -805,18 +804,17 @@ function MediaSetEntriesPanel(props: {
     ],
   );
   const defaultEntryColumnKeys = useMemo(
-    () =>
-      Object.freeze([
-        'position',
-        'mediaCode',
-        'formatCode',
-        'variantRole',
-        'localeCode',
-        'channelCode',
-        'deviceCode',
-        'fallbackEntryCode',
-        'status',
-      ]),
+    () => [
+      'position',
+      'mediaCode',
+      'formatCode',
+      'variantRole',
+      'localeCode',
+      'channelCode',
+      'deviceCode',
+      'fallbackEntryCode',
+      'status',
+    ],
     [],
   );
 
@@ -2424,7 +2422,7 @@ const recordWorkspaceConfigurations: Readonly<
     schemaName: 'mediaCleanupCandidate',
     title: 'Media cleanup candidates',
     description:
-      'Review generic media cleanup candidates across CMS, product, documentation, import, export, and custom owners before passive marking or physical deletion.',
+      'Review unused media before retirement. Retiring an item keeps its file until a separate cleanup checks usage and retention.',
     recordCountLabel: 'cleanup candidates',
     searchPlaceholder:
       'Search cleanup by media, folder, owner, artifact class, reason, or status',
@@ -2490,7 +2488,7 @@ const recordWorkspaceConfigurations: Readonly<
               color={
                 status === 'CLEANED'
                   ? 'success'
-                  : status === 'CLEANUP_FAILED' || status === 'LEGAL_HOLD_BLOCKED'
+                  : status === 'CLEANUP_FAILED'
                     ? 'error'
                     : status === 'PASSIVE' || status === 'CLEANUP_APPROVED'
                       ? 'warning'
@@ -2521,7 +2519,6 @@ const recordWorkspaceConfigurations: Readonly<
       { label: 'Approval code', key: 'approvalCode' },
       { label: 'Approved by', key: 'approvedBy' },
       { label: 'Approved at', key: 'approvedAt' },
-      { label: 'Legal hold', key: 'legalHold' },
       { label: 'Status', key: 'status' },
       { label: 'Evidence', key: 'evidence' },
     ],
@@ -2693,7 +2690,7 @@ const emptyFacetFilters: readonly MediaRecordFacetFilter[] = Object.freeze([]);
 
 const recordWorkspaceFacetFilters: Readonly<
   Record<string, readonly MediaRecordFacetFilter[]>
-> = Object.freeze({
+> = {
   media: [
     {
       allLabel: 'All source types',
@@ -2908,8 +2905,9 @@ const recordWorkspaceFacetFilters: Readonly<
       value: (record) => textValue(record, 'status'),
     },
   ],
-});
+};
 
+/** Coordinate browsing, asset details and authorized Media actions. */
 export function MediaManagementRoutePage(props: MediaManagementRoutePageProps) {
   const source = selectMediaAuthoringConnection(props.bootstrap);
   const actorScope = useMemo(

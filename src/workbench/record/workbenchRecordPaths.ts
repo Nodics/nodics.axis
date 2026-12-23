@@ -1,5 +1,6 @@
 import type { WorkbenchField } from '../api/workbenchContracts';
 
+/** Read a field value using the workbench record path. */
 export function workbenchRecordValue(
   record: Readonly<Record<string, unknown>> | undefined,
   path: string,
@@ -21,6 +22,7 @@ export function workbenchRecordValue(
   }, record);
 }
 
+/** Apply a field value at the selected record path. */
 export function setWorkbenchRecordValue(
   record: Record<string, unknown>,
   path: string,
@@ -47,6 +49,7 @@ export function setWorkbenchRecordValue(
   current[leaf] = value;
 }
 
+/** Prepare the draft for submission by omitting unused values. */
 export function compactWorkbenchDraft(
   draft: Readonly<Record<string, unknown>>,
   operation: 'create' | 'update' = 'create',
@@ -65,6 +68,7 @@ export function compactWorkbenchDraft(
   return model;
 }
 
+/** Identify the container fields in the supplied schema. */
 export function containerFieldNames(
   fields: readonly WorkbenchField[],
 ): ReadonlySet<string> {

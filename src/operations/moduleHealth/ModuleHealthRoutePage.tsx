@@ -72,6 +72,7 @@ function formatTime(value: string | undefined, locale: string): string {
       }).format(date);
 }
 
+/** Coordinate module health browsing and refresh requests. */
 export function ModuleHealthRoutePage(props: ModuleHealthRoutePageProps) {
   const actor = useMemo(
     () => (props.accessToken ? crypto.randomUUID() : 'anonymous'),

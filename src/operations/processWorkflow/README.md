@@ -369,7 +369,8 @@ command carries the incident, observed attempt and prior cycle count. Refresh
 after a conflict. If a cycle already opened at attempt zero, use **Retry action**
 to resume it. Process verifies Enterprise ownership and the original decision.
 
-Administrators can allow or suspend new recovery cycles for everyone on the
+Retry operators can see availability and the maximum number of cycles.
+Only authorized editors receive the revision. They can allow or suspend new recovery cycles for everyone on the
 current Process receiver in the signed tenant. The separate action requires a
 reason and the displayed state revision. It cannot reverse permanent revocation
 or override a deployment denial. Employee retry permission alone is insufficient.
@@ -377,8 +378,10 @@ or override a deployment denial. Employee retry permission alone is insufficient
 ## Workflow access
 
 Open the operations view as a Workflow administrator. Under **Workflow access**
-choose a published review version to control service starts, or an Enterprise
-to control dispatch on its behalf. Inspect the status, give the reason and
+choose a review confirmed by Workflow for service starts, or an Enterprise
+to control dispatch on its behalf. The two lists load independently. A
+published manual workflow may have no service start. If a list cannot be
+confirmed, refresh before choosing from it. Inspect the status, give the reason and
 choose **Allow this access** or **Suspend this access**. The page reloads the
 saved decision. An unavailable decision requires checking the current receiver,
 published owner contribution and signed access before another attempt.

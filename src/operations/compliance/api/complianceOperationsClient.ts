@@ -24,6 +24,7 @@ function envelope(value: unknown): ComplianceOperationsSummary {
   return result;
 }
 
+/** Read the compliance actions and evidence available to the current employee. */
 export async function loadComplianceOperations(
   connection: AxisModuleConnection,
   accessToken: string,

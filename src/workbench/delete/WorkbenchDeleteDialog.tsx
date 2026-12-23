@@ -35,6 +35,7 @@ interface WorkbenchDeleteDialogProps {
   readonly onConfirm: () => Promise<void>;
 }
 
+/** Present affected references and collect the user’s delete decision. */
 export function WorkbenchDeleteDialog(props: WorkbenchDeleteDialogProps) {
   return (
     <Dialog

@@ -65,6 +65,7 @@ const parseContextItem = (item: string) => {
   };
 };
 
+/** Present the current session controls and top-level navigation. */
 export function TopNavigation({
   assistant,
   workspaceTools,

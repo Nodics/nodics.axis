@@ -1,3 +1,4 @@
+/** Choose guidance for the current order lifecycle operation. */
 export const orderLifecycleGuidance = (schemaName?: string): string => {
   const name = (schemaName ?? '').toLowerCase();
   if (name.includes('cancellation'))

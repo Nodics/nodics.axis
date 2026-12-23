@@ -7,6 +7,7 @@ import { stringProperty } from '../../shared/rendererProperties';
 import type { CmsComponentRendererProps } from '../../shared/rendererTypes';
 import { AuthenticationField } from './AuthenticationField';
 
+/** Collect and submit employee sign-in details to the authentication flow. */
 export function EmployeeLoginFormRenderer({
   component,
   actions,

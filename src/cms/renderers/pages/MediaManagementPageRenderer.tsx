@@ -7,6 +7,7 @@ import {
 } from '../templates/MediaManagementTemplateRenderer';
 import { renderComponentCollection } from './renderComponentCollection';
 
+/** Place Media management components into their page layout. */
 export function MediaManagementPageRenderer({
   page,
   actions,

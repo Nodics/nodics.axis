@@ -60,6 +60,7 @@ export function persistScreenLock(
   storage.setItem(SCREEN_LOCK_STORAGE_KEY, JSON.stringify(state));
 }
 
+/** Read saved screen lock state and discard unusable entries. */
 export function restoreScreenLock(
   storage: Pick<Storage, 'getItem' | 'removeItem'> = window.sessionStorage,
 ): PersistedScreenLock | undefined {
@@ -75,6 +76,7 @@ export function restoreScreenLock(
   }
 }
 
+/** Remove the saved screen lock from session storage. */
 export function clearScreenLock(
   storage: Pick<Storage, 'removeItem'> = window.sessionStorage,
 ): void {

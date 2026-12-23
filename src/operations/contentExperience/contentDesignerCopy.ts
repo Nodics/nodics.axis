@@ -326,6 +326,7 @@ const keys: Readonly<Record<string, string>> = {
   'Retires only this component-to-Media association. The Media asset and component remain; the association may be shared across Sites in this Catalog.':
     'designer.copy.e76b106f06c141cf',
 };
+/** Resolve translated labels for the content designer. */
 export function useContentDesignerCopy() {
   const localization = useAxisLocalization();
   const text = (

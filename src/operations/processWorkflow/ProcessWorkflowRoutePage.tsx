@@ -69,6 +69,7 @@ import {
   retryProcessInstance,
   processDelegation,
   processDelegationOptions,
+  processServiceStartOptions,
   type WorkflowTarget,
   processRequeueAdmission,
   type RequeueAdmission,
@@ -184,44 +185,44 @@ const emptyOperationsSummary: ProcessOperationsSummary = Object.freeze({
   triggers: Object.freeze([]),
   incidents: Object.freeze([]),
 });
-const defaultProcessWorkspace = Object.freeze({
+const defaultProcessWorkspace = {
   detail:
     'Model, validate, publish, start, and version workflow definitions with backend governance.',
   icon: 'workflow',
   label: 'Definitions',
   route: '/process/definitions',
-});
-const processWorkspaces = Object.freeze([
+} as const;
+const processWorkspaces = [
   defaultProcessWorkspace,
-  Object.freeze({
+  {
     detail:
       'Inspect running instances, human tasks, and timeline evidence from nodics.process.',
     icon: 'activity',
     label: 'Operations',
     route: '/process/tasks',
-  }),
-  Object.freeze({
+  },
+  {
     detail:
       'Connect Process trigger metadata to Cron-owned jobs without mixing ownership.',
     icon: 'cronjob',
     label: 'Scheduled triggers',
     route: '/process/triggers',
-  }),
-  Object.freeze({
+  },
+  {
     detail:
       'Preview the Nodics-native visual graph contract before the full canvas editor lands.',
     icon: 'schema',
     label: 'Designer',
     route: '/process/designer',
-  }),
-]);
-const designerNodeTypes = Object.freeze([
+  },
+] as const;
+const designerNodeTypes = [
   'TASK',
   'DECISION',
   'ACTION',
   'TIMER',
   'SUB_PROCESS',
-] as const);
+] as const;
 
 function normalizeCode(value: string): string {
   return value
@@ -750,15 +751,35 @@ function WorkflowAccess({
 }) {
   const { format: text } = useAxisLocalization();
   const choices = useQuery({
-    queryKey: ['workflow-delegation-options', privateScope],
+    queryKey: ['workflow-delegation-options', privateScope, connection.endpoint],
     retry: false,
     queryFn: () => processDelegationOptions(connection, configuration),
   });
   const [selection, setSelection] = useState('');
   const [reason, setReason] = useState('');
+  const candidates = definitions
+    .filter((item) => item.status === 'PUBLISHED' && item.currentVersion > 0)
+    .map(({ code, currentVersion }) => ({ code, version: currentVersion }));
+  const starts = useQuery({
+    enabled: candidates.length > 0,
+    queryKey: [
+      'workflow-service-starts',
+      privateScope,
+      connection.endpoint,
+      candidates,
+    ],
+    retry: false,
+    queryFn: () => processServiceStartOptions(connection, configuration, candidates),
+  });
   const targets: { target: WorkflowTarget; label: string }[] = [];
   for (const item of definitions) {
-    if (item.status === 'PUBLISHED' && item.currentVersion > 0)
+    if (
+      starts.isSuccess &&
+      !starts.isFetching &&
+      starts.data.some(
+        (start) => start.code === item.code && start.version === item.currentVersion,
+      )
+    )
       targets.push({
         target: { scope: 'ownedStarts', code: item.code, version: item.currentVersion },
         label:
@@ -769,7 +790,7 @@ function WorkflowAccess({
           String(item.currentVersion),
       });
   }
-  for (const code of choices.data ?? [])
+  for (const code of choices.isSuccess && !choices.isFetching ? choices.data : [])
     targets.push({
       target: { scope: 'remoteActionEnterprises', code },
       label: text('process.ui.business-dispatch', 'Send actions for') + ' · ' + code,
@@ -778,8 +799,8 @@ function WorkflowAccess({
     (item) => JSON.stringify(item.target) === selection,
   )?.target;
   const access = useQuery({
-    enabled: Boolean(target && choices.isSuccess),
-    queryKey: ['workflow-delegation', privateScope, selection],
+    enabled: Boolean(target),
+    queryKey: ['workflow-delegation', privateScope, connection.endpoint, selection],
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -791,7 +812,7 @@ function WorkflowAccess({
   const change = useMutation({
     retry: false,
     mutationFn: () => {
-      if (!target || !access.data || !access.isSuccess || access.isFetching)
+      if (!target || !access.data?.canChange || !access.isSuccess || access.isFetching)
         throw new Error('Check access first.');
       return processDelegation(connection, configuration, target, {
         enabled: !access.data.enabled,
@@ -805,13 +826,25 @@ function WorkflowAccess({
       await access.refetch();
     },
   });
-  if (!choices.isSuccess) return null;
+  const unavailable = [starts.error, choices.error].some(
+    (error) => error && !(error instanceof ProcessHttpError && error.status === 403),
+  );
+  const warning = unavailable && (
+    <Alert severity="warning">
+      {text(
+        'process.ui.delegation-options-error',
+        'Some workflow choices could not be confirmed. Refresh to check again.',
+      )}
+    </Alert>
+  );
+  if (!targets.length) return warning || null;
   return (
     <Paper sx={{ p: 2 }}>
       <Stack spacing={1}>
         <Typography variant="h6">
           {text('process.ui.delegations', 'Workflow access')}
         </Typography>
+        {warning}
         <Typography>
           {text(
             'process.ui.delegations-scope',
@@ -853,25 +886,39 @@ function WorkflowAccess({
                 ? text('process.ui.allowed', 'Currently allowed')
                 : text('process.ui.stopped', 'Currently disabled')}
             </Typography>
-            <TextField
-              label={text(
-                'process.ui.delegation-reason',
-                'Reason for changing workflow access',
-              )}
-              value={reason}
-              disabled={change.isPending}
-              onChange={(event) => setReason(event.target.value)}
-            />
-            <Button
-              disabled={
-                change.isPending || !reason.trim() || reason.trim().length > 1000
-              }
-              onClick={() => change.mutate()}
-            >
-              {access.data.enabled
-                ? text('process.ui.delegation-stop', 'Suspend this access')
-                : text('process.ui.delegation-enable', 'Allow this access')}
-            </Button>
+            {access.data.canChange && (
+              <>
+                <TextField
+                  label={text(
+                    'process.ui.delegation-reason',
+                    'Reason for changing workflow access',
+                  )}
+                  value={reason}
+                  disabled={change.isPending}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+                <Button
+                  disabled={
+                    change.isPending || !reason.trim() || reason.trim().length > 1000
+                  }
+                  onClick={() => change.mutate()}
+                >
+                  {access.data.participation
+                    ? access.data.enabled
+                      ? text(
+                          'process.ui.pause-dispatch',
+                          'Pause actions for this Enterprise',
+                        )
+                      : text(
+                          'process.ui.resume-dispatch',
+                          'Resume actions for this Enterprise',
+                        )
+                    : access.data.enabled
+                      ? text('process.ui.delegation-stop', 'Suspend this access')
+                      : text('process.ui.delegation-enable', 'Allow this access')}
+                </Button>
+              </>
+            )}
           </>
         )}
       </Stack>

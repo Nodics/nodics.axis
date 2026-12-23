@@ -79,6 +79,7 @@ export function currentDiscoveredWorkbenchSchema(
   );
 }
 
+/** Resolve a linked record or schema into a workbench destination. */
 export function resolveWorkbenchDeepLinkTarget(
   search: string,
   schemas: readonly WorkbenchSchema[],
@@ -108,6 +109,7 @@ export function resolveWorkbenchDeepLinkTarget(
   });
 }
 
+/** Choose the target corresponding to the active workbench route. */
 export function resolveWorkbenchRouteTarget(
   routeSchema: WorkbenchRouteSchemaSelection | undefined,
   schemas: readonly WorkbenchSchema[],
@@ -150,10 +152,12 @@ function selectPreferredRouteSchema(
   return candidates.length === 1 ? candidates[0] : undefined;
 }
 
+/** Collect the field names declared by the schema. */
 export function schemaFieldNames(schema: WorkbenchSchema): ReadonlySet<string> {
   return new Set(schema.fields.map((field) => field.name));
 }
 
+/** Resolve the presentation settings for a specific schema. */
 export function workbenchPresentationForSchema(
   navigation: AxisNavigationItem | undefined,
   schema: WorkbenchSchema,
@@ -164,6 +168,7 @@ export function workbenchPresentationForSchema(
     : undefined;
 }
 
+/** Identify columns excluded from the default record display. */
 export function workbenchPresentationExcludedColumns(
   presentation: AxisWorkbenchPresentation | undefined,
 ): readonly string[] {
@@ -173,12 +178,14 @@ export function workbenchPresentationExcludedColumns(
   ]);
 }
 
+/** Collect fields the current presentation must not expose. */
 export function workbenchPresentationForbiddenFields(
   presentation: AxisWorkbenchPresentation | undefined,
 ): readonly string[] {
   return Object.freeze([...(presentation?.forbiddenFields ?? [])]);
 }
 
+/** Choose the initial visible columns from the eligible schema fields. */
 export function resolveWorkbenchDefaultColumns(
   schema: WorkbenchSchema,
   presentation: AxisWorkbenchPresentation | undefined,
@@ -207,6 +214,7 @@ export function resolveWorkbenchDefaultColumns(
   );
 }
 
+/** Build the filter group for a quick search. */
 export function workbenchQuickFilterGroup(
   schema: WorkbenchSchema,
   quickFilter: AxisWorkbenchPresentationQuickFilter,
@@ -246,6 +254,7 @@ export function workbenchQuickFilterGroup(
   });
 }
 
+/** Combine query conditions into a single filter group. */
 export function combineWorkbenchFilterGroups(
   fixed: WorkbenchFilterGroup | undefined,
   selected: WorkbenchFilterGroup | undefined,
@@ -258,6 +267,7 @@ export function combineWorkbenchFilterGroups(
   });
 }
 
+/** Return the conditions enforced by the current workbench view. */
 export function workbenchFixedFilterGroup(
   schema: WorkbenchSchema,
   presentation: AxisWorkbenchPresentation | undefined,
@@ -270,6 +280,7 @@ export function workbenchFixedFilterGroup(
   return Object.freeze({ operator: 'AND', items: Object.freeze(groups) });
 }
 
+/** Determine the lifecycle actions available on the selected record. */
 export function lifecycleActionsForRecord(
   actions: readonly AxisNavigationLifecycleAction[],
   record: WorkbenchRecord,
@@ -290,6 +301,7 @@ export function lifecycleActionsForRecord(
   );
 }
 
+/** Restrict sort options to fields supported by the schema. */
 export function validWorkbenchSortFields(schema: WorkbenchSchema): readonly string[] {
   const fieldNames = schemaFieldNames(schema);
   return Object.freeze(
@@ -297,6 +309,7 @@ export function validWorkbenchSortFields(schema: WorkbenchSchema): readonly stri
   );
 }
 
+/** Resolve the requested sort against the valid record fields. */
 export function resolveWorkbenchRecordSort(
   schema: WorkbenchSchema | undefined,
   preferred: AxisSort | undefined,
@@ -325,6 +338,7 @@ export function resolveWorkbenchRecordSort(
   return Object.freeze({ field: fallback, direction: defaultSort.direction });
 }
 
+/** Choose the result limit for a relationship lookup. */
 export function resolveWorkbenchLookupPageSize(schema: WorkbenchSchema): number {
   const firstAllowed = schema.queryCapabilities.allowedPageSizes[0];
   return typeof firstAllowed === 'number'
@@ -332,6 +346,7 @@ export function resolveWorkbenchLookupPageSize(schema: WorkbenchSchema): number 
     : schema.queryCapabilities.defaultPageSize;
 }
 
+/** Retain only query capabilities compatible with the available fields. */
 export function schemaWithValidQueryCapabilities(
   schema: WorkbenchSchema,
 ): WorkbenchSchema {
@@ -355,6 +370,7 @@ function workbenchFilterValue(value: unknown): string | number | boolean | undef
     : undefined;
 }
 
+/** Build the search request for a referenced record. */
 export function workbenchReferenceLookupQuery(
   schema: WorkbenchSchema,
   relationship: WorkbenchRelationship,
@@ -390,6 +406,7 @@ export function workbenchReferenceLookupQuery(
   });
 }
 
+/** Find the record matching a stored relationship reference. */
 export function selectWorkbenchReferencedRecord(
   records: readonly WorkbenchRecord[],
   referenceProperty: string,
@@ -403,6 +420,7 @@ export function selectWorkbenchReferencedRecord(
   return records.length === 1 ? records[0] : undefined;
 }
 
+/** Restrict the related records panel to the current parent. */
 export function relatedRecordPanelFilter(
   record: WorkbenchRecord | undefined,
   panel: NonNullable<AxisNavigationItem['detailPanels']>[number],

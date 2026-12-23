@@ -400,6 +400,7 @@ function WorkbenchSchemaDefinitionPanel({
   );
 }
 
+/** Present the selected schema and its available operations. */
 export function WorkbenchSchemaDefinition({
   schema,
   schemas,

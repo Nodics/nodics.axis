@@ -109,15 +109,14 @@ export function cronJobExecutionEvidence(
   return { kind: 'unconfirmed' };
 }
 
-const cronJobLifecycleLabels: Readonly<Record<CronJobLifecycleAction, string>> =
-  Object.freeze({
-    create: 'Create in scheduler',
-    run: 'Run now',
-    start: 'Start',
-    stop: 'Stop',
-    pause: 'Pause',
-    resume: 'Resume',
-  });
+const cronJobLifecycleLabels: Readonly<Record<CronJobLifecycleAction, string>> = {
+  create: 'Create in scheduler',
+  run: 'Run now',
+  start: 'Start',
+  stop: 'Stop',
+  pause: 'Pause',
+  resume: 'Resume',
+};
 
 function normalizedState(value: string | undefined): string {
   return (value ?? '').trim().toUpperCase();
@@ -437,6 +436,7 @@ export async function cronRequest(
   }
 }
 
+/** Load scheduled jobs from the selected Cron receiver. */
 export async function loadCronJobs(
   connection: AxisModuleConnection,
   configuration: CronJobClientConfiguration,
@@ -450,6 +450,7 @@ export async function loadCronJobs(
   return Object.freeze(jobs);
 }
 
+/** Submit the job draft to Cron and return the owner response. */
 export async function saveCronJob(
   connection: AxisModuleConnection,
   configuration: CronJobClientConfiguration,
@@ -494,6 +495,7 @@ export async function saveCronJob(
   return saved;
 }
 
+/** Send a lifecycle command for the selected Cron job. */
 export async function applyCronJobAction(
   connection: AxisModuleConnection,
   configuration: CronJobClientConfiguration,

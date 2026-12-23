@@ -4,6 +4,7 @@ interface AssistantStreamingStatusProps {
   readonly label: string;
 }
 
+/** Expose in-progress response state while a turn is streaming. */
 export function AssistantStreamingStatus({ label }: AssistantStreamingStatusProps) {
   return (
     <Stack

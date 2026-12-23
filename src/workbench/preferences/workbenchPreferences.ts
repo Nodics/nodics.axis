@@ -111,6 +111,7 @@ function savedViews(value: unknown): readonly WorkbenchSavedView[] {
   );
 }
 
+/** Read the saved record display choices for this workspace. */
 export function loadWorkbenchPreferences(
   scope: WorkbenchPreferenceScope,
   storage: Pick<Storage, 'getItem'> = localStorage,
@@ -163,6 +164,7 @@ export function loadWorkbenchPreferences(
   }
 }
 
+/** Persist the selected workbench display preferences. */
 export function saveWorkbenchPreferences(
   scope: WorkbenchPreferenceScope,
   preferences: WorkbenchPreferences,
@@ -178,6 +180,7 @@ export function saveWorkbenchPreferences(
   }
 }
 
+/** Separate saved display preferences by schema. */
 export function schemaPreferenceKey(moduleName: string, schemaName: string): string {
   return `${moduleName}:${schemaName}`;
 }

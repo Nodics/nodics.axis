@@ -305,6 +305,7 @@ function MediaPreviewContent(props: {
   );
 }
 
+/** Render a preview for the selected Media record. */
 export function MediaPreview(props: MediaPreviewProps) {
   const localFile = props.source === 'file' ? props.file : undefined;
   const mimeType = (props.mimeType || props.file?.type || 'Unknown MIME').toLowerCase();

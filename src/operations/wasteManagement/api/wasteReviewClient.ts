@@ -506,6 +506,7 @@ export function retryWasteOutcome(
   );
 }
 
+/** Report delivery, authorize a resend or cancel the selected outcome with a reason. */
 export function resolveWasteOutcome(
   configuration: WasteReviewClientConfiguration,
   record: WasteReviewSubmission,

@@ -74,6 +74,7 @@ export const plan = {
     dryRunOnly: true,
   },
 };
+/** Wrap installer fixture data in the expected API success envelope. */
 export const envelope = (data: unknown) => ({
   code: 'SUC_IST_00000',
   contractVersion: 'installer-api-scope/v0',

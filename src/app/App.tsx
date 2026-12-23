@@ -372,6 +372,7 @@ function isOrderLifecycleNavigation(item: AxisNavigationItem | undefined): boole
   ].includes(item.id);
 }
 
+/** Coordinate employee access, current Enterprise and the authenticated Axis workspace. */
 export function App() {
   const baseRuntime = useRuntimeConfig();
   const navigate = useNavigate();

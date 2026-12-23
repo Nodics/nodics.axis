@@ -9,6 +9,7 @@ export interface AssistantSseParser {
   finish(): readonly AssistantSseFrame[];
 }
 
+/** Buffer partial server-sent events until the next event can be delivered. */
 export function createAssistantSseParser(
   maximumEventBytes: number,
 ): AssistantSseParser {

@@ -162,6 +162,8 @@ export interface AxisNavigationDetailPanel {
 }
 
 export interface AxisNavigationLifecycleAction {
+  /** Logical receivers admitted by the owner for this employee. */
+  readonly eligibleServers?: readonly string[] | undefined;
   readonly id: string;
   readonly label: string;
   readonly intent:
@@ -335,6 +337,8 @@ export interface AxisNavigationRouteOwner {
 }
 
 export interface AxisNavigationItem {
+  /** Logical receivers admitted by the owner for this employee. */
+  readonly eligibleServers?: readonly string[] | undefined;
   readonly id: string;
   readonly label: string;
   readonly route: string;
@@ -657,6 +661,7 @@ export function moduleConnectionMatchesOwner(
   );
 }
 
+/** Resolve a module connection from the authenticated receivers and optional selector. */
 export function selectModuleConnection(
   bootstrap: AxisAuthenticatedBootstrap,
   moduleName: string,
@@ -1231,6 +1236,7 @@ function workspaceOwnerSelector(value: unknown): AxisBackendWorkspace['ownerSele
   return Object.freeze(parsed);
 }
 
+/** Validate the backend workspace definition before rendering its controls. */
 export function parseBackendWorkspace(
   value: unknown,
   name = 'Backend workspace',
@@ -1337,6 +1343,7 @@ function navigationFeatureState(value: unknown): AxisNavigationFeatureState {
   return value as AxisNavigationFeatureState;
 }
 
+/** Resolve the display text for a backend navigation entry. */
 export function navigationDisplayLabel(label: string): string {
   return label
     .replace(/\bAnd\b/g, '&')
@@ -1655,6 +1662,10 @@ function parseNavigationLifecycleActions(
           id,
           label: text(action.label, `${moduleName} navigation lifecycle action label`),
           intent: intent as AxisNavigationLifecycleAction['intent'],
+          eligibleServers:
+            action.eligibleServers === undefined
+              ? undefined
+              : stringList(action.eligibleServers, 'Eligible servers'),
           permission: optionalText(
             action.permission,
             `${moduleName} navigation lifecycle action permission`,
@@ -2014,6 +2025,10 @@ function parseNavigation(
               ? Object.freeze([])
               : stringList(item.contexts, `${moduleName} navigation contexts`),
           featureState: navigationFeatureState(item.featureState),
+          eligibleServers:
+            item.eligibleServers === undefined
+              ? undefined
+              : stringList(item.eligibleServers, 'Eligible servers'),
           requiredPermissions:
             item.requiredPermissions === undefined
               ? undefined
@@ -2184,6 +2199,10 @@ function parseEffectiveNavigationComposition(
           ? Object.freeze([])
           : stringList(item.contexts, `${moduleName} effective navigation contexts`),
       featureState: navigationFeatureState(item.featureState),
+      eligibleServers:
+        item.eligibleServers === undefined
+          ? undefined
+          : stringList(item.eligibleServers, 'Eligible servers'),
       requiredPermissions:
         item.requiredPermissions === undefined
           ? undefined
@@ -2509,6 +2528,7 @@ function parseDocumentationCoverage(
   });
 }
 
+/** Decode the employee session rules returned at bootstrap. */
 export function parseEmployeePolicy(value: unknown): AxisEmployeePolicy {
   const policy = record(value, 'BackOffice Axis employee policy');
   const presentation =
@@ -2580,6 +2600,7 @@ function publicInvitedRegistrationAvailable(value: unknown): boolean {
   return features.invitedEmployeeRegistration === true;
 }
 
+/** Validate public startup metadata before using it on the login screen. */
 export function parsePublicBootstrap(
   value: unknown,
   expectedVersion: number,
@@ -2658,6 +2679,7 @@ export class AuthenticatedBootstrapUnavailableError extends Error {
   }
 }
 
+/** Fetch and validate public bootstrap settings before authentication. */
 export async function loadPublicBootstrap(
   backofficeBaseUrl: string,
   clientContractVersion: number,

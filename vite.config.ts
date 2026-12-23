@@ -55,6 +55,7 @@ function booleanValue(env: Record<string, string>, name: string): boolean {
   return value === 'true';
 }
 
+/** Derive the public Axis runtime settings for the current build. */
 export function buildRuntimeConfig(env: Record<string, string>): AxisRuntimeConfig {
   return parseRuntimeConfig({
     backofficeBaseUrl: required(env, 'AXIS_BACKOFFICE_BASE_URL'),
@@ -104,6 +105,7 @@ function runtimeConfigPlugin(runtimeConfig: AxisRuntimeConfig): Plugin {
   };
 }
 
+/** Read the certificate and key used by the local HTTPS development server. */
 export function loadBrowserTls(env: Record<string, string>) {
   const keyPath = env.NODICS_HTTPS_KEY_FILE?.trim();
   const certificatePath = env.NODICS_HTTPS_CERT_FILE?.trim();

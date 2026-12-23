@@ -7,6 +7,7 @@ import {
   type ProfileEnterpriseOption,
 } from './profileEnterpriseLookup';
 
+/** Let the employee choose among the Enterprises returned by Profile. */
 export function ProfileEnterpriseSelector({
   configuration,
   value,

@@ -7,6 +7,7 @@ import {
 } from '../templates/AssistantWorkspaceTemplateRenderer';
 import { renderComponentCollection } from './renderComponentCollection';
 
+/** Compose assistant page slots around the active conversation. */
 export function AssistantPageRenderer({ page, actions }: CmsPagePresentationProps) {
   if (page.templateContract.renderer !== 'axis.template.assistant') {
     throw new Error(

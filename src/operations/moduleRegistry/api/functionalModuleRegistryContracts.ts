@@ -348,6 +348,7 @@ function parseAllowedActions(value: unknown): readonly FunctionalModuleAllowedAc
   return Object.freeze(value as FunctionalModuleAllowedAction[]);
 }
 
+/** Validate a registration record before displaying its lifecycle state. */
 export function parseFunctionalModuleRegistration(
   value: unknown,
   name = 'Functional-module registration',
@@ -405,6 +406,7 @@ export function parseFunctionalModuleRegistration(
   });
 }
 
+/** Decode functional module choices from the catalogue response. */
 export function parseFunctionalModuleCatalogue(
   value: unknown,
 ): readonly FunctionalModuleRegistration[] {
@@ -438,6 +440,7 @@ function selectionStatus(value: unknown): FunctionalModuleSelectionStatus {
   return value as FunctionalModuleSelectionStatus;
 }
 
+/** Validate the owner response to a change in module selection. */
 export function parseFunctionalModuleSelectionApplyResult(
   value: unknown,
 ): FunctionalModuleSelectionApplyResult {

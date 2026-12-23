@@ -23,6 +23,7 @@ function referenceValue(value: unknown, referenceProperty: string): string | und
   return undefined;
 }
 
+/** Collect the references to display for a relationship field. */
 export function axisSchemaRelationshipReferences(
   value: unknown,
   relationship: WorkbenchRelationship,

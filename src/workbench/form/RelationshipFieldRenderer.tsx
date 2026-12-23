@@ -113,6 +113,7 @@ function relationshipResultsLabel(
   return template.replace('{shown}', String(shown)).replace('{total}', String(total));
 }
 
+/** Edit a field that refers to other records. */
 export function RelationshipFieldRenderer(props: RelationshipFieldRendererProps) {
   // Labels are view-only snapshots from explicit choices, never fields in the saved draft.
   const descriptionId = useId();

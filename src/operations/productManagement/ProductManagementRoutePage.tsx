@@ -24,13 +24,13 @@ interface ProductManagementRoutePageProps {
 
 type ProductTab = 'products' | 'en' | 'ar' | 'preview' | 'search';
 
-const tabSchema: Readonly<Record<ProductTab, string>> = Object.freeze({
+const tabSchema: Readonly<Record<ProductTab, string>> = {
   products: 'product',
   en: 'productLocalization',
   ar: 'productLocalization',
   preview: 'productLocalization',
   search: 'productSearchProjection',
-});
+};
 
 /**
  * Composes Product and locale records through backend-governed Workbench

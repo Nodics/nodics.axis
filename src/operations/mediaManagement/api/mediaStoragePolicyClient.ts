@@ -258,6 +258,7 @@ function parseMediaSourceContext(value: unknown): MediaSourceContext {
   });
 }
 
+/** Decode the available upload contexts returned by Media. */
 export function parseMediaSourceContexts(
   value: unknown,
 ): readonly MediaSourceContext[] {
@@ -407,6 +408,7 @@ async function requestPolicy(
   }
 }
 
+/** Load the folder restrictions that apply to uploads. */
 export async function loadMediaFolderUploadPolicies(
   connection: AxisModuleConnection,
   configuration: MediaStoragePolicyClientConfiguration,
@@ -421,6 +423,7 @@ export async function loadMediaFolderUploadPolicies(
   );
 }
 
+/** Request the source contexts accessible to this employee. */
 export async function loadMediaSourceContexts(
   connection: AxisModuleConnection,
   configuration: MediaStoragePolicyClientConfiguration,
@@ -464,6 +467,7 @@ export async function loadMediaSourceContexts(
   }
 }
 
+/** Read the configured storage provider summary for the workspace. */
 export async function loadMediaStorageProviderSummary(
   connection: AxisModuleConnection,
   configuration: MediaStoragePolicyClientConfiguration,
@@ -507,6 +511,7 @@ export async function loadMediaStorageProviderSummary(
   }
 }
 
+/** Submit changes to the selected folder’s upload policy. */
 export async function updateMediaFolderPolicy(
   connection: AxisModuleConnection,
   configuration: MediaStoragePolicyClientConfiguration,
@@ -608,6 +613,7 @@ async function mutateMediaSetEntry(
   }
 }
 
+/** Remove the selected reference from a Media set. */
 export async function removeMediaSetEntry(
   connection: AxisModuleConnection,
   configuration: MediaStoragePolicyClientConfiguration,
@@ -625,6 +631,7 @@ export async function removeMediaSetEntry(
   );
 }
 
+/** Submit the desired order of references in the current Media set. */
 export async function reorderMediaSetEntries(
   connection: AxisModuleConnection,
   configuration: MediaStoragePolicyClientConfiguration,
@@ -643,6 +650,7 @@ export async function reorderMediaSetEntries(
   );
 }
 
+/** Select the primary reference for the Media set. */
 export async function setPrimaryMediaSetEntry(
   connection: AxisModuleConnection,
   configuration: MediaStoragePolicyClientConfiguration,
@@ -660,6 +668,7 @@ export async function setPrimaryMediaSetEntry(
   );
 }
 
+/** Send a file with its selected source context to the upload receiver. */
 export async function uploadMedia(
   connection: AxisModuleConnection,
   configuration: MediaStoragePolicyClientConfiguration,
