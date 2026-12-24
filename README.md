@@ -142,17 +142,17 @@ Customize this timing through public runtime configuration, not a backend
 launcher or a second discovery registry. The bootstrap and runtime-config tests
 cover transient recovery, exhaustion and configuration validation.
 
-Use Node.js 24 with npm 10 or 11. Start the Nodics Kickoff backend servers
-separately:
+Use Node.js 24 with npm 10 or 11. For connected checks, run the installed
+project bridge from the prepared customer backend checkout. Use these commands
+when the selected local topology is stopped.
 
 ```bash
-cd ../nodics.kickoff
-npm run start:platform
-npm run start:wcms
-npm run start:cron
+npm exec -- nodics project:run topology:preflight
+npm exec -- nodics project:run topology:start
+npm exec -- nodics project:run topology:status
 ```
 
-Then install and start Axis:
+From the Axis checkout, install dependencies and start the app.
 
 ```bash
 npm ci
@@ -175,12 +175,12 @@ functional-module registry contract:
 ```bash
 npm run smoke:live
 AXIS_EXPECT_MODULES=1 npm run smoke:live
-AXIS_EXPECT_MODULES=1 AXIS_EXPECT_DOCUMENTATION=1 npm run smoke:live
+AXIS_EXPECT_MODULES=1 AXIS_EXPECT_DOCUMENTATION=1 AXIS_EXPECT_DOCUMENTATION_PACKS=kickoffDocumentation npm run smoke:live
 AXIS_EXPECT_MODULES=1 AXIS_EXPECT_DOCUMENTATION=1 AXIS_CRON_LIFECYCLE=1 npm run smoke:live
 ```
 
-The documentation gate checks that Framework, Axis, and Kickoff documentation
-packs are current through WCMS. The Cron lifecycle gate is intentionally opt-in
+The documentation gate checks Framework and Axis plus any explicitly selected
+documentation packs through WCMS. The third example adds the reference pack. The Cron lifecycle gate is intentionally opt-in
 because it registers, activates, deactivates, and deregisters the optional Cron
 functional module.
 
@@ -214,17 +214,12 @@ After changing implemented behavior or documentation:
 npm run verify
 ```
 
-For a first-time local walkthrough:
-
-1. start Platform and WCMS from `nodics.kickoff`;
-2. start Axis at <http://localhost:3100>;
-3. log in with the reference employee configured by the Kickoff bootstrap;
-4. open <http://localhost:3100/docs>;
-5. read Framework first, then Nodics Axis, then Nodics Kickoff;
-6. open Swaggers/OpenAPI to inspect the backend-published runtime/module API
-   reference;
-7. return to Module Registry, Imports and Exports, Content, Media, and Schema
-   Workbench to see the same contracts rendered as workspaces.
+For a first-time walkthrough of the reference deployment, start its receivers
+and sign in to Axis at <https://localhost:3100> with the configured employee.
+Open <https://localhost:3100/docs> and read the Framework and Axis guides,
+followed by the selected project's guide when available. Inspect the published
+APIs in Swagger, then open Module Registry, Imports and Exports, Content, Media
+and Schema Workbench.
 
 This order matters. Axis should feel like a complete BackOffice product, but
 its documentation data and API authority still come from backend modules and
@@ -343,3 +338,11 @@ starts separately from Enterprise dispatch. Retry operators can see recovery
 availability without receiving the editor revision. In Carbon and Material
 Value, check the qualification and status separately for generation and use.
 Only editors receive change details. Refresh access after a change of user or Enterprise.
+
+### Project selection during smoke checks
+
+Module checks use the deployed `/axis-config.json` project. A supplied
+`AXIS_PROJECT_CODE` or `AXIS_PROJECT` must agree. Documentation checks cover
+Framework and Axis plus any project pack codes selected through the comma-separated
+`AXIS_EXPECT_DOCUMENTATION_PACKS` test input. Mount the deployment's own config
+at the same path for a container deployment.

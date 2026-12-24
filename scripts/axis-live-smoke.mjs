@@ -23,7 +23,6 @@ const processUrl = process.env.AXIS_PROCESS_URL || 'http://127.0.0.1:4330';
 const wasteUrl = process.env.AXIS_WASTE_URL || 'http://127.0.0.1:4370';
 const locationUrl = process.env.AXIS_LOCATION_URL || 'http://127.0.0.1:4370';
 const enterpriseCode = process.env.AXIS_ENTERPRISE || 'default';
-const projectCode = process.env.AXIS_PROJECT || 'nodics.kickoff';
 const loginId = process.env.AXIS_LOGIN_ID || 'admin';
 const password = process.env.AXIS_PASSWORD || 'adminPassword';
 const browserOrigin = process.env.AXIS_BROWSER_ORIGIN || axisUrl;
@@ -70,7 +69,10 @@ const optionalObservedModules = ['nodics.process'];
 const documentationPacks = [
   'nodicsDocumentation',
   'axisDocumentation',
-  'kickoffDocumentation',
+  ...(process.env.AXIS_EXPECT_DOCUMENTATION_PACKS || '')
+    .split(',')
+    .map((code) => code.trim())
+    .filter(Boolean),
 ];
 
 function endpoint(baseUrl, path) {
@@ -222,7 +224,22 @@ function containsForbiddenStorageAuthority(value, path = '$') {
   return undefined;
 }
 
-async function loadModuleRegistry(authorizedHeaders) {
+/** Resolve the deployed project before sending a credential or running a lifecycle operation. */
+async function deploymentProject() {
+  const deployed = await requestJson(endpoint(axisUrl, '/axis-config.json'));
+  const projectCode =
+    typeof deployed?.projectCode === 'string' ? deployed.projectCode.trim() : '';
+  if (
+    !projectCode ||
+    [process.env.AXIS_PROJECT_CODE, process.env.AXIS_PROJECT].some(
+      (value) => value && value !== projectCode,
+    )
+  )
+    throw new Error('Missing or conflicting Axis deployment project');
+  return projectCode;
+}
+
+async function loadModuleRegistry(authorizedHeaders, projectCode) {
   const registeredBody = await requestJson(
     endpoint(
       platformUrl,
@@ -261,7 +278,7 @@ function enterpriseRefCode(record, fieldName) {
 }
 
 async function verifyDocumentationContentPacks(authorizedHeaders) {
-  for (const packCode of documentationPacks) {
+  for (const packCode of new Set(documentationPacks)) {
     const body = await requestJson(
       endpoint(
         wcmsUrl,
@@ -600,8 +617,8 @@ async function verifyMediaOperations(authorizedHeaders) {
   );
 }
 
-async function verifyCronLifecycle(authorizedHeaders) {
-  const registry = await loadModuleRegistry(authorizedHeaders);
+async function verifyCronLifecycle(authorizedHeaders, projectCode) {
+  const registry = await loadModuleRegistry(authorizedHeaders, projectCode);
   const processModule =
     registry.registeredModules.find(
       (module) => module.functionalModule === 'nodics.process',
@@ -990,6 +1007,12 @@ async function main() {
   console.log(`Waste: ${wasteUrl}`);
   if (verifyWasteLocation) console.log(`Location: ${locationUrl}`);
 
+  if (
+    verifyDocumentationPacks &&
+    documentationPacks.some((code) => !/^[A-Za-z][A-Za-z0-9_.-]*$/.test(code))
+  )
+    throw new Error('Invalid documentation pack selection');
+  const projectCode = await deploymentProject();
   for (const route of axisRoutes) {
     await expectOk(endpoint(axisUrl, route));
     console.log(`PASS Axis route ${route}`);
@@ -1021,8 +1044,10 @@ async function main() {
     Authorization: `Bearer ${authToken}`,
     'x-enterprise-code': enterpriseCode,
   };
-  const { registeredModules, availableModules } =
-    await loadModuleRegistry(authorizedHeaders);
+  const { registeredModules, availableModules } = await loadModuleRegistry(
+    authorizedHeaders,
+    projectCode,
+  );
   assertFunctionalModuleRuntimeStates([...registeredModules, ...availableModules]);
   console.log(
     `PASS module registry reachable (${registeredModules.length} registered, ${availableModules.length} available)`,
@@ -1092,7 +1117,7 @@ async function main() {
   }
 
   if (runCronLifecycle) {
-    await verifyCronLifecycle(authorizedHeaders);
+    await verifyCronLifecycle(authorizedHeaders, projectCode);
   } else {
     console.log(
       'PASS cron lifecycle mutation skipped; set AXIS_CRON_LIFECYCLE=1 to enable',
